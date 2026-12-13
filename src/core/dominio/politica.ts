@@ -1,14 +1,14 @@
 /**
- * Política del tablero: las reglas que cambian entre el motor V1 (estudio) y el ensayo V2
- * (/vivo?motor=v2). Todo lo que reciba una política la toma como último argumento y por
- * defecto usa la LEGADA: el estudio normal no cambia de comportamiento por existir V2.
+ * Política del tablero: las reglas que cambian entre el estudio (V1), las pruebas de la escena
+ * (/vivo?escena=1, LEGADA) y el ensayo V2 (/vivo?motor=v2). Todo lo que reciba una política la
+ * toma como último argumento y por defecto usa la LEGADA; `politicaDe` dice cuál va en cada modo.
  *
  * V2 trae los aportes de Mateo (3a0c391): puntos sin repetir, «ampliar» solo si suma algo,
  * tipo estable, slide completa a los 25 s (o 14 s con dos ampliaciones), indicaciones al
  * director, bocetos que alternan y textos un poco más largos en la slide base.
  */
 export type PoliticaLienzo = {
-  nombre: "legado" | "v2";
+  nombre: "legado" | "v2" | "estudio";
   /** Puntos visibles por slide. */
   maxPuntos: number;
   /** Una slide nueva no repite lo que ya mostraron las anteriores; «ampliar» solo suma lo nuevo. */
@@ -24,6 +24,8 @@ export type PoliticaLienzo = {
   ampliacionesMax: number;
   /** El resumen al director lleva indicaciones, `ya_mostrado` y `completa`. */
   indicaciones: boolean;
+  /** Cada slide dura un mínimo: lo que llega antes se suma a ella, y un 3D vivo sigue creciendo (lib/ritmo.ts). */
+  ritmo: boolean;
   /** Slide base: boceto que alterna, textos más largos. */
   baseV2: boolean;
 };
@@ -38,6 +40,7 @@ export const POLITICA_LEGADA: PoliticaLienzo = Object.freeze({
   completaCrecidaS: null,
   ampliacionesMax: Infinity,
   indicaciones: false,
+  ritmo: false,
   baseV2: false,
 });
 
@@ -51,7 +54,18 @@ export const POLITICA_V2: PoliticaLienzo = Object.freeze({
   completaCrecidaS: 14,
   ampliacionesMax: 2,
   indicaciones: true,
+  ritmo: false,
   baseV2: true,
+});
+
+/** El estudio (V1): lo de V2 más el ritmo. Con `ritmo`, cuándo está completa lo decide lib/ritmo.ts. */
+export const POLITICA_ESTUDIO: PoliticaLienzo = Object.freeze({
+  ...POLITICA_V2,
+  nombre: "estudio",
+  completaS: 30,
+  completaCrecidaS: null,
+  ampliacionesMax: Infinity,
+  ritmo: true,
 });
 
 /** Una slide está completa a los 25 s, o a los 14 s si ya creció dos veces (solo V2). */

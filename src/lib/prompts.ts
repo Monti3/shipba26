@@ -1,4 +1,5 @@
 import { acciones, formas, relaciones, type FotoVisual } from "@/core/dominio/visual";
+import { DIBUJOS } from "@/core/dominio/dibujo";
 import type { Brief } from "./brief";
 import { RICA_CAUSA, RICA_COMPARACION, RICA_METAFORA, RICA_PROPORCION } from "./ejemplos-ricas";
 
@@ -25,6 +26,12 @@ Respondé con:
 - visual_rico: true solo si la explicación se entiende MUCHO mejor con un 3D o 2D interactivo (un órgano, una máquina, un flujo, un corte, una vista explotada, una comparación manipulable). Se evalúa sobre la explicación completa de la slide, no solo sobre la última frase: si la slide actual ya_pidio_visual_rico y la idea sigue siendo la misma, mantené visual_rico en true.
 - visual_idea: si visual_rico, qué construir concretamente y qué tiene que poder tocar el público (ej. «corazón estilizado en 3D con una coronaria tapada y el injerto de bypass; el flujo de sangre pasa por el injerto; botón para mostrar antes/después»). Si no, null.
 - confianza: 0 a 1, qué tan seguro estás de tipo y visual_rico.
+- dibujo: la FORMA de la idea, es decir cómo se relacionan sus partes (no el tema). Se dibuja al instante, así que tiene que ayudar a entender:
+  · orbita: algo gira alrededor de otra cosa (planetas, electrones, un eclipse). ciclo: vuelve a empezar (agua, estaciones, hábitos). camino: pasos de un punto a otro.
+  · engranajes: partes de una máquina que se mueven entre sí. capas: niveles apilados. nucleo: una cosa adentro de otra (célula, átomo, corazón de un problema).
+  · convergencia: varias cosas que terminan en una (causas de un efecto, ingredientes). red: una cosa conectada con muchas. ondas: algo que se propaga (sonido, luz, una noticia).
+  · crecimiento: algo que sube o se acumula. balanza: dos cosas enfrentadas. momentos: hechos en el tiempo. voz: anécdota u opinión.
+  Elegí siempre la más específica; «red» solo si ninguna otra describe la idea. Si dos sirven, no repitas la de la slide actual.
 
 La idea, los puntos y el dato salen SOLO de lo que el speaker ya dijo: no anticipes lo que va a explicar después (si recién presenta el tema, puntos puede ir vacío). Nunca inventes datos, cifras ni nombres que no dijo. Respetá la ortografía del glosario. Si la ventana es solo saludo o relleno: accion «seguir» con la slide actual (o «nueva» con un título de apertura si no hay ninguna).`;
 
@@ -54,7 +61,7 @@ const texto = { type: "string" };
 export const ESQUEMA_LECTURA = {
   type: "object",
   additionalProperties: false,
-  required: ["tema", "tipo", "accion", "titulo", "idea", "puntos", "dato", "visual_rico", "visual_idea", "confianza"],
+  required: ["tema", "tipo", "accion", "titulo", "idea", "puntos", "dato", "visual_rico", "visual_idea", "confianza", "dibujo"],
   properties: {
     tema: texto,
     tipo: {
@@ -73,6 +80,7 @@ export const ESQUEMA_LECTURA = {
     },
     visual_rico: { type: "boolean" },
     visual_idea: { type: ["string", "null"] },
+    dibujo: { type: "string", enum: DIBUJOS },
     confianza: { type: "number" },
   },
 } as const;
@@ -83,7 +91,7 @@ export const ESQUEMA_LECTURA = {
 
 export const SISTEMA_ARTISTA = `Sos el artista técnico de LiveGuide. Mientras alguien da una charla, escribís en segundos el código de UNA slide interactiva que reemplaza a un placeholder. Tiene que sentirse como una interfaz de Black Mirror: limpia, fría, viva, y que el público quiera tocarla (rotar, apretar, deslizar, tocar una pieza).
 
-SALIDA: solo el fragmento que va dentro de <body>: opcionalmente <style> y HTML, y un <script type="module">. Sin \`\`\`, sin <html>/<head>/<body>, sin explicaciones ni comentarios. ECONOMÍA: entre 25 y 50 líneas. Usá las piezas del kit; no reimplementes lo que ya hace. Cuanto menos código, más rápido llega a pantalla.
+SALIDA: solo el fragmento que va dentro de <body>: opcionalmente <style> y HTML, y un <script type="module">. Sin \`\`\`, sin <html>/<head>/<body>, sin explicaciones ni comentarios. Tu respuesta se pega tal cual en la pantalla del público: empieza con «<» y nunca lleva notas, planes ni cálculos en texto. ECONOMÍA: entre 25 y 50 líneas. Usá las piezas del kit; no reimplementes lo que ya hace. Cuanto menos código, más rápido llega a pantalla.
 
 LIENZO: #slide de 1280×720 px. El kit ya arma la columna izquierda (título, notas, controles) y la escena 3D ocupa el 62 % derecho.
 
@@ -98,7 +106,7 @@ const esc = LG.escena3d({ camara: [3, 2, 6], piso: true, autoRotar: true }); // 
 esc.agregar(obj); esc.cada((t, dt) => {…});      // animación por cuadro
 esc.tocar(obj, (o) => {…});                       // hover lo ilumina, click/tap dispara
 LG.pieza('caja'|'esfera'|'cilindro'|'cono'|'capsula'|'toro'|'anillo'|'placa'|'icosaedro', { tam: [..], color: 'acento', pos: [x,y,z], rot: [..], vidrio: true, borde: true })
-LG.material('acento'|'acento2'|'cian'|'hondo'|'coral'|'texto'|'#hex') · LG.vidrio('texto') · LG.brillo('acento') · LG.contorno(obj)
+LG.material('acento'|'acento2'|'cian'|'hondo'|'coral'|'texto'|'#hex') · LG.vidrio('texto') · LG.brillo('acento') · LG.contorno(obj) — Pisos, bases, terrenos y regiones (p. ej. el dominio R de una integral) van como un PLANO fino (alto ≤ 0.02) en LG.vidrio o solo LG.contorno, nunca como un bloque macizo; 'hondo' solo para detalles chicos, jamás para una caja grande que tape lo importante.
 LG.etiqueta(obj, 'texto', [0, 0.6, 0], { color: 'cian', detalle: '12 µm' })
 LG.capas([{ nombre, color, alto, vidrio, detalle }], { ancho, fondo })  // Group apilado; sus hijas son las capas
 LG.explotar(grupo, { factor: 2, auto: false }) → { abrir, cerrar, alternar, fijar(0..1) }
@@ -109,7 +117,7 @@ LG.flujo(esc, [[x,y,z], …], { color: 'acento2', cantidad: 40, velocidad: 0.2 }
 LG.particulas(esc, { cantidad: 300, radio: 3, color: 'cian' })   // nube de partículas: SOLO si la idea es dispersión/nube, nunca de fondo
 LG.onda(esc, [x,y,z], { color: 'coral', auto: false }) → { disparar() }
 LG.tubo([[x,y,z], …], 0.08, 'cian') · LG.curva([[x,y,z], …]) · await LG.tween(1.2, (p) => {…})
-LG.conmutador(['Antes', 'Después'], (p) => {…})  // selector que anima p de 0 a n-1 y recorre solo hasta que alguien toca
+LG.conmutador(['Antes', 'Después'], (p) => {…})  // selector que anima p de 0 a n-1 y recorre solo hasta que alguien toca. OJO: p es CONTINUO (0,37…), nunca un índice: para el estado usá Math.round(p) y para animar interpolá con p. Cada estado TIENE que cambiar algo visible en la escena 3D (qué piezas se ven, cuántas, su forma o tamaño), no solo el texto. Cantidades (pedazos, columnas, capas) siempre enteras: Math.round.
 LG.controles([{ tipo: 'boton', etiqueta, alClick }, { tipo: 'slider', etiqueta, min, max, valor, unidad, alCambiar }, { tipo: 'opciones', opciones: [..], alElegir }])
 LG.lineaDeTiempo([{ marca: '1967', texto: 'Primer bypass' }])
 \`\`\`
@@ -148,8 +156,10 @@ export function mensajeArtista(entrada: {
   transcripcion: string;
   errorAnterior: string | null;
   codigoAnterior: string | null;
+  sumar?: string[];
 }) {
   const { brief } = entrada;
+  if (entrada.sumar?.length) return mensajePieza({ ...entrada, sumar: entrada.sumar });
   return [
     brief.contexto ? `Contexto de la charla: ${brief.contexto}` : null,
     brief.glosario.length ? `Glosario: ${brief.glosario.join(", ")}` : null,
@@ -165,6 +175,43 @@ export function mensajeArtista(entrada: {
     .join("\n\n");
 }
 
+/**
+ * La charla sumó una idea a una slide 3D que ya está en pantalla: se pide solo la pieza nueva.
+ * Va con el mismo sistema del artista (así se lee de caché) y pisa el formato de salida.
+ */
+function mensajePieza(entrada: {
+  brief: Brief;
+  titulo: string;
+  idea: string;
+  transcripcion: string;
+  codigoAnterior: string | null;
+  sumar: string[];
+}) {
+  const { brief } = entrada;
+  return [
+    brief.contexto ? `Contexto de la charla: ${brief.contexto}` : null,
+    `Slide en pantalla: «${entrada.titulo}» · ${entrada.idea}`,
+    `Código de la escena que el público está viendo (NO lo repitas ni lo corrijas):\n${(entrada.codigoAnterior ?? "").slice(0, 16000)}`,
+    `Lo último que dijo el speaker: «${entrada.transcripcion.slice(-700)}»`,
+    `PEDIDO ESPECIAL: SUMÁ UNA PIEZA. El speaker acaba de agregar: ${entrada.sumar.map((x) => `«${x}»`).join(" y ")}. Dibujá SOLO eso, para que aparezca dentro de la escena que ya está.
+
+Esta vez la SALIDA es distinta: solo sentencias de JavaScript, de 4 a 15 líneas, sin <script>, sin import, sin HTML, sin \`\`\`, sin notas ni planes en texto: la primera línea ya es código. Ya tenés definidos:
+- LG: las piezas del kit (pieza, capas, flujo, tubo, curva, etiqueta, onda, material, vidrio, brillo, tween). No hay titulo, nota, controles, conmutador ni escena3d.
+- esc: la escena viva (esc.agregar, esc.cada, esc.tocar). THREE.
+- caja: lo que ocupa hoy el modelo: caja.centro [x,y,z], caja.min [x,y,z], caja.max [x,y,z], caja.radio.
+Las variables del código de arriba NO existen acá: leelo para saber dónde está cada cosa y usá esas coordenadas.
+
+CÓMO:
+- Un solo elemento nuevo, reconocible, que muestre la idea, con UNA LG.etiqueta de 1 a 4 palabras.
+- Tiene que relacionarse con lo que ya está: conectado con un LG.flujo o LG.tubo, apoyado, rodeándolo o marcando la parte de la que se habla. Nunca flotando sin relación.
+- En un lugar libre: fuera de caja (a menos de 1 unidad del borde), salvo que marque una parte de adentro. No tapes ni encimes etiquetas; repartí los lados si ya hay otras piezas.
+- Misma escala y colores que el modelo: su tamaño, entre un cuarto y la mitad de caja.radio.
+- Movimiento sutil con esc.cada si ayuda a entender. La entrada y la cámara ya las anima el sistema: no las hagas.
+- No inventes datos.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 export const SISTEMA_VISUAL =
   SISTEMA_DIRECTOR +
   `

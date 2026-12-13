@@ -4,6 +4,7 @@ import type { PoliticaLienzo } from "@/core/dominio/politica";
 import type { Brief } from "./brief";
 import { resumenParaIA, type EstadoLienzo, type Lectura } from "./lienzo";
 import { metricas } from "./metricas";
+import { conRitmo } from "./ritmo";
 import type { Segmento } from "./segmento";
 import { leerSimulado } from "./simulado";
 
@@ -227,7 +228,7 @@ export class Director {
           esperaHablaMs: Math.round(esperaHablaMs),
         },
         () => {
-          this.deps.aplicar(lectura, ventana, tMs, nuevo, fin);
+          this.deps.aplicar(this.deps.politica?.().ritmo ? conRitmo(this.deps.lienzo(), lectura, tMs) : lectura, ventana, tMs, nuevo, fin);
           const foto = this.deps.escena?.();
           if (foto)
             performance.mark("lg:lectura", {

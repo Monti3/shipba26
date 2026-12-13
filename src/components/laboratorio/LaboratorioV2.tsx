@@ -8,6 +8,7 @@ import { prepararAudio } from "@/lib/audio";
 import { segmentosDesdeJson } from "@/lib/importar";
 import { useMetricas } from "@/lib/metricas";
 import { desplazar, enParalelo, esLocal, motorDeArchivo, pedirTranscripcion, type Motor } from "@/lib/transcribir";
+import { politicaDe } from "@/core/dominio/motor";
 import { rangoYoutube, urlEmbed, mmssDe } from "@/lib/youtube";
 import { Ensayo, type EstadoLab } from "@/lib/ensayo/ensayo";
 import type { EstadoCanal } from "@/lib/ensayo/canal";
@@ -212,7 +213,7 @@ export function LaboratorioV2() {
 
         {/* ---------- escenario ---------- */}
         <div className="relative min-h-0 flex-1" data-testid="escenario-ensayo" data-escena={escenaVisible}>
-          <PoliticaVisual.Provider value={{ v2: canal.modo === "v2" }}>
+          <PoliticaVisual.Provider value={{ v2: politicaDe(canal.modo).baseV2 }}>
             {hayEscena ? (
               <EscenarioVisual key={visual.mundo ?? 0} foto={foto} pausa={s.estado === "pausada"} alDibujo={alDibujo} secuencial />
             ) : actual ? (

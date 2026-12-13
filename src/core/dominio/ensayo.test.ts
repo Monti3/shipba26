@@ -12,7 +12,7 @@ import {
   type EventoEnsayo,
 } from "./ensayo";
 import { camposDecidir, juegoDelDirector, modoMotorDesde, politicaDe, rutaCalentar, usaEscena } from "./motor";
-import { POLITICA_LEGADA, POLITICA_V2 } from "./politica";
+import { POLITICA_ESTUDIO, POLITICA_LEGADA, POLITICA_V2 } from "./politica";
 import { cierraIdea, clasificarTransicion, liberaMundo } from "./transicion";
 
 /** Pasa eventos por el reductor y junta los efectos. */
@@ -48,7 +48,7 @@ describe("modo del motor: una sola decisión", () => {
     expect(rutaCalentar("v1")).toBe("/api/calentar");
     expect(rutaCalentar("escena")).toBe("/api/calentar?escena=1");
     expect(rutaCalentar("v2")).toBe("/api/calentar?motor=v2");
-    expect(politicaDe("v1")).toBe(POLITICA_LEGADA);
+    expect(politicaDe("v1")).toBe(POLITICA_ESTUDIO);
     expect(politicaDe("escena")).toBe(POLITICA_LEGADA);
     expect(politicaDe("v2")).toBe(POLITICA_V2);
   });

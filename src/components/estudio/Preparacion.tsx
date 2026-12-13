@@ -1,11 +1,11 @@
 "use client";
 
-import { modoMotorDesde } from "@/core/dominio/motor";
+import { modoMotorDesde, V2_VISIBLE } from "@/core/dominio/motor";
 
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { MotorVoz } from "@/core/dominio/escucha";
-import { Microfono } from "@/design/icons";
+import { Microfono, Presentar } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
 import { CamaraFlotante } from "./CamaraFlotante";
 import { Ajustes, Atras, Celular, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, Tecla, type BotonCelular, type Conexion } from "./comun";
@@ -52,6 +52,9 @@ type Props = {
   codigo: string | null;
   conexion: Conexion;
   alProyectar: () => void;
+  /** Modo presentación: dónde se proyectan las slides (null = todavía no) y cómo elegirlo. */
+  presentando: string | null;
+  alPresentar: () => void;
   contexto: string;
   alCambiarContexto: (t: string) => void;
   alIniciar: () => void;
@@ -119,6 +122,19 @@ export function Preparacion({ video, ...p }: Props) {
       ) : (
         <span className="text-tinta-3">Desactivado: la charla anda solo en esta pantalla</span>
       )}
+    </Fila>
+  );
+
+  // Proyector: se deja listo antes de salir. Mientras no hay slides, muestra el QR para entrar.
+  const filaProyector = (
+    <Fila estado={p.presentando ? "ok" : "espera"} titulo="Proyector">
+      <button type="button" onClick={p.alPresentar} className="flex min-h-11 items-center gap-2.5 text-tinta-2 transition-colors hover:text-tinta">
+        <span className="flex items-center gap-1.5 text-[14px] whitespace-nowrap text-tinta underline decoration-white/25 underline-offset-4">
+          <Presentar size={16} />
+          {p.presentando ? `En «${p.presentando}»` : "Presentar en otra pantalla"}
+        </span>
+        <Tecla>P</Tecla>
+      </button>
     </Fila>
   );
 
@@ -214,9 +230,11 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
-            <Fila estado="ok" titulo="Motor" compacto>
-              <SelectorMotor />
-            </Fila>
+            {V2_VISIBLE && (
+              <Fila estado="ok" titulo="Motor" compacto>
+                <SelectorMotor />
+              </Fila>
+            )}
           </ul>
 
           <div className="plano rounded-[26px] p-4">{contexto}</div>
@@ -329,9 +347,12 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
-            <Fila estado="ok" titulo="Motor">
-              <SelectorMotor />
-            </Fila>
+            {V2_VISIBLE && (
+              <Fila estado="ok" titulo="Motor">
+                <SelectorMotor />
+              </Fila>
+            )}
+            {filaProyector}
           </ul>
 
           <div className="mt-6">{contexto}</div>
@@ -346,7 +367,7 @@ export function Preparacion({ video, ...p }: Props) {
               </button>
             )}
             <p className="text-[13px] leading-snug text-tinta-2">
-              {!conCamara ? "Primero permití cámara y micrófono." : !p.transcripcion ? "Salís sin subtítulos: la cámara, los reels y el público andan igual." : "En vivo: Q muestra el QR · R abre los reels."}
+              {!conCamara ? "Primero permití cámara y micrófono." : !p.transcripcion ? "Salís sin subtítulos: la cámara, los reels y el público andan igual." : "En vivo: Q muestra el QR · R abre los reels · P presenta en otra pantalla."}
             </p>
           </div>
         </section>

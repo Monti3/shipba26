@@ -3,9 +3,10 @@
 import { crearVisual } from "@/core/sesion/visual";
 import { useStore } from "@/core/react";
 import { EscenarioVisual } from "./estudio/EscenarioVisual";
+import { PoliticaVisual } from "./estudio/politicaVisual";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { generarRica } from "@/lib/artista";
+import { generarPieza, generarRica } from "@/lib/artista";
 import { BRIEF_POR_DEFECTO, BriefSchema, type Brief } from "@/lib/brief";
 import { calentarIA, Director, type MetricaLectura, type Modo } from "@/lib/director";
 import { politicaDe, usaEscena, type ModoMotor } from "@/core/dominio/motor";
@@ -15,15 +16,18 @@ import { segmentosDesdeJson } from "@/lib/importar";
 import { desplazar, enParalelo, esLocal, formatoDuracion, motorDeArchivo, pedirTranscripcion } from "@/lib/transcribir";
 import {
   actualizarRica,
+  aplicarInvestigacion,
   aplicarLectura,
   lienzoVacio,
   VENTANAS_SEGUIDAS,
   type EstadoLienzo,
   type Lectura,
+  type Slide,
 } from "@/lib/lienzo";
 import { metricas as medir, useMetricas } from "@/lib/metricas";
 import { prepararAudio } from "@/lib/audio";
 import { escuchar } from "@/lib/microfono";
+import { puntosSinDibujar, type Pieza } from "@/lib/piezas";
 import { VozElevenLabs } from "@/core/adaptadores/voz-elevenlabs";
 import { textoLatencia } from "@/core/dominio/escucha";
 import { Reproductor } from "@/lib/reproductor";
@@ -33,6 +37,9 @@ import { Proyeccion } from "./estudio/Proyeccion";
 import { useCompacto, zonaEscenario } from "./estudio/pantalla";
 import { MesaPruebas, type LogMesa, type MotorVoz, type ProveedoresIA } from "./mesa/MesaPruebas";
 import { PanelEnVivo } from "./PanelEnVivo";
+import { ElegirPantalla } from "./presentacion/ElegirPantalla";
+import { Proyectada } from "./presentacion/Proyectada";
+import { usePresentacion } from "./presentacion/usePresentacion";
 
 type Log = LogMesa;
 type Motor = MotorVoz;
@@ -47,6 +54,8 @@ const ESPERA_PRUEBA_MS = 15000;
  */
 export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {}) {
   const escena = usaEscena(motorModo);
+  const politica = politicaDe(motorModo);
+  const comoSeDibuja = useMemo(() => ({ v2: politica.baseV2 }), [politica]);
   /* ---------------- estado ---------------- */
   const [segmentos, setSegmentos] = useState<Segmento[] | null>(null);
   const [fuente, setFuente] = useState("");
@@ -83,6 +92,9 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
   const [latencias, setLatencias] = useState<number[]>([]);
   /** Métricas del tiempo real (director, primer token, primer dibujo, slide lista): ver src/lib/metricas.ts. */
   const metricas = useMetricas();
+
+  /** Modo presentación: las slides en la pantalla que elija el speaker (P). */
+  const [publico, setPublico] = useState<{ codigo: string | null; qr: boolean }>({ codigo: null, qr: false });
 
   /* ---------------- refs (fuente de verdad para callbacks) ---------------- */
   const lienzoRef = useRef(lienzo);
@@ -180,6 +192,8 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           version,
           intentos: slide.rica.intentos + 1,
           error: undefined,
+          puntosAlPedir: slide.puntos.length,
+          piezas: [],
         }),
       );
       log(`«${slide.titulo}»: ${reintento ? "reintento de" : "generando"} slide interactiva`);
@@ -228,6 +242,53 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
     return { lanzarRica, fallarRica };
   }, [fijarLienzo, log, pintarParcial]);
 
+  /* ---------------- el 3D crece: cada idea que se suma es una pieza nueva ---------------- */
+  const { crecer, cerrarPieza } = useMemo(() => {
+    const guardar = (id: string, fn: (p: Pieza[]) => Pieza[]) => {
+      const s = lienzoRef.current.slides[id];
+      if (s) fijarLienzo(actualizarRica(lienzoRef.current, id, { piezas: fn(s.rica.piezas ?? []) }));
+    };
+
+    /** La pieza se vio bien (o no): si falló, el 3D queda como estaba. */
+    function cerrarPieza(id: string, pieza: string, error?: string) {
+      const s = lienzoRef.current.slides[id];
+      if (!s?.rica.piezas?.some((p) => p.id === pieza && p.estado !== "fallo" && (error || p.estado === "probando"))) return;
+      guardar(id, (ps) => ps.map((p) => (p.id === pieza ? { ...p, estado: error ? "fallo" : "lista" } : p)));
+      log(`«${s.titulo}»: ${error ? `la pieza nueva falló (${error}); el 3D sigue igual` : "el 3D creció"}`, error ? "error" : "info");
+    }
+
+    async function crecer(id: string) {
+      const slide = lienzoRef.current.slides[id];
+      const clave = `pieza:${id}`;
+      const puntos = slide ? puntosSinDibujar(slide) : [];
+      if (!puntos.length || abortos.current.has(clave)) return;
+      const control = new AbortController();
+      abortos.current.set(clave, control);
+      const { version, piezas = [] } = slide.rica;
+      const pieza: Pieza = { id: `${id}-${version}-${piezas.length}`, codigo: "", hasta: slide.puntos.length, estado: "probando" };
+      let error: string | undefined;
+      try {
+        pieza.codigo = await generarPieza(slide, puntos, briefRef.current, modoRef.current, control.signal);
+      } catch (e) {
+        error = (e as Error).message;
+      }
+      if (control.signal.aborted) return;
+      abortos.current.delete(clave);
+      if (lienzoRef.current.slides[id]?.rica.version !== version) return;
+      guardar(id, (ps) => [...ps, pieza]);
+      if (error) cerrarPieza(id, pieza.id, error);
+      else setTimeout(() => {
+        const sigue = lienzoRef.current.slides[id]?.rica.piezas?.some((p) => p.id === pieza.id && p.estado === "probando");
+        if (sigue && !control.signal.aborted) cerrarPieza(id, pieza.id, "no llegó a dibujarse");
+      }, ESPERA_PRUEBA_MS);
+    }
+    return { crecer, cerrarPieza };
+  }, [fijarLienzo, log]);
+
+  useEffect(() => {
+    if (politica.ritmo && lienzo.actual) void crecer(lienzo.actual);
+  }, [lienzo, crecer, politica]);
+
   // Mensajes de los iframes: «listo» o «error» (token = id:tipo:versión).
   useEffect(() => {
     const alMensaje = (e: MessageEvent) => {
@@ -244,15 +305,81 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
         log(`«${s.titulo}»: slide interactiva lista (${((s.rica.ms ?? 0) / 1000).toFixed(1)} s)`);
       } else if (d.tipo === "error" && (s.rica.estado === "probando" || s.rica.estado === "lista")) {
         fallarRica(id, s.rica.version, d.detalle ?? "error");
+      } else if (d.tipo === "pieza-lista") cerrarPieza(id, d.detalle ?? "");
+      else if (d.tipo === "pieza-error") {
+        const [pieza, error = "error"] = (d.detalle ?? "").split("|");
+        cerrarPieza(id, pieza, error);
       }
     };
     window.addEventListener("message", alMensaje);
     return () => window.removeEventListener("message", alMensaje);
-  }, [fallarRica, fijarLienzo, log]);
+  }, [cerrarPieza, fallarRica, fijarLienzo, log]);
+
+  // Investigación grounded asíncrona (Velocidad 1.5): enriquece cada slide nueva con datos verificados.
+  const invAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => invAbort.current?.abort(), []);
+
+  const lanzarInvestigacion = useCallback(
+    async (slide: Slide) => {
+      if (modoRef.current === "simulado") return;
+      if (slide.tipo === "historia" || slide.tipo === "opinion") return;
+      invAbort.current?.abort();
+      const ctrl = new AbortController();
+      invAbort.current = ctrl;
+      try {
+        const res = await fetch("/api/investigar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            brief: briefRef.current,
+            tema: slide.tema,
+            tipo: slide.tipo,
+            titulo: slide.titulo,
+            idea: slide.idea,
+            transcripcion: slide.transcripcion,
+          }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok || ctrl.signal.aborted) return;
+        const datos = (await res.json()) as {
+          enriquecer?: boolean;
+          nota?: string;
+          dato?: { valor: string; etiqueta: string } | null;
+          fuente?: string;
+          url?: string;
+          ms?: number;
+        };
+        if (!datos.enriquecer || !datos.nota || !datos.fuente || ctrl.signal.aborted) return;
+        fijarLienzo(
+          aplicarInvestigacion(lienzoRef.current, slide.id, {
+            nota: datos.nota,
+            dato: datos.dato ?? null,
+            fuente: datos.fuente,
+            url: datos.url,
+          }),
+        );
+        log(`«${slide.titulo}»: enriquecida con fuente ${datos.fuente} (${datos.ms ?? 0} ms)`);
+      } catch {
+        // Abortada o sin red: nunca frena ni rompe la slide base
+      }
+    },
+    [fijarLienzo, log],
+  );
 
   /* ---------------- director ---------------- */
   const [visual] = useState(crearVisual);
   const foto = useStore(visual, e=>e.foto);
+  // El proyector ve lo mismo que el escenario del estudio: la escena del motor V2 si la hay, si no la slide.
+  const presentacion = usePresentacion({
+    lienzo,
+    paleta: brief.paleta,
+    parciales,
+    vivo,
+    codigo: publico.codigo,
+    qr: publico.qr,
+    baseV2: politica.baseV2,
+    visual: foto.plano ? foto : null,
+  });
   const [director] = useState(
     () =>
       new Director({
@@ -261,9 +388,9 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
         lienzo: () => lienzoRef.current,
         escena: () => (escena ? visual.obtener().foto : undefined),
         motor: () => motorModo,
+        politica: () => politica,
         aplicar: (l: Lectura, ventana: string, t: number,nuevo:string,seq:number) => {
           const previa = lienzoRef.current.actual ? lienzoRef.current.slides[lienzoRef.current.actual] : null;
-          const politica = politicaDe(motorModo);
           const r = aplicarLectura(lienzoRef.current, l, t, ventana, politica);
           // V1: toda «nueva» es una idea nueva. V2: la transición editorial distingue paginar
           // (misma idea, slide llena) de cerrar una idea o cambiar de tema.
@@ -280,7 +407,10 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           log(
             `· ${l.accion} · ${l.tipo} · rico ${l.visual_rico ? "sí" : "no"} · ${l.confianza.toFixed(2)} · racha ${s?.racha ?? 0}/${VENTANAS_SEGUIDAS}`,
           );
-          if (r.efecto === "nueva" && s) log(`Nueva slide: «${s.titulo}» (${l.tipo})`);
+          if (r.efecto === "nueva" && s) {
+            log(`Nueva slide: «${s.titulo}» (${l.tipo})`);
+            void lanzarInvestigacion(s);
+          }
           if (r.efecto === "ampliada" && s) log(`Crece «${s.titulo}»`);
           if (escena) {
             visual.despachar({
@@ -348,6 +478,7 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
     visual.despachar({tipo:"inicio"});
     abortos.current.forEach((a) => a.abort());
     abortos.current.clear();
+    invAbort.current?.abort();
     espera.current.forEach((t) => clearTimeout(t));
     parcialesRef.current = {};
     setParciales({});
@@ -630,28 +761,31 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
 
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
         <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? zonaEscenario(compacto) : { top: 0, bottom: 0 }}>
-          {foto.plano && (vivo || paneles) ? (
-            <EscenarioVisual foto={foto} pausa={!vivo && !enVivo && !reproduciendo && Boolean(segmentos)}/>
-          ) : vivo ? (
-            <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
-          ) : (
-            <ReactFlowProvider>
-              <Lienzo
-                estado={lienzo}
-                paleta={brief.paleta}
-                parciales={parciales}
-                seguir={seguir}
-                interactiva={interactiva}
-                fuenteLista={fuenteLista}
-                verTodo={verTodo}
-                alElegir={(id) => {
-                  setInteractiva(id);
-                  setSeguir(false);
-                }}
-                alSoltar={() => setInteractiva(null)}
-              />
-            </ReactFlowProvider>
-          )}
+          <PoliticaVisual.Provider value={comoSeDibuja}>
+            {/* Una slide fijada también tiene prioridad sobre la escena en vivo del motor V2. */}
+            {foto.plano && (vivo || paneles) && !presentacion.fijada ? (
+              <EscenarioVisual foto={foto} pausa={!vivo && !enVivo && !reproduciendo && Boolean(segmentos)}/>
+            ) : vivo ? (
+              <Proyeccion estado={presentacion.lienzoProyectado} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
+            ) : (
+              <ReactFlowProvider>
+                <Lienzo
+                  estado={lienzo}
+                  paleta={brief.paleta}
+                  parciales={parciales}
+                  seguir={seguir}
+                  interactiva={interactiva}
+                  fuenteLista={fuenteLista}
+                  verTodo={verTodo}
+                  alElegir={(id) => {
+                    setInteractiva(id);
+                    setSeguir(false);
+                  }}
+                  alSoltar={() => setInteractiva(null)}
+                />
+              </ReactFlowProvider>
+            )}
+          </PoliticaVisual.Provider>
         </div>
 
         <PanelEnVivo
@@ -675,6 +809,8 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           parciales={parciales}
           paleta={brief.paleta}
           log={log}
+          presentacion={presentacion}
+          alPublico={setPublico}
         />
 
         {/* Subtítulos del audio de prueba (en vivo los muestra el estudio). */}
@@ -684,6 +820,24 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           </div>
         )}
       </main>
+
+      {presentacion.eligiendo && <ElegirPantalla presentacion={presentacion} />}
+      {/* Presentando en esta pantalla: la proyección tapa el estudio, que sigue escuchando debajo. Esc sale. */}
+      {presentacion.destino?.tipo === "aqui" && (
+        <div className="fixed inset-0 z-[90]">
+          <Proyectada
+            lienzo={presentacion.lienzoProyectado}
+            paleta={brief.paleta}
+            parciales={parciales}
+            fuenteLista={fuenteLista}
+            codigo={publico.codigo}
+            qr={publico.qr}
+            vivo={vivo}
+            baseV2={politica.baseV2}
+            visual={presentacion.fijada ? null : foto.plano ? foto : null}
+          />
+        </div>
+      )}
 
       {/* Mesa de pruebas del motor (Juan): cajón lateral, nunca encima de la experiencia. */}
       <MesaPruebas

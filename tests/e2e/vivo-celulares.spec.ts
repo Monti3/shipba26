@@ -7,6 +7,8 @@ import { artistaLento, crearSala, juntarErrores, RICA_LENTA, simularVoz } from "
  * cortar la red y reconectar, perder un mensaje y recuperarlo, latencia medida y cierre.
  * Las capturas van a $CAPTURAS (o test-results/publico).
  */
+/** Una slide se queda al menos 9 s aunque cambie el tema (ver `src/lib/ritmo.ts`). */
+const RITMO_MS = 9500;
 const CAPTURAS = process.env.CAPTURAS ?? "test-results/publico";
 const captura = (page: Page, nombre: string) => page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
 
@@ -19,8 +21,7 @@ const IDEAS = [
   { clave: "habitos", titulo: "El puente no cura la causa", idea: "Sin cambiar hábitos, el injerto también se tapa.", puntos: ["Comer mejor", "Moverse", "No fumar"], rico: false, frase: "Si no cambian los hábitos el nuevo conducto vuelve a fallar." },
 ];
 
-async function estudioEnVivo(page: Page) {
-  await simularVoz(page);
+async function simularCharla(page: Page) {
   await artistaLento(page, RICA_LENTA, 5000);
   const dadas = new Set<string>();
   await page.route("**/api/decidir", async (ruta) => {
@@ -31,12 +32,17 @@ async function estudioEnVivo(page: Page) {
     dadas.add(idea.clave);
     await ruta.fulfill({
       json: {
-        lectura: { tema: "Bypass", tipo: "proceso", accion: nueva ? "nueva" : "seguir", titulo: idea.titulo, idea: idea.idea, puntos: idea.puntos, dato: null, visual_rico: idea.rico, visual_idea: idea.rico ? "un puente" : null, confianza: 0.92 },
+        lectura: { tema: idea.clave, tipo: "proceso", accion: nueva ? "nueva" : "seguir", titulo: idea.titulo, idea: idea.idea, puntos: idea.puntos, dato: null, visual_rico: idea.rico, visual_idea: idea.rico ? "un puente" : null, confianza: 0.92 },
         modelo: "e2e",
         ms: 12,
       },
     });
   });
+}
+
+async function estudioEnVivo(page: Page, simularIA = () => simularCharla(page)) {
+  await simularVoz(page);
+  await simularIA();
   await page.route("**/api/calentar", (ruta) => ruta.fulfill({ json: {} }));
   await page.goto("/vivo");
   const salir = page.getByRole("button", { name: /Salir en vivo/ });
@@ -89,7 +95,7 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
   expect(alto).toBeCloseTo((390 - 24) * (9 / 16), 0);
   await captura(iphone, "01-iphone-en-vivo-sin-slides");
 
-  /* ---------- 2. Primera idea: base → dibujo progresivo → interactiva, sin cambiar el alto ---------- */
+  /* ---------- 2. Primera idea: base → interactiva, sin cambiar el alto ---------- */
   await estudio.waitForTimeout(4500);
   await dictar(estudio, "esto se está diciendo ahora", false);
   await expect(iphone.locator("[data-subtitulos]")).toContainText("esto se está diciendo ahora");
@@ -100,13 +106,7 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
   expect(await altoEscenario(iphone)).toBe(alto);
   await captura(iphone, "02-iphone-slide-base");
 
-  // Mientras el artista escribe, el celular ya dibuja lo que va llegando.
-  const previa = iphone.locator(`iframe[title="${t1} (dibujándose)"]`).last();
-  await expect(previa).toBeVisible({ timeout: 15_000 });
-  await expect.poll(() => previa.evaluate((el) => getComputedStyle(el).opacity), { timeout: 10_000 }).toBe("1");
-  expect(await altoEscenario(iphone)).toBe(alto);
-  await captura(iphone, "03-iphone-dibujo-progresivo");
-
+  // La base sostiene la espera: la interactiva entra una sola vez, ya terminada.
   const rica = iphone.locator(`iframe[title="${t1} (interactiva)"]`);
   await expect.poll(() => rica.evaluate((el) => getComputedStyle(el).opacity).catch(() => "0"), { timeout: 30_000 }).toBe("1");
   await expect(iphone.frameLocator(`iframe[title="${t1} (interactiva)"]`).getByText("Paso 10 del puente")).toBeVisible();
@@ -116,7 +116,7 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
 
   /* ---------- 3. Dos ideas más ---------- */
   for (const i of [1, 2]) {
-    await estudio.waitForTimeout(2600);
+    await estudio.waitForTimeout(RITMO_MS);
     await dictar(estudio, IDEAS[i].frase);
     await expect(contador(iphone)).toHaveText(`${i + 1} / ${i + 1}`, { timeout: 15_000 });
   }
@@ -162,6 +162,7 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
   await captura(iphone, "07-iphone-navegando-atras");
 
   // Llega una slide nueva: avisa, pero no lo saca de la que está mirando.
+  await estudio.waitForTimeout(RITMO_MS);
   await dictar(estudio, IDEAS[3].frase);
   await expect(contador(iphone)).toHaveText("1 / 4", { timeout: 15_000 });
   await expect(iphone.getByText(`Slide nueva: ${IDEAS[3].titulo}`)).toBeVisible();
@@ -182,7 +183,7 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
   await expect(senal(iphone)).toHaveAttribute("data-senal", "sin-conexion");
   await captura(iphone, "10-iphone-sin-conexion");
   // Mientras tanto la charla sigue.
-  await estudio.waitForTimeout(1500);
+  await estudio.waitForTimeout(RITMO_MS);
   await dictar(estudio, IDEAS[4].frase);
   await expect(contador(pixel)).toHaveText("5 / 5", { timeout: 15_000 });
   await expect(contador(iphone)).toHaveText("4 / 4");
@@ -198,7 +199,7 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
   /* ---------- 7. Se pierde un mensaje hacia el Pixel: lo nota y pide la foto ---------- */
   const huecos = (await enlace(pixel)).diag.huecos;
   sala.perder("pixel", (m) => (m.payload as { k?: string })?.k === "slide");
-  await estudio.waitForTimeout(1500);
+  await estudio.waitForTimeout(RITMO_MS);
   await dictar(estudio, IDEAS[5].frase);
   await expect(contador(iphone)).toHaveText("6 / 6", { timeout: 15_000 });
   await expect(contador(pixel)).toHaveText("6 / 6", { timeout: 15_000 });
@@ -279,4 +280,49 @@ test("estudio + iPhone 13 + Pixel 7: la charla en vivo desde el celular", async 
 
   expect(erroresIphone).toEqual([]);
   expect(erroresPixel).toEqual([]);
+});
+
+test("el 3D crece en el celular con cada idea, sin recargar la slide", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const sala = crearSala({ retardoMs: 40 });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ["camera", "microphone"], locale: "es-AR" });
+  const estudio = await ctx.newPage();
+  await sala.conectar(estudio, "estudio");
+  const codigo = await estudioEnVivo(estudio, async () => {
+    const puntos = ["La voz entra por el micrófono", "La idea se entiende sola", "El público entra con un QR"];
+    let lecturas = 0;
+    await estudio.route("**/api/decidir", (ruta) =>
+      ruta.fulfill({
+        json: {
+          lectura: { tema: "LiveGuide", tipo: "mecanismo", accion: lecturas++ ? "ampliar" : "nueva", titulo: "Cómo funciona", idea: "Escucha y dibuja.", puntos: puntos.slice(0, lecturas), dato: null, visual_rico: true, visual_idea: "capas", confianza: 0.92 },
+          modelo: "e2e",
+          ms: 12,
+        },
+      }),
+    );
+    await estudio.route("**/api/artista", (ruta) => {
+      const { sumar } = ruta.request().postDataJSON() as { sumar?: string[] };
+      const escena = `<script type="module">import * as LG from 'lg-kit';LG.titulo('Cómo funciona');const esc=LG.escena3d({autoRotar:false});esc.agregar(LG.pieza('caja'));</script>`;
+      const pieza = `const p=LG.pieza('esfera',{tam:[0.3],pos:[caja.max[0]+0.6,0,0]});LG.etiqueta(p,'Pieza nueva');esc.agregar(p);`;
+      return ruta.fulfill({ contentType: "text/plain", body: sumar ? pieza : escena });
+    });
+  });
+  const celu = await celular(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "es-AR" }), sala, "celu", codigo);
+  await estudio.waitForTimeout(4500);
+  await dictar(estudio, "La voz entra por el micrófono y se transcribe mientras hablo con ustedes.");
+  // Cada frase con su lectura: el director junta las que caen a menos de 2,5 s de la anterior.
+  await estudio.waitForTimeout(3500);
+  await dictar(estudio, "Después la idea se entiende sola, sin que nadie toque nada en la computadora.");
+  const titulo = "Cómo funciona (interactiva)";
+  const rica = celu.locator(`iframe[title="${titulo}"]`);
+  await expect.poll(() => rica.evaluate((el) => getComputedStyle(el).opacity).catch(() => "0"), { timeout: 25_000 }).toBe("1");
+  // La misma ventana del iframe antes y después: si se recargara, esta marca se perdería.
+  await celu.frameLocator(`iframe[title="${titulo}"]`).locator("body").evaluate((b) => (b.dataset.misma = "si"));
+  await estudio.waitForTimeout(3500);
+  await dictar(estudio, "Y el público entra con un código QR para seguir la charla desde su celular.");
+  const dentro = celu.frameLocator(`iframe[title="${titulo}"]`);
+  await expect(dentro.locator(".lg-etiqueta", { hasText: "Pieza nueva" })).toHaveCount(1, { timeout: 20_000 });
+  await expect(dentro.locator(".lg-titulo")).toContainText("El público entra con un QR");
+  await expect(dentro.locator("body")).toHaveAttribute("data-misma", "si");
+  await captura(celu, "20-celular-3d-crecido");
 });

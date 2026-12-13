@@ -64,7 +64,7 @@ estilo.textContent = `
 .lg-titulo .lg-k i{width:12px;height:12px;border-radius:50%;border:1.5px dashed var(--acento);animation:lgGira 6s linear infinite}
 .lg-titulo h1{font-size:54px;line-height:1.02;font-weight:200;letter-spacing:-.035em;opacity:0;transform:translateY(16px);animation:lgIn .8s .08s var(--lg-ease) forwards;overflow-wrap:break-word}
 .lg-titulo p{margin-top:20px;font-size:23px;line-height:1.35;font-weight:300;color:var(--lg-t2);opacity:0;transform:translateY(16px);animation:lgIn .7s .25s var(--lg-ease) forwards}
-.lg-titulo .lg-cifra{margin-top:28px;font-size:96px;line-height:.9;font-weight:200;letter-spacing:-.05em;color:var(--texto)}
+.lg-titulo .lg-cifra{margin-top:28px;font-size:96px;max-width:100%;white-space:nowrap;overflow:hidden;line-height:.9;font-weight:200;letter-spacing:-.05em;color:var(--texto)}
 .lg-titulo .lg-cifra-e{margin-top:10px;font:400 13px/1.4 var(--lg-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lg-t3)}
 .lg-etiqueta{display:flex;align-items:center;gap:8px;font:500 19px/1.1 var(--fuente);color:var(--texto);background:rgba(5,6,10,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(243,246,248,.14);padding:7px 13px 7px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:border-color .3s,transform .3s}
 .lg-etiqueta::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lg-c,var(--acento));box-shadow:0 0 10px var(--lg-c,var(--acento))}
@@ -159,6 +159,22 @@ export function cifra(valor, etiquetaTexto = "", { duracion = 1.6 } = {}) {
   e.className = "lg-cifra-e";
   e.textContent = etiquetaTexto;
   bloqueTitulo.append(el, e);
+  // Un número crudo de JS (58.71932773109244) nunca llega a pantalla: se redondea a lo legible.
+  const legible = (v) => {
+    const t = typeof v === "number" ? String(v) : String(v ?? "");
+    return t.replace(/-?\d+\.\d{3,}/g, (x) => {
+      const n = Number(x);
+      const d = Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2;
+      return n.toLocaleString("es-AR", { maximumFractionDigits: d });
+    });
+  };
+  // La cifra entra siempre en su columna: si el texto es largo, la letra se achica.
+  const ajustar = () => {
+    el.style.fontSize = "";
+    const ancho = bloqueTitulo?.clientWidth || 480;
+    let tam = parseFloat(getComputedStyle(el).fontSize) || 96;
+    while (el.scrollWidth > ancho && tam > 28) { tam -= 6; el.style.fontSize = tam + "px"; }
+  };
   const partir = (v) => {
     const m = String(v).match(/^(\D*?)(-?\d[\d.,]*)(.*)$/);
     if (!m) return null;
@@ -168,16 +184,19 @@ export function cifra(valor, etiquetaTexto = "", { duracion = 1.6 } = {}) {
     return { pre: m[1], num, suf: m[3], dec, agrupa: /\d[.,]\d{3}/.test(n) };
   };
   let actual = 0;
-  const ir = (v) => {
+  const ir = (v0) => {
+    const v = legible(v0);
     const p = partir(v);
-    if (!p || !isFinite(p.num)) { el.textContent = v; return Promise.resolve(); }
+    if (!p || !isFinite(p.num)) { el.textContent = v; ajustar(); return Promise.resolve(); }
     const desde = actual;
     return tween(duracion, (t) => {
       actual = desde + (p.num - desde) * t;
       el.textContent = p.pre + actual.toLocaleString("es-AR", { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec, useGrouping: p.agrupa }) + p.suf;
+      if (t === 0 || t === 1) ajustar();
     }, (t) => 1 - Math.pow(1 - t, 4));
   };
-  el.textContent = String(valor);
+  el.textContent = legible(valor);
+  requestAnimationFrame(ajustar);
   setTimeout(() => ir(valor), 350);
   return { el, ir };
 }
@@ -430,16 +449,24 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
 
   // Encuadre automático: la cámara se acomoda para que el modelo entre completo.
   let entradaAnim = null;
-  const encuadrar = (margen = 1.2, animar = false) => {
+  const medir = () => {
     const caja = new THREE.Box3();
+    scene.updateMatrixWorld(true);
     scene.traverse((o) => {
       if ((o.isMesh || o.isPoints || o.isLine) && o.visible && o.geometry && !o.userData.lgDecorado && !o.parent?.userData?.lgDecorado) caja.expandByObject(o);
     });
-    if (caja.isEmpty()) return;
-    const esfera = caja.getBoundingSphere(new THREE.Sphere());
+    return caja;
+  };
+  const distanciaPara = (radio, margen) => {
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const dist = (esfera.radius * margen) / Math.sin(Math.min(vfov, hfov) / 2);
+    return (radio * margen) / Math.sin(Math.min(vfov, hfov) / 2);
+  };
+  const encuadrar = (margen = 1.2, animar = false) => {
+    const caja = medir();
+    if (caja.isEmpty()) return;
+    const esfera = caja.getBoundingSphere(new THREE.Sphere());
+    const dist = distanciaPara(esfera.radius, margen);
     const dir = camera.position.clone().sub(controls.target).normalize();
     if (dir.lengthSq() < 1e-6) dir.set(0, 0.2, 1).normalize();
     controls.target.copy(esfera.center);
@@ -460,6 +487,39 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
     camera.updateProjectionMatrix();
   };
 
+  // La escena creció: la cámara se desliza hasta que entra todo, sin cortar el giro ni saltar.
+  let paseo = null;
+  const acomodar = (margen = 1.08, duracion = 1600) => {
+    const caja = medir();
+    if (caja.isEmpty()) return;
+    const esfera = caja.getBoundingSphere(new THREE.Sphere());
+    const dist = distanciaPara(esfera.radius, margen);
+    camera.near = Math.min(camera.near, Math.max(0.01, dist / 100));
+    camera.far = Math.max(camera.far, dist * 20);
+    camera.updateProjectionMatrix();
+    paseo = {
+      t0: performance.now(), duracion, hasta: esfera.center, dist, desde: controls.target.clone(),
+      dist0: camera.position.distanceTo(controls.target),
+      piso: grilla && {
+        p0: grilla.position.clone(), s0: grilla.scale.clone(),
+        p1: new THREE.Vector3(esfera.center.x, caja.min.y - 0.005, esfera.center.z),
+        s1: new THREE.Vector3((caja.max.x - caja.min.x) * 1.5 + 0.4, (caja.max.z - caja.min.z) * 1.5 + 0.4, 1),
+      },
+    };
+  };
+  const pasear = () => {
+    const p = Math.min(1, (performance.now() - paseo.t0) / paseo.duracion);
+    const e = suave(p);
+    const brazo = camera.position.clone().sub(controls.target);
+    controls.target.lerpVectors(paseo.desde, paseo.hasta, e);
+    camera.position.copy(controls.target).add(brazo.setLength(paseo.dist0 + (paseo.dist - paseo.dist0) * e));
+    if (paseo.piso) {
+      grilla.position.lerpVectors(paseo.piso.p0, paseo.piso.p1, e);
+      grilla.scale.lerpVectors(paseo.piso.s0, paseo.piso.s1, e);
+    }
+    if (p >= 1) paseo = null;
+  };
+
   const callbacks = [];
   const reloj = new THREE.Clock();
   let primero = true;
@@ -478,6 +538,7 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
     for (const fn of callbacks) {
       try { fn(t, dt); } catch (e) { if (!errorAvisado) { errorAvisado = true; avisar("error", String(e?.message ?? e)); } }
     }
+    if (paseo && !entradaAnim) pasear();
     if (!entradaAnim) controls.update();
     else camera.lookAt(controls.target);
     renderer.render(scene, camera);
@@ -546,7 +607,69 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
       });
     },
   };
+  viva = { esc, medir, acomodar, quitar: (fn) => callbacks.splice(callbacks.indexOf(fn) >>> 0, 1), asentada: () => cuadros > 3 && !entradaAnim };
   return esc;
+}
+
+/* ---------------- la escena crece mientras el speaker habla ---------------- */
+/** La última escena creada en esta slide. */
+let viva = null;
+
+/**
+ * Suma una pieza a la escena que ya está en pantalla, sin reiniciar nada: entra creciendo desde
+ * su propio centro y la cámara se desliza para que entre todo. Si la pieza falla, se saca y
+ * la escena queda como estaba. `dibujar(LG, esc, THREE, caja)` es código de la IA.
+ */
+export async function crecer(id, dibujar) {
+  const grupo = new THREE.Group();
+  const propios = [];
+  let caida = false;
+  const fallar = (e) => {
+    if (caida) return;
+    caida = true;
+    grupo.traverse((o) => o.isCSS2DObject && o.element.remove());
+    grupo.removeFromParent();
+    propios.forEach((fn) => viva?.quitar(fn));
+    avisar("pieza-error", `${id}|${e?.message ?? e}`);
+  };
+  try {
+    if (!viva) throw new Error("la slide no tiene escena 3D");
+    while (!viva.asentada()) await espera(0.1);
+    const { esc } = viva;
+    const b = viva.medir();
+    const caja = {
+      min: b.min.toArray(), max: b.max.toArray(),
+      centro: b.getCenter(new THREE.Vector3()).toArray(), radio: b.getBoundingSphere(new THREE.Sphere()).radius,
+    };
+    const agregar = (...objs) => { grupo.add(...objs); return objs[0]; };
+    const cada = (fn) => {
+      const segura = (t, dt) => { if (!caida) try { fn(t, dt); } catch (e) { fallar(e); } };
+      propios.push(segura);
+      esc.cada(segura);
+    };
+    const nada = () => ({ textContent: "", ir() {} });
+    const kit = { ...KIT, titulo: nada, nota: nada, cifra: nada, controles: nada, conmutador: nada, lineaDeTiempo: nada, escena3d: () => suya };
+    const suya = { ...esc, scene: grupo, agregar, cada, encuadrar: () => {}, orbitar: () => {} };
+    await dibujar(kit, suya, THREE, caja);
+    if (caida) return;
+    if (!grupo.children.length) throw new Error("la pieza quedó vacía");
+    esc.scene.add(grupo);
+    const suCaja = new THREE.Box3().setFromObject(grupo);
+    if (![...suCaja.min, ...suCaja.max].every(Number.isFinite)) throw new Error("la pieza no tiene tamaño");
+    const centro = suCaja.getCenter(new THREE.Vector3());
+    viva.acomodar();
+    grupo.traverse((o) => o.isCSS2DObject && o.element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 500, fill: "backwards" }));
+    const abrir = (p) => {
+      const s = Math.max(0.001, p);
+      grupo.scale.setScalar(s);
+      grupo.position.copy(centro).multiplyScalar(1 - s);
+    };
+    abrir(0);
+    avisar("pieza-lista", id);
+    await tween(1.1, abrir);
+  } catch (e) {
+    fallar(e);
+  }
 }
 
 /** Material sólido Ácido (MeshPhysicalMaterial con un poco de laca). */
@@ -917,5 +1040,8 @@ export function onda(esc, pos = [0, 0, 0], { color: c = "acento", radio = 1.6, p
   });
   return { disparar: () => { t0 = ahora; } };
 }
+
+/** Lo que recibe el código de cada pieza que se suma (ver `crecer`). */
+const KIT = { color, pieza, material, vidrio, brillo, contorno, etiqueta, capas, explotar, cortar, flujo, curva, tubo, pasos, barras, onda, particulas, tween, espera, colores };
 
 export { THREE };

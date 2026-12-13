@@ -46,3 +46,13 @@ const ex = LG.explotar(g, { factor: 1.6 });
 LG.flujo(esc, [[-2.5, 1.8, 0.5], [-1, 2.2, 1], [0.5, 1.4, 1.2], [1.6, 0, 1], [0.4, -2, 0.8]], { cantidad: 30 });
 LG.controles([{ tipo: 'boton', etiqueta: 'Explotar / armar', alClick: () => ex.alternar() }]);
 </script>`;
+
+
+/** Pieza de prueba para el modo simulado: una esfera conectada al modelo, cada vez de otro lado. */
+export const piezaSimulada = (texto: string, n: number) => `const lado = ${n % 2 ? -1 : 1};
+const x = caja.centro[0] + lado * (caja.radio * 0.9 + 0.5), y = caja.centro[1] + ${n < 2 ? 0.8 : -0.9};
+const p = LG.pieza('icosaedro', { tam: [0.4], color: 'cian', pos: [x, y, 0], borde: true });
+LG.etiqueta(p, ${JSON.stringify(texto.split(/\s+/).slice(0, 4).join(" "))}, [0, 0.65, 0], { color: 'cian' });
+esc.agregar(p);
+LG.flujo(esc, [[x, y, 0], [(x + caja.centro[0]) / 2, y + 0.4, 0.4], caja.centro], { color: 'cian', cantidad: 16 });
+esc.cada((t) => { p.rotation.y = t; });`;

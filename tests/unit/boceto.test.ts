@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DIBUJOS } from "@/core/dominio/dibujo";
 import { boceto } from "@/lib/boceto";
 import { htmlBase } from "@/lib/documento";
 import { TIPOS, type Slide } from "@/lib/lienzo";
@@ -37,15 +38,28 @@ describe("boceto inmediato", () => {
     expect(htmlBase(slide({ puntos: undefined }))).not.toContain('class="bz"');
   });
 
-  it("V1 conserva el boceto de siempre; V2 (Mateo) alterna mecanismo con capas y relato con momentos", () => {
+  it("dibuja todas las formas con cualquier cantidad de puntos, sin nodos vacíos", () => {
+    for (const dibujo of DIBUJOS)
+      for (const puntos of [[], ["a"], ["a", "b"], ["a", "b", "c", "d"]]) {
+        const html = boceto({ tipo: "concepto", puntos, dato: null, dibujo }, true);
+        expect(html).toContain(`data-k="${dibujo}"`);
+        expect(html).not.toMatch(/NaN|undefined|Infinity/);
+        expect(html.match(/class="bz-e/g)?.length ?? 0).toBe(puntos.length);
+      }
+  });
+
+  it("sin elección del director, dos conceptos seguidos no se ven iguales", () => {
+    const forma = (id: string) => /data-k="(\w+)"/.exec(boceto({ tipo: "concepto", puntos: ["a"], dato: null, id }, true))?.[1];
+    expect(new Set([forma("s1"), forma("s2"), forma("s3")]).size).toBe(3);
+  });
+
+  it("un solo catálogo: sin v2 el dibujo también sale de la forma de la idea (no del boceto viejo)", () => {
     const largo = "Una etiqueta bastante larga que supera los cincuenta y dos caracteres sin duda";
     const v1 = boceto({ tipo: "mecanismo", puntos: [largo, "b"], dato: null, id: "s2" });
     const v2 = boceto({ tipo: "mecanismo", puntos: [largo, "b"], dato: null, id: "s2" }, true);
-    expect(v1).not.toBe(v2);
-    expect(boceto({ tipo: "mecanismo", puntos: ["a"], dato: null, id: "s2" })).toBe(boceto({ tipo: "mecanismo", puntos: ["a"], dato: null, id: "s3" }));
+    expect(/data-k="(\w+)"/.exec(v1)?.[1]).toBe(/data-k="(\w+)"/.exec(v2)?.[1]);
     expect(v1).toContain("…");
     expect(v2).toContain("cincuenta y dos");
-    expect(boceto({ tipo: "historia", puntos: ["a", "b"], dato: null })).not.toBe(boceto({ tipo: "historia", puntos: ["a", "b"], dato: null }, true));
-    expect(htmlBase(slide({ idea: "x".repeat(180) }))).not.toBe(htmlBase(slide({ idea: "x".repeat(180) }), true));
+    expect(boceto({ tipo: "concepto", puntos: ["a"], dato: null, id: "s1" })).not.toContain('data-k="red"');
   });
 });

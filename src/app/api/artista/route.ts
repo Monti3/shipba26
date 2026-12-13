@@ -12,6 +12,8 @@ const EntradaSchema = z.object({
   transcripcion: z.string().max(20000),
   errorAnterior: z.string().max(4000).nullable(),
   codigoAnterior: z.string().max(60000).nullable(),
+  /** Ideas para sumar como pieza a la escena que ya está en pantalla (`codigoAnterior`). */
+  sumar: z.array(z.string().min(1).max(400)).max(4).optional(),
   proveedor: z.enum(["gpt", "claude", "simulado"]).default("claude"),
 });
 

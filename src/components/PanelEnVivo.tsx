@@ -24,10 +24,12 @@ import { Atras, Isotipo, seg, type Conexion } from "./estudio/comun";
 import { Escenario } from "./estudio/Escenario";
 import { PanelCamaraCelular } from "./estudio/PanelCamaraCelular";
 import { useCamaraCelular } from "./estudio/useCamaraCelular";
+import type { Presentacion } from "./presentacion/usePresentacion";
 import { useCompacto, zonaEscenario } from "./estudio/pantalla";
 import { Preparacion, type Permiso } from "./estudio/Preparacion";
 import { PanelPublico } from "./PanelPublico";
 import { CarrilRapido } from "./rapido";
+import { OndaVoz } from "./estudio/OndaVoz";
 
 type Props = {
   /** Mundo visual de la escena viva (solo /vivo?escena=1): se proyecta y viaja a los celulares. */
@@ -59,6 +61,10 @@ type Props = {
   /** Último error del motor de slides, o null si la última lectura salió bien. */
   errorMotor: string | null;
   log: (texto: string, tipo?: "info" | "error") => void;
+  /** Modo presentación (lo maneja el Prototipo, que tiene el tablero). */
+  presentacion: Presentacion;
+  /** Lo que la proyección necesita del estudio: el código de la charla y si el QR está abierto. */
+  alPublico: (info: { codigo: string | null; qr: boolean }) => void;
 };
 
 type Dispositivo = { id: string; nombre: string };
@@ -92,6 +98,9 @@ export function PanelEnVivo(p: Props) {
   const grab = useRef<Grabador | null>(null);
   const inicio = useRef(0);
   const analizador = useRef<{ ctx: AudioContext; raf: number } | null>(null);
+  /** El analizador del micrófono, para la onda de voz de la apertura (lee sin re-renderizar). */
+  const onda = useRef<AnalyserNode | null>(null);
+  const leerOnda = useCallback(() => onda.current, []);
   const emisor = useRef<Emisor | null>(null);
   const dejarDeAnunciar = useRef<() => void>(() => {});
   const ultimaFraseRef = useRef("");
@@ -115,6 +124,7 @@ export function PanelEnVivo(p: Props) {
   const [charla, setCharla] = useState("");
   const [marca, setMarca] = useState(0);
   const [rapidoMs, setRapidoMs] = useState<number | null>(null);
+  const [focoRapido, setFocoRapido] = useState<string | null>(null);
   const [reels, setReels] = useState<ReelVivo[]>([]);
   const [subidas, setSubidas] = useState<Record<string, Subida>>({});
   const [aviso, setAviso] = useState<ReelVivo | null>(null);
@@ -143,7 +153,7 @@ export function PanelEnVivo(p: Props) {
       reloj: relojDelSistema,
       azar: azarDelSistema,
       // La base guardada va «quieta»: sin el anillo de «generando».
-      dibujarBase: (s) => htmlBase({ ...s, rica: { ...s.rica, estado: "no" } }),
+      dibujarBase: (s) => htmlBase({ ...s, rica: { ...s.rica, estado: "no" } }, true),
       miniatura: miniaturaDeVideo,
     }),
   );
@@ -195,7 +205,9 @@ export function PanelEnVivo(p: Props) {
     const ctx = new AudioContext();
     const an = ctx.createAnalyser();
     an.fftSize = 512;
+    an.smoothingTimeConstant = 0.72;
     ctx.createMediaStreamSource(s).connect(an);
+    onda.current = an;
     const datos = new Uint8Array(an.fftSize);
     const estado = { ctx, raf: 0 };
     let ultimo = 0;
@@ -349,6 +361,9 @@ export function PanelEnVivo(p: Props) {
       setConexion("apagado");
     };
   }, [sesion]);
+
+  const { alPublico } = p;
+  useEffect(() => alPublico({ codigo: publicoDisponible ? codigo : null, qr: verPublico }), [alPublico, codigo, verPublico]);
 
   /* ---------------- reloj y carriles ---------------- */
   useEffect(() => void (lienzoRef.current = p.lienzo), [p.lienzo]);
@@ -634,6 +649,8 @@ export function PanelEnVivo(p: Props) {
           codigo={codigo}
           conexion={conexion}
           alProyectar={() => setVerPublico(true)}
+          presentando={nombreDestino(p.presentacion)}
+          alPresentar={() => p.presentacion.elegir(true)}
           contexto={p.contexto}
           alCambiarContexto={p.alCambiarContexto}
           alIniciar={iniciar}
@@ -664,6 +681,8 @@ export function PanelEnVivo(p: Props) {
       <Cierre
         segundos={duracion}
         temas={temas}
+        slides={p.lienzo.orden.map((id) => p.lienzo.slides[id]).filter(Boolean)}
+        paleta={p.paleta}
         reels={reels}
         subidas={subidas}
         cortandoUltimo={cortandoUltimo}
@@ -687,7 +706,8 @@ export function PanelEnVivo(p: Props) {
         }`}
         style={escena ? { left: 0, right: 0, ...zonaEscenario(compacto) } : { left: 20, width: 294, top: 74, height: 72 }}
       >
-        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} rotulos={false} alMedir={setRapidoMs} />
+        {escena && <OndaVoz leer={leerOnda} final={charla} parcial={parcial} compacto={compacto} apagado={Boolean(focoRapido)} />}
+        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} rotulos={false} alMedir={setRapidoMs} alFoco={setFocoRapido} />
       </div>
       <Escenario
         video={adjuntar}
@@ -720,6 +740,7 @@ export function PanelEnVivo(p: Props) {
         alReels={() => setBandeja((v) => !v)}
         alHerramientas={p.alHerramientas}
         alTerminar={terminar}
+        presentacion={p.presentacion}
         celular={botonCelular}
       />
       {bandeja && (
@@ -759,4 +780,10 @@ function carrilRico(l: EstadoLienzo, inicios: Map<string, number>, t: number) {
   }
   if (r.estado === "lista") return { texto: r.ms ? `Lista ${seg(r.ms)}` : "Lista", activo: false };
   return { texto: "Queda la base", activo: false };
+}
+
+/** Nombre de dónde se presenta, para mostrarlo; null si no se presenta. */
+function nombreDestino(p: Presentacion): string | null {
+  if (!p.destino) return null;
+  return p.destino.tipo === "aqui" ? "esta pantalla" : p.destino.nombre;
 }

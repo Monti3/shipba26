@@ -35,7 +35,7 @@
  */
 
 import { AnimatePresence, motion } from "motion/react";
-import { useInsertionEffect, useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useInsertionEffect, useCallback, useMemo, useRef, useState } from "react";
 import { extraer, type EscenaBase, type Extraccion } from "@/lib/rapido/extraer";
 import { LatenciaCtx, type Latencia } from "./latencia";
 import { Dato } from "./piezas-nucleo";
@@ -50,6 +50,8 @@ export type CarrilRapidoProps = {
   insignia?: boolean;
   alMedir?: (ms: number) => void;
   rotulos?: boolean;
+  /** Avisa qué tipo de pieza está en foco (null si ninguna): el estudio corre la onda de voz. */
+  alFoco?: (tipo: string | null) => void;
 };
 
 /** Charlas largas: procesa la cola en bloques de 800 palabras (ids estables dentro del bloque). */
@@ -66,7 +68,7 @@ function ventana(final: string, parcial: string): { texto: string; desdeParcial:
   return { texto: base + sep + parcial, desdeParcial: base.length + sep.length, prefijo };
 }
 
-export function CarrilRapido({ final, parcial, marca, className = "h-full w-full", insignia = true, alMedir, rotulos = true }: CarrilRapidoProps) {
+export function CarrilRapido({ final, parcial, marca, className = "h-full w-full", insignia = true, alMedir, rotulos = true, alFoco }: CarrilRapidoProps) {
   const ext: Extraccion = useMemo(() => {
     const v = ventana(final, parcial);
     return extraer(v.texto, { desdeParcial: v.desdeParcial, prefijo: v.prefijo });
@@ -107,6 +109,10 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
   );
 
   const foco = ext.foco;
+  const tipoFoco = foco?.tipo ?? null;
+  useEffect(() => {
+    alFoco?.(tipoFoco);
+  }, [tipoFoco, alFoco]);
   const defFoco = foco ? obtenerPieza(foco.tipo) : undefined;
   const persistentes = piezasRegistradas().filter((p) => p.persistente);
   const anteriores = ext.escenas.filter((e) => e !== foco).slice(-3).reverse();
@@ -126,7 +132,12 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
             <div
               key={def.tipo}
               className="absolute inset-0"
-              style={{ opacity: activa ? 1 : 0, transition: `opacity ${activa ? 160 : 320}ms ease` }}
+              style={{
+                opacity: activa ? 1 : 0,
+                filter: activa ? "blur(0px)" : "blur(10px)",
+                transform: activa ? "scale(1)" : "scale(0.96)",
+                transition: "opacity 520ms cubic-bezier(.22,1,.36,1), filter 520ms cubic-bezier(.22,1,.36,1), transform 620ms cubic-bezier(.22,1,.36,1)",
+              }}
             >
               <def.Componente escena={ultima} enFoco={activa} />
             </div>
@@ -136,12 +147,14 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
         <AnimatePresence initial={false}>
           {foco && defFoco && !defFoco.persistente && (
             <motion.div
-              key={`${foco.tipo}:${foco.id}`}
+              // Por tipo, no por id: la misma pieza se actualiza en su lugar (los números cuentan
+              // desde el valor anterior, las barras crecen) en vez de desmontarse y parpadear.
+              key={foco.tipo}
               className="absolute inset-0"
-              initial={{ opacity: 0, scale: 0.97, filter: "blur(6px)" }}
-              animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-              exit={{ opacity: 0, scale: 1.02, filter: "blur(8px)" }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, scale: 0.94, y: 18, filter: "blur(14px)" }}
+              animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, scale: 1.04, y: -14, filter: "blur(14px)" }}
+              transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             >
               <defFoco.Componente escena={foco} enFoco />
             </motion.div>

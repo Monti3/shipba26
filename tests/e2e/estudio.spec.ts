@@ -51,6 +51,15 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await expect(iniciar).toBeEnabled({ timeout: 20_000 });
   await expect(page.getByLabel("Cámara", { exact: true }).locator("option").first()).toBeAttached();
 
+  // El speaker presenta en otra ventana y conserva los controles del estudio.
+  await page.keyboard.press("p");
+  const abrir = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Abrir ventana de presentación" }).click();
+  const proyector = await abrir;
+  await expect(proyector).toHaveURL(/vivo\/presentacion/);
+  await expect(proyector.getByText("Clic para pantalla completa")).toBeVisible();
+  await page.bringToFront();
+
   // 3. En vivo
   await iniciar.click();
   await expect(page.getByText(/En vivo · \d\d:\d\d/)).toBeVisible();
@@ -72,6 +81,17 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   const rica = page.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]');
   await expect(rica.getByText("Kit cargado")).toBeVisible();
   await expect(rica.getByText(/three r\d+/)).toBeVisible();
+
+  // Mismo dibujo de base y misma interactiva en la proyección.
+  await expect(proyector.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]').getByText("Kit cargado")).toBeVisible();
+  const selector = 'iframe[title="Un puente para la sangre"]';
+  const dibujo = await page.frameLocator(selector).locator(".bz").innerHTML();
+  expect(dibujo).toContain("<svg");
+  expect(await proyector.frameLocator(selector).locator(".bz").innerHTML()).toEqual(dibujo);
+  await page.keyboard.press("p");
+  const termina = proyector.waitForEvent("close");
+  await page.getByRole("button", { name: "Dejar de presentar" }).click();
+  await termina;
 
   expect(pedidos.map((p) => p.ruta)).toEqual(["decidir", "artista"]);
   expect(String(pedidos[0].cuerpo.ventana)).toContain("se le hace un puente");

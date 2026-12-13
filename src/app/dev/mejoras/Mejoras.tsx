@@ -1,9 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { OndaVoz } from "@/components/estudio/OndaVoz";
 import { documentoSlide, htmlBase, PALETA_ACIDO, precargarFuente } from "@/lib/documento";
-import type { Slide } from "@/lib/lienzo";
+import { aplicarLectura, lienzoVacio, type Slide } from "@/lib/lienzo";
+import { lectura } from "@/core/pruebas/fabricas";
+import { RICA_PROCESO } from "@/lib/ejemplos-ricas";
+import { Cierre } from "@/components/estudio/Cierre";
+
+function slidesDeEjemplo(): Slide[] {
+  let e = lienzoVacio();
+  const ls = [
+    { titulo: "Qué son las integrales dobles y triples", tipo: "concepto", puntos: ["Simple: área", "Doble: volumen", "Triple: masa"] },
+    { titulo: "Integral doble como suma de columnas", tipo: "proceso", puntos: ["Grilla", "Columnas", "Sumar"] },
+    { titulo: "Integral triple como suma de volúmenes", tipo: "mecanismo", puntos: ["Cubitos", "Densidad", "Masa"] },
+    { titulo: "Cierre de la charla", tipo: "comparacion", puntos: ["Área", "Volumen", "Masa"] },
+  ] as const;
+  ls.forEach((l, i) => {
+    e = aplicarLectura(e, lectura({ accion: "nueva", tema: "Cálculo", tipo: l.tipo, titulo: l.titulo, idea: "", puntos: [...l.puntos], confianza: 0.5 }), i * 1000, "").estado;
+  });
+  const s = e.orden.map((id) => e.slides[id]);
+  s[1] = { ...s[1], rica: { ...s[1].rica, estado: "lista", html: RICA_PROCESO, version: 1 } };
+  return s;
+}
 
 const s = (id: string, tipo: string, titulo: string, puntos: string[], dato: Slide["dato"] = null) =>
   ({ id, tema: "Demo", tipo, titulo, idea: "", puntos, dato, versionBase: 1, rica: { estado: "no" } }) as unknown as Slide;
@@ -26,7 +45,11 @@ export function Mejoras() {
   const leer = useCallback(() => an.current, []);
   const [final, setFinal] = useState("");
   const [parcial, setParcial] = useState("");
-  const vista = typeof window !== "undefined" ? new URLSearchParams(location.search).get("v") : null;
+  const vista = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(location.search).get("v") ?? "bocetos",
+    () => null,
+  );
 
   useEffect(() => {
     if (vista !== "onda") return;
@@ -58,12 +81,31 @@ export function Mejoras() {
     return () => clearInterval(t);
   }, [vista]);
 
+  if (vista === "cierre")
+    return fuente ? (
+      <div className="relative h-screen w-screen bg-black text-tinta">
+        <Cierre
+          segundos={144}
+          temas={slidesDeEjemplo().map((x) => ({ id: x.id, titulo: x.titulo, rica: x.rica.estado === "lista" }))}
+          slides={slidesDeEjemplo()}
+          paleta={PALETA_ACIDO}
+          reels={[]}
+          subidas={{}}
+          cortandoUltimo={false}
+          cuenta="anonima"
+          guardado={{ fase: "inactivo", charlaId: null, pendientes: 0, error: null } as never}
+          alNueva={() => {}}
+          alVerTablero={() => {}}
+        />
+      </div>
+    ) : null;
   if (vista === "onda")
     return (
       <div className="relative h-screen w-screen bg-black text-tinta">
         <OndaVoz leer={leer} final={final} parcial={parcial} compacto={false} apagado={false} />
       </div>
     );
+  if (!vista) return null;
   return (
     <div className="grid grid-cols-2 gap-4 bg-black p-4">
       {fuente &&

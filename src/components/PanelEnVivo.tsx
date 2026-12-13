@@ -677,6 +677,8 @@ export function PanelEnVivo(p: Props) {
       <Cierre
         segundos={duracion}
         temas={temas}
+        slides={p.lienzo.orden.map((id) => p.lienzo.slides[id]).filter(Boolean)}
+        paleta={p.paleta}
         reels={reels}
         subidas={subidas}
         cortandoUltimo={cortandoUltimo}

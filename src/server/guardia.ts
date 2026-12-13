@@ -38,6 +38,16 @@ export const POLITICAS: Record<string, Politica> = {
     maxCuerpo: 256 * KB,
     limites: (env) => [{ nombre: "minuto", porSesion: env.LIVEGUIDE_RL_DECIDIR_MIN ?? 30, ventanaMs: MIN }],
   },
+  // Investigación grounded asíncrona: una por slide nueva factual, con búsqueda web real.
+  "/api/investigar": {
+    rol: "e",
+    ia: true,
+    maxCuerpo: 128 * KB,
+    limites: () => [
+      { nombre: "minuto", porSesion: 15, ventanaMs: MIN },
+      { nombre: "hora", porSesion: 180, ventanaMs: HORA },
+    ],
+  },
   // La slide rica es lo más caro: una por idea, más un reintento.
   "/api/artista": {
     rol: "e",

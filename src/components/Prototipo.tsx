@@ -16,11 +16,13 @@ import { segmentosDesdeJson } from "@/lib/importar";
 import { desplazar, enParalelo, esLocal, formatoDuracion, motorDeArchivo, pedirTranscripcion } from "@/lib/transcribir";
 import {
   actualizarRica,
+  aplicarInvestigacion,
   aplicarLectura,
   lienzoVacio,
   VENTANAS_SEGUIDAS,
   type EstadoLienzo,
   type Lectura,
+  type Slide,
 } from "@/lib/lienzo";
 import { metricas as medir, useMetricas } from "@/lib/metricas";
 import { prepararAudio } from "@/lib/audio";
@@ -307,6 +309,57 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
     return () => window.removeEventListener("message", alMensaje);
   }, [cerrarPieza, fallarRica, fijarLienzo, log]);
 
+  // Investigación grounded asíncrona (Velocidad 1.5): enriquece cada slide nueva con datos verificados.
+  const invAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => invAbort.current?.abort(), []);
+
+  const lanzarInvestigacion = useCallback(
+    async (slide: Slide) => {
+      if (modoRef.current === "simulado") return;
+      if (slide.tipo === "historia" || slide.tipo === "opinion") return;
+      invAbort.current?.abort();
+      const ctrl = new AbortController();
+      invAbort.current = ctrl;
+      try {
+        const res = await fetch("/api/investigar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            brief: briefRef.current,
+            tema: slide.tema,
+            tipo: slide.tipo,
+            titulo: slide.titulo,
+            idea: slide.idea,
+            transcripcion: slide.transcripcion,
+          }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok || ctrl.signal.aborted) return;
+        const datos = (await res.json()) as {
+          enriquecer?: boolean;
+          nota?: string;
+          dato?: { valor: string; etiqueta: string } | null;
+          fuente?: string;
+          url?: string;
+          ms?: number;
+        };
+        if (!datos.enriquecer || !datos.nota || !datos.fuente || ctrl.signal.aborted) return;
+        fijarLienzo(
+          aplicarInvestigacion(lienzoRef.current, slide.id, {
+            nota: datos.nota,
+            dato: datos.dato ?? null,
+            fuente: datos.fuente,
+            url: datos.url,
+          }),
+        );
+        log(`«${slide.titulo}»: enriquecida con fuente ${datos.fuente} (${datos.ms ?? 0} ms)`);
+      } catch {
+        // Abortada o sin red: nunca frena ni rompe la slide base
+      }
+    },
+    [fijarLienzo, log],
+  );
+
   /* ---------------- director ---------------- */
   const [visual] = useState(crearVisual);
   const foto = useStore(visual, e=>e.foto);
@@ -337,7 +390,10 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           log(
             `· ${l.accion} · ${l.tipo} · rico ${l.visual_rico ? "sí" : "no"} · ${l.confianza.toFixed(2)} · racha ${s?.racha ?? 0}/${VENTANAS_SEGUIDAS}`,
           );
-          if (r.efecto === "nueva" && s) log(`Nueva slide: «${s.titulo}» (${l.tipo})`);
+          if (r.efecto === "nueva" && s) {
+            log(`Nueva slide: «${s.titulo}» (${l.tipo})`);
+            void lanzarInvestigacion(s);
+          }
           if (r.efecto === "ampliada" && s) log(`Crece «${s.titulo}»`);
           if (escena) {
             visual.despachar({
@@ -405,6 +461,7 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
     visual.despachar({tipo:"inicio"});
     abortos.current.forEach((a) => a.abort());
     abortos.current.clear();
+    invAbort.current?.abort();
     espera.current.forEach((t) => clearTimeout(t));
     parcialesRef.current = {};
     setParciales({});

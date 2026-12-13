@@ -44,6 +44,14 @@ export const RicaSchema = z.object({
 });
 export type Rica = z.infer<typeof RicaSchema>;
 
+export const InvestigacionSlideSchema = z.object({
+  nota: z.string(),
+  dato: DatoSchema.nullable().optional(),
+  fuente: z.string(),
+  url: z.string().optional(),
+});
+export type InvestigacionSlide = z.infer<typeof InvestigacionSlideSchema>;
+
 export const SlideSchema = z.object({
   id: z.string(),
   tema: z.string(),
@@ -52,6 +60,8 @@ export const SlideSchema = z.object({
   idea: z.string(),
   puntos: z.array(z.string()),
   dato: DatoSchema.nullable(),
+  /** Contexto verificado agregado de forma asíncrona por /api/investigar. */
+  investigacion: InvestigacionSlideSchema.optional(),
   /** Sube con cada cambio de la slide base. */
   versionBase: z.number().int().positive(),
   rica: RicaSchema,

@@ -55,6 +55,13 @@ export type EstadoRica =
   | "lista"
   | "fallo"; // falló dos veces: queda la slide base
 
+export type InvestigacionSlide = {
+  nota: string;
+  dato?: { valor: string; etiqueta: string } | null;
+  fuente: string;
+  url?: string;
+};
+
 export type Slide = {
   id: string;
   tema: string;
@@ -63,6 +70,8 @@ export type Slide = {
   idea: string;
   puntos: string[];
   dato: { valor: string; etiqueta: string } | null;
+  /** Contexto verificado agregado de forma asíncrona por /api/investigar. */
+  investigacion?: InvestigacionSlide;
   /** Sube con cada cambio de la slide base. */
   versionBase: number;
   rica: {
@@ -257,6 +266,27 @@ export function actualizarRica(
   return {
     ...estado,
     slides: { ...estado.slides, [id]: { ...s, rica: { ...s.rica, ...cambio } } },
+  };
+}
+
+/** Adjunta contexto verificado a una slide existente sin pisar lo que dijo el speaker. */
+export function aplicarInvestigacion(
+  estado: EstadoLienzo,
+  id: string,
+  investigacion: InvestigacionSlide,
+): EstadoLienzo {
+  const s = estado.slides[id];
+  if (!s) return estado;
+  return {
+    ...estado,
+    slides: {
+      ...estado.slides,
+      [id]: {
+        ...s,
+        investigacion,
+        versionBase: s.versionBase + 1,
+      },
+    },
   };
 }
 

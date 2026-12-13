@@ -20,6 +20,7 @@ import { metricas as medir, useMetricas } from "@/lib/metricas";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
+import { Proyeccion } from "./estudio/Proyeccion";
 import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
 import { PanelEnVivo } from "./PanelEnVivo";
 
@@ -397,24 +398,27 @@ export function Prototipo() {
         <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
-        {vivo && <style>{".lg-escenario .react-flow__minimap{display:none}"}</style>}
-        <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? { top: ALTO_FILA, bottom: ALTO_FRANJA } : { top: 0, bottom: 0 }}>
-          <ReactFlowProvider>
-            <Lienzo
-              estado={lienzo}
-              paleta={brief.paleta}
-              parciales={parciales}
-              seguir={seguir}
-              interactiva={interactiva}
-              fuenteLista={fuenteLista}
-              verTodo={verTodo}
-              alElegir={(id) => {
-                setInteractiva(id);
-                setSeguir(false);
-              }}
-              alSoltar={() => setInteractiva(null)}
-            />
-          </ReactFlowProvider>
+                <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? { top: ALTO_FILA, bottom: ALTO_FRANJA } : { top: 0, bottom: 0 }}>
+          {vivo ? (
+            <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} />
+          ) : (
+            <ReactFlowProvider>
+              <Lienzo
+                estado={lienzo}
+                paleta={brief.paleta}
+                parciales={parciales}
+                seguir={seguir}
+                interactiva={interactiva}
+                fuenteLista={fuenteLista}
+                verTodo={verTodo}
+                alElegir={(id) => {
+                  setInteractiva(id);
+                  setSeguir(false);
+                }}
+                alSoltar={() => setInteractiva(null)}
+              />
+            </ReactFlowProvider>
+          )}
         </div>
 
         <PanelEnVivo

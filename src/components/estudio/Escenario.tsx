@@ -127,10 +127,10 @@ export function Escenario({ video, ...p }: Props) {
         <video ref={video} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
       </div>
 
-      {/* Aviso discreto: se cortó un reel. */}
+      {/* Aviso discreto: se cortó un reel. Va en la fila de arriba, a la izquierda de la cámara: nunca pisa la slide. */}
       <div
         aria-live="polite"
-        className={`absolute top-[163px] right-5 z-30 transition-[opacity,translate] duration-500 ease-salida ${
+        className={`absolute top-5 right-[266px] z-30 transition-[opacity,translate] duration-500 ease-salida ${
           p.aviso && !p.bandejaAbierta ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
         }`}
       >

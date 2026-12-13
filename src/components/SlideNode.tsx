@@ -20,6 +20,21 @@ export type NodoSlide = Node<DatosSlide, "slide">;
 
 const ESCALA = SLIDE_W / 1280;
 
+/** Etiqueta de la slide sobre el nodo (solo en el lienzo, no en la proyección). */
+function Etiqueta({ slide }: { slide: Slide }) {
+  const { rica } = slide;
+  return (
+    <div className="absolute -top-12 left-1 flex items-center gap-3 text-[18px] font-medium text-[var(--lg-lavanda)]">
+      <span className="rounded-full border border-current/40 px-3 py-0.5 text-[14px] uppercase tracking-[0.16em]">
+        {slide.tipo}
+      </span>
+      <span className="text-[var(--lg-papel)]/70">{slide.tema}</span>
+      {rica.estado === "lista" && <span className="text-[var(--lg-violeta)]">● interactiva</span>}
+      {rica.estado === "fallo" && <span className="text-[var(--lg-papel)]/40">rica falló · queda la base</span>}
+    </div>
+  );
+}
+
 /** iframe aislado de 1280×720 escalado al tamaño del nodo. Solo se recarga si cambia el documento. */
 const Marco = memo(function Marco({
   srcDoc,
@@ -52,7 +67,29 @@ const Marco = memo(function Marco({
 });
 
 function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
-  const { slide, paleta, actual, interactiva, parcial, fuenteLista } = data;
+  return (
+    <div className="relative" style={{ width: SLIDE_W, height: SLIDE_H }}>
+      <Handle type="target" position={Position.Left} className="!opacity-0" />
+      <Handle type="source" position={Position.Right} className="!opacity-0" />
+      <Etiqueta slide={data.slide} />
+      <SlideVista {...data} />
+    </div>
+  );
+}
+
+/**
+ * La slide en sí (base, dibujo progresivo y rica), de SLIDE_W×SLIDE_H, sin depender de React Flow.
+ * La usan el nodo del lienzo y la proyección del vivo. `proyeccion` quita el marco de «actual».
+ */
+export function SlideVista({
+  slide,
+  paleta,
+  actual,
+  interactiva,
+  parcial,
+  fuenteLista,
+  proyeccion = false,
+}: DatosSlide & { proyeccion?: boolean }) {
   const { rica } = slide;
 
   const docBase = useMemo(
@@ -72,18 +109,6 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
 
   return (
     <div className="relative" style={{ width: SLIDE_W, height: SLIDE_H }}>
-      <Handle type="target" position={Position.Left} className="!opacity-0" />
-      <Handle type="source" position={Position.Right} className="!opacity-0" />
-
-      <div className="absolute -top-12 left-1 flex items-center gap-3 text-[18px] font-medium text-[var(--lg-lavanda)]">
-        <span className="rounded-full border border-current/40 px-3 py-0.5 text-[14px] uppercase tracking-[0.16em]">
-          {slide.tipo}
-        </span>
-        <span className="text-[var(--lg-papel)]/70">{slide.tema}</span>
-        {rica.estado === "lista" && <span className="text-[var(--lg-violeta)]">● interactiva</span>}
-        {rica.estado === "fallo" && <span className="text-[var(--lg-papel)]/40">rica falló · queda la base</span>}
-      </div>
-
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 24 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -92,9 +117,11 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
           interactiva ? "nodrag nopan nowheel" : ""
         }`}
         style={{
-          boxShadow: actual
-            ? "0 0 0 1px rgb(212 255 58 / .45), 0 30px 80px -30px rgb(0 0 0 / .7)"
-            : "0 0 0 1px rgba(245,244,242,.12)",
+          boxShadow: proyeccion
+            ? "0 0 0 1px rgba(245,244,242,.10)"
+            : actual
+              ? "0 0 0 1px rgb(212 255 58 / .45), 0 30px 80px -30px rgb(0 0 0 / .7)"
+              : "0 0 0 1px rgba(245,244,242,.12)",
         }}
       >
         <Marco srcDoc={docBase} visible={!ricaVisible} interactiva={false} titulo={slide.titulo} />
@@ -134,7 +161,7 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
         </AnimatePresence>
 
         {/* Generando: discreto. El dibujo progresivo es el espectáculo; el código, una línea tenue. */}
-        {(rica.estado === "generando" || rica.estado === "probando") && (
+        {(rica.estado === "generando" || rica.estado === "probando") && !proyeccion && (
           <div className="pointer-events-none absolute right-5 bottom-5 flex max-w-[360px] items-center gap-2.5 rounded-full bg-black/55 py-1.5 pr-4 pl-2 backdrop-blur">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="shrink-0 animate-[spin_6s_linear_infinite] text-[var(--lg-violeta)]" aria-hidden>
               <circle cx="12" cy="12" r="8.5" strokeDasharray="2 3" />
@@ -149,7 +176,7 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
           </div>
         )}
 
-        {interactiva && ricaVisible && (
+        {interactiva && ricaVisible && !proyeccion && (
           <div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1 text-[13px] text-[var(--lg-papel)]">
             Modo interactivo · tocá fuera de la slide para salir
           </div>

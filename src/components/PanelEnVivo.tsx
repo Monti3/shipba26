@@ -434,15 +434,15 @@ export function PanelEnVivo(p: Props) {
     );
   }
 
-  // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó,
-  // queda como una ficha compuesta debajo de la marca (sobre la franja libre de arriba):
-  // sigue vivo, sin rótulos técnicos, y nunca pisa la slide del motor. Sin dato, se oculta.
+  // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó, se
+  // apaga a la vista (sigue montado para medir «palabra → dibujo»): la proyección es una sola
+  // slide encuadrada, sin piezas sueltas alrededor.
   const escena = p.slides === 0;
   return (
     <>
       <div
         className={`pointer-events-none absolute z-[15] overflow-hidden transition-[top,left,width,height,opacity] duration-500 ease-salida ${
-          escena ? "" : "rounded-[20px] border border-linea bg-noche-2 has-[[data-carril-foco='']]:opacity-0"
+          escena ? "" : "opacity-0"
         }`}
         style={
           escena

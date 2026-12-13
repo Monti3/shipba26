@@ -10,13 +10,14 @@ import {
   type MotorVoz,
   type VistaEscucha,
 } from "@/core/dominio/escucha";
+import { VozElevenLabs } from "@/core/adaptadores/voz-elevenlabs";
 import { aWav } from "./audio";
 import type { Segmento } from "./segmento";
 import { reconocimientoDisponible, Subtitulador } from "./vivo";
 
 /**
- * Escucha del speaker en vivo. Elige por dónde transcribir (reconocimiento del navegador o
- * tramos por servidor), vigila que el texto llegue y cambia de motor si no llega.
+ * Escucha del speaker en vivo. Elige por dónde transcribir (ElevenLabs en vivo, reconocimiento
+ * del navegador o tramos por servidor), vigila que el texto llegue y cambia de motor si no llega.
  * Las reglas están en `src/core/dominio/escucha.ts`; acá solo se ejecutan.
  */
 
@@ -211,6 +212,10 @@ type Opciones = {
   stream: () => MediaStream | null;
   /** El servidor tiene clave para transcribir. */
   servidor: boolean;
+  /** El servidor emite tokens de ElevenLabs en vivo (ELEVENLABS_API_KEY). */
+  tiempoReal?: boolean;
+  /** Glosario y tema del brief: contexto para ElevenLabs (keyterms y texto previo). */
+  contexto?: () => { glosario: string[]; tema: string };
   /** Fuerza el orden de motores (pruebas y elección manual). */
   motores?: MotorVoz[];
 };
@@ -236,7 +241,8 @@ export class Escucha {
     private eventos: Eventos,
   ) {
     const motores =
-      opciones.motores ?? ordenDeMotores({ movil: this.movil, reconocimiento: reconocimientoDisponible(), servidor: opciones.servidor });
+      opciones.motores ??
+      ordenDeMotores({ movil: this.movil, reconocimiento: reconocimientoDisponible(), servidor: opciones.servidor, tiempoReal: opciones.tiempoReal });
     this.estado = escuchaInicial(motores, performance.now());
   }
 
@@ -278,9 +284,14 @@ export class Escucha {
     if (ev.tipo !== "nivel" || cambiarA) this.publicar();
   }
 
+  /** Motor activo ahora (para pruebas y el registro). */
+  get motorActivo(): MotorVoz | null {
+    return motorActivo(this.estado);
+  }
+
   private publicar() {
     const v = vistaEscucha(this.estado, performance.now());
-    const firma = `${v.salud}|${v.motor}|${v.detalle}`;
+    const firma = `${v.salud}|${v.motor}|${v.detalle}|${v.respaldo}`;
     if (firma === this.ultimaVista) return;
     this.ultimaVista = firma;
     this.eventos.alEstado(v);
@@ -318,6 +329,23 @@ export class Escucha {
     }
     const stream = this.opciones.stream();
     if (!stream) return eventos.alFalla("No hay micrófono abierto.");
+    if (motor === "elevenlabs") {
+      const ctx = this.opciones.contexto?.();
+      const voz = new VozElevenLabs(
+        this.sessionId,
+        stream,
+        this.t0,
+        {
+          ...eventos,
+          alLatencia: (latencia) => this.despachar({ tipo: "latencia", motor, latencia }),
+          alLog: this.eventos.alLog,
+        },
+        { idioma: "es", glosario: ctx?.glosario ?? [], tema: ctx?.tema ?? "" },
+      );
+      voz.iniciar();
+      this.motor = voz;
+      return;
+    }
     const voz = new VozPorServidor(this.sessionId, stream, this.t0, eventos);
     void voz.iniciar();
     this.motor = voz;

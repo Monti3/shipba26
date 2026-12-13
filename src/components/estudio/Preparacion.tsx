@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
+import type { MotorVoz } from "@/core/dominio/escucha";
 import { Microfono } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
 import { CamaraFlotante } from "./CamaraFlotante";
@@ -9,6 +10,12 @@ import { Ajustes, Atras, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, 
 
 export type Permiso = "pendiente" | "pidiendo" | "concedido" | "denegado" | "sin-dispositivo" | "error";
 type Dispositivo = { id: string; nombre: string };
+
+const VIA: Record<MotorVoz, string> = {
+  elevenlabs: "ElevenLabs en vivo",
+  servidor: "por servidor",
+  navegador: "en el navegador",
+};
 
 type Props = {
   video: Ref<HTMLVideoElement>;
@@ -33,7 +40,7 @@ type Props = {
   /** El micrófono ya captó voz alguna vez (el check no parpadea entre palabras). */
   oido: boolean;
   /** Por dónde se va a transcribir, o null si no hay cómo. */
-  transcripcion: "navegador" | "servidor" | null;
+  transcripcion: MotorVoz | null;
   modo: "gpt" | "claude" | "simulado";
   publicoActivo: boolean;
   codigo: string | null;
@@ -81,7 +88,7 @@ export function Preparacion({ video, ...p }: Props) {
     <Fila estado={p.transcripcion ? "ok" : "falla"} titulo="Subtítulos y motor" compacto={p.compacto}>
       {p.transcripcion ? (
         <span className="text-tinta-2">
-          Español · {p.transcripcion === "servidor" ? "por servidor" : "en el navegador"} · {p.modo !== "simulado" ? "motor con IA" : "motor simulado"}
+          Español · {VIA[p.transcripcion]} · {p.modo !== "simulado" ? "motor con IA" : "motor simulado"}
         </span>
       ) : (
         <span className="text-tinta">No hay cómo transcribir acá. Abrí en Chrome.</span>

@@ -32,7 +32,15 @@ const EsquemaServidor = z
     /** low | medium | high | auto. Por defecto medium. */
     OPENAI_IMAGE_QUALITY: z.enum(["low", "medium", "high", "auto"]).optional(),
     ELEVENLABS_API_KEY: texto.optional(),
+    /** Modelo de ElevenLabs para archivos y tramos (batch). Por defecto scribe_v2. */
     ELEVENLABS_STT_MODEL: texto.optional(),
+    /** Modelo de ElevenLabs en vivo (WebSocket). Por defecto scribe_v2_realtime. */
+    ELEVENLABS_REALTIME_MODEL: texto.optional(),
+    /** Solo para pruebas (servidor falso): base de la API REST y del WebSocket en vivo. */
+    ELEVENLABS_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+    ELEVENLABS_REALTIME_URL: z.url({ protocol: /^wss?$/ }).optional(),
+    /** Con «0», no se ofrece ElevenLabs en vivo aunque haya clave (queda el batch por tramos). */
+    LIVEGUIDE_VOZ_TIEMPO_REAL: bandera.optional(),
     WHISPER_CMD: texto.optional(),
     WHISPER_MODEL: texto.optional(),
 

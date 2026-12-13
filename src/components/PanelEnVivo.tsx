@@ -39,6 +39,10 @@ type Props = {
   paleta: Brief["paleta"];
   /** El servidor puede transcribir (hay clave): camino de los celulares y respaldo del navegador. */
   vozServidor: boolean;
+  /** El servidor emite tokens de ElevenLabs en vivo: primer motor de voz en todos lados. */
+  vozTiempoReal: boolean;
+  /** Glosario del brief: keyterms para ElevenLabs en vivo. */
+  glosario: string[];
   /** Último error del motor de slides, o null si la última lectura salió bien. */
   errorMotor: string | null;
   log: (texto: string, tipo?: "info" | "error") => void;
@@ -112,7 +116,11 @@ export function PanelEnVivo(p: Props) {
   // En el servidor no se sabe; en el navegador se lee una vez (sin desfasaje de hidratación).
   const conReconocimiento = useSyncExternalStore(sinSuscripcion, reconocimientoDisponible, () => true);
   /** Por dónde se va a transcribir en este dispositivo (ver src/core/dominio/escucha.ts). */
-  const transcripcion = ordenDeMotores({ movil, reconocimiento: conReconocimiento, servidor: p.vozServidor })[0] ?? null;
+  const transcripcion =
+    ordenDeMotores({ movil, reconocimiento: conReconocimiento, servidor: p.vozServidor, tiempoReal: p.vozTiempoReal })[0] ?? null;
+  /** El brief puede cambiar durante la preparación: la escucha lo lee al arrancar. */
+  const briefVoz = useRef({ glosario: p.glosario, tema: p.contexto });
+  useEffect(() => void (briefVoz.current = { glosario: p.glosario, tema: p.contexto }), [p.glosario, p.contexto]);
   useEffect(() => void (faseRef.current = fase), [fase]);
 
   /* ---------------- cámara y micrófono ---------------- */
@@ -356,7 +364,7 @@ export function PanelEnVivo(p: Props) {
     void analizador.current?.ctx.resume();
     const s = new Escucha(
       `vivo-${Date.now()}`,
-      { stream: () => stream.current, servidor: p.vozServidor },
+      { stream: () => stream.current, servidor: p.vozServidor, tiempoReal: p.vozTiempoReal, contexto: () => briefVoz.current },
       {
       alParcial: (t) => {
         setParcial(t);

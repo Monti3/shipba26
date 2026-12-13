@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { BriefSchema } from "@/lib/brief";
+import { leerDirector } from "@/lib/ia";
 import { LecturaSchema } from "@/lib/lienzo";
-import { chatJson, ErrorConfig, MODELO_DECISOR } from "@/lib/openai";
-import { ESQUEMA_LECTURA, mensajeDirector, SISTEMA_DIRECTOR } from "@/lib/prompts";
+import { ErrorConfig } from "@/lib/openai";
 
 const EntradaSchema = z.object({
   brief: BriefSchema,
@@ -12,7 +12,11 @@ const EntradaSchema = z.object({
   segundos: z.number(),
 });
 
-/** Director: lee la ventana de la charla y devuelve una lectura (LG-27). */
+/**
+ * Director: lee la ventana de la charla y devuelve una lectura (LG-27).
+ * Claude (modelo rápido, JSON con esquema) si hay clave; si no, OpenAI.
+ * Devuelve también `ms` (tiempo del modelo en el servidor), `modelo`, `proveedor` y `cache`.
+ */
 export async function POST(req: Request) {
   const entrada = EntradaSchema.safeParse(await req.json());
   if (!entrada.success) {
@@ -20,15 +24,7 @@ export async function POST(req: Request) {
   }
   const t0 = Date.now();
   try {
-    const crudo = await chatJson(
-      MODELO_DECISOR,
-      [
-        { role: "system", content: SISTEMA_DIRECTOR },
-        { role: "user", content: mensajeDirector(entrada.data) },
-      ],
-      "lectura_director",
-      ESQUEMA_LECTURA,
-    );
+    const { crudo, proveedor, modelo, uso } = await leerDirector(entrada.data);
     const lectura = LecturaSchema.safeParse(crudo);
     if (!lectura.success) {
       return Response.json(
@@ -36,12 +32,18 @@ export async function POST(req: Request) {
         { status: 502 },
       );
     }
-    return Response.json({ lectura: lectura.data, modelo: MODELO_DECISOR, ms: Date.now() - t0 });
+    return Response.json({
+      lectura: lectura.data,
+      modelo,
+      proveedor,
+      ms: Date.now() - t0,
+      cache: uso ? { leidos: uso.cacheLeidos, escritos: uso.cacheEscritos } : null,
+    });
   } catch (e) {
     const estado = e instanceof ErrorConfig ? 501 : 502;
     return Response.json({ error: (e as Error).message }, { status: estado });
   }
 }
 
-/** Vercel: la slide rica se escribe en streaming y puede tardar. */
-export const maxDuration = 120;
+/** Vercel: una lectura tarda ~1 s; el margen cubre un reintento y el respaldo. */
+export const maxDuration = 30;

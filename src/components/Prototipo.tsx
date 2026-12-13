@@ -4,7 +4,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generarRica } from "@/lib/artista";
 import { BRIEF_POR_DEFECTO, BriefSchema, glosarioDesdeTexto, type Brief } from "@/lib/brief";
-import { Director, type MetricaLectura, type Modo } from "@/lib/director";
+import { calentarIA, Director, type MetricaLectura, type Modo } from "@/lib/director";
 import { precargarFuente } from "@/lib/documento";
 import { segmentosDesdeJson } from "@/lib/importar";
 import {
@@ -16,6 +16,7 @@ import {
   type EstadoLienzo,
   type Lectura,
 } from "@/lib/lienzo";
+import { metricas as medir, useMetricas } from "@/lib/metricas";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
@@ -55,6 +56,8 @@ export function Prototipo() {
   const [logs, setLogs] = useState<Log[]>([]);
   const [ultima, setUltima] = useState<MetricaLectura | null>(null);
   const [latencias, setLatencias] = useState<number[]>([]);
+  /** Métricas del tiempo real (director, primer token, primer dibujo, slide lista): ver src/lib/metricas.ts. */
+  const metricas = useMetricas();
 
   /* ---------------- refs (fuente de verdad para callbacks) ---------------- */
   const lienzoRef = useRef(lienzo);
@@ -86,6 +89,7 @@ export function Prototipo() {
 
   useEffect(() => {
     precargarFuente().then(() => setFuenteLista(true));
+    calentarIA(); // deja la caché del prompt lista antes de la primera slide
     try {
       const guardado = localStorage.getItem("lg-brief");
       if (guardado) setBrief(BriefSchema.parse(JSON.parse(guardado)));
@@ -192,6 +196,7 @@ export function Prototipo() {
       if (!s || s.rica.version !== Number(v)) return;
       if (d.tipo === "listo" && s.rica.estado === "probando") {
         clearTimeout(espera.current.get(id));
+        medir.lista(id);
         fijarLienzo(actualizarRica(lienzoRef.current, id, { estado: "lista" }));
         log(`«${s.titulo}»: slide interactiva lista (${((s.rica.ms ?? 0) / 1000).toFixed(1)} s)`);
       } else if (d.tipo === "error" && (s.rica.estado === "probando" || s.rica.estado === "lista")) {
@@ -545,7 +550,18 @@ export function Prototipo() {
             <Dato etiqueta="director" valor={ultima ? `${(ultima.ms / 1000).toFixed(1)} s` : "—"} />
             <Dato etiqueta="promedio" valor={promedio ? `${(promedio / 1000).toFixed(1)} s` : "—"} />
             <Dato etiqueta="slides" valor={String(lienzo.orden.length)} />
+            <Dato etiqueta="1.er token" valor={seg(metricas.slide?.primerTokenMs)} />
+            <Dato etiqueta="dibujando" valor={seg(metricas.slide?.primerDibujoMs)} />
+            <Dato etiqueta="slide lista" valor={seg(metricas.slide?.listaMs)} />
           </div>
+          {metricas.slide?.ideaADibujoMs != null && (
+            <div className="mt-2 text-white/70">
+              Lectura → dibujando: <b className="text-[var(--lg-lavanda)]">{seg(metricas.slide.ideaADibujoMs)}</b>
+              {metricas.slide.ideaAListaMs != null && <> · → lista: {seg(metricas.slide.ideaAListaMs)}</>}
+              {metricas.slide.modelo && <> · {metricas.slide.modelo}{metricas.slide.rapido ? " (rápido)" : ""}</>}
+              {metricas.slide.cacheLeidos ? " · caché" : ""}
+            </div>
+          )}
           {ultima && (
             <div className="mt-2 text-white/70">
               Última lectura: <b className="text-[var(--lg-lavanda)]">{ultima.lectura.accion}</b> · {ultima.lectura.tipo} · confianza{" "}
@@ -579,6 +595,8 @@ export function Prototipo() {
     </div>
   );
 }
+
+const seg = (ms: number | null | undefined) => (ms == null ? "—" : `${(ms / 1000).toFixed(1)} s`);
 
 function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (

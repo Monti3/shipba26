@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BriefSchema } from "@/lib/brief";
-import { chatStream, ErrorConfig, ESFUERZO_ARTISTA, MODELO_ARTISTA } from "@/lib/openai";
-import { mensajeArtista, SISTEMA_ARTISTA } from "@/lib/prompts";
+import { escribirArtista } from "@/lib/ia";
+import { ErrorConfig } from "@/lib/openai";
 
 const EntradaSchema = z.object({
   brief: BriefSchema,
@@ -13,22 +13,27 @@ const EntradaSchema = z.object({
   codigoAnterior: z.string().max(60000).nullable(),
 });
 
-/** Artista: escribe el código vivo de la slide rica y lo manda en streaming. */
+/**
+ * Artista: escribe el código vivo de la slide rica y lo manda en streaming (texto plano).
+ * Claude Opus 5.5 si hay clave; si no, OpenAI. Con Claude, la última línea del stream es
+ * un comentario `<!--lg:m {...}-->` con las métricas del servidor (primer token, caché, tokens).
+ */
 export async function POST(req: Request) {
   const entrada = EntradaSchema.safeParse(await req.json());
   if (!entrada.success) {
     return Response.json({ error: entrada.error.message }, { status: 400 });
   }
   try {
-    const stream = await chatStream(MODELO_ARTISTA, [
-      { role: "system", content: SISTEMA_ARTISTA },
-      { role: "user", content: mensajeArtista(entrada.data) },
-    ], 90000, ESFUERZO_ARTISTA);
+    const { stream, proveedor, modelo, rapido } = await escribirArtista(entrada.data, req.signal);
     return new Response(stream, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
-        "Cache-Control": "no-store",
-        "X-Modelo": MODELO_ARTISTA,
+        "Cache-Control": "no-store, no-transform",
+        // Sin esto, algunos proxies juntan los trozos y el código llega de golpe.
+        "X-Accel-Buffering": "no",
+        "X-Modelo": modelo,
+        "X-Proveedor": proveedor,
+        "X-Rapido": rapido ? "1" : "0",
       },
     });
   } catch (e) {

@@ -15,6 +15,11 @@
 - Frentes: Juan · motor de slides + subtítulos (LG-27) · Facu · UX/UI celular y PC (LG-42) + plataforma Supabase/QR/deploy/publicación (LG-29) · Tomás · reels (LG-28) · Mateo · reCamera (LG-33).
 - Ideas nuevas: tarjeta tipo *idea* en la lista «Brainstorming»; Facu aprueba.
 
+## Arquitectura (obligatorio leer antes de tocar el motor o el vivo)
+
+- `docs/arquitectura.md`: capas, límites, reglas para agregar features y plan de migración.
+- Lo nuevo de dominio va en `src/core` (contratos Zod, reductor de la sesión, puertos y adaptadores), con test (`pnpm test:unit`). No sumar estado de la charla en refs de componentes.
+
 ## Stack
 
 Next.js · TypeScript · Tailwind · Motion · three.js (en el kit del iframe) · Supabase · Zod · ElevenLabs Scribe v2 Realtime · GPT · Vercel.

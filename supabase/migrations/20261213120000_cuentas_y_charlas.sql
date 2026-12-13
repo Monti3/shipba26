@@ -359,3 +359,20 @@ drop policy if exists "clips: demo lee" on storage.objects;
 create policy "clips: demo lee" on storage.objects
   for select to anon, authenticated
   using (bucket_id = 'clips' and split_part(name, '/', 1) ~ '^[A-Z]{5}$');
+
+-- Portadas de reels con IA (src/lib/portadas.ts): portadas/<CODIGO>/<reel>-<marca>.(webp|png|jpg).
+-- Las sube el estudio, con o sin cuenta, y se leen públicas como el resto del bucket.
+drop policy if exists "clips: portadas sube" on storage.objects;
+create policy "clips: portadas sube" on storage.objects
+  for insert to anon, authenticated
+  with check (
+    bucket_id = 'clips'
+    and split_part(name, '/', 1) = 'portadas'
+    and split_part(name, '/', 2) ~ '^[A-Z]{5}$'
+    and name ~ '\.(webp|png|jpe?g)$'
+  );
+
+drop policy if exists "clips: portadas lee" on storage.objects;
+create policy "clips: portadas lee" on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'clips' and split_part(name, '/', 1) = 'portadas');

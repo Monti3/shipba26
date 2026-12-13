@@ -1,6 +1,8 @@
 "use client";
 
-import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, RealtimeClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
+import { ensobrar, EVENTO_ESTUDIO, EVENTO_PUBLICO, leerMensajePublico, type CuerpoEstudio } from "@/core/dominio/enlace";
+import { atenderPedido, emisionInicial, emitirEstado, emitirReel, emitirSub, emitirTablero, foto, latido, type EstadoEmision, type SlideFuente } from "@/core/publico/emision";
 import type { Brief } from "./brief";
 import type { EstadoLienzo, Slide } from "./lienzo";
 
@@ -39,7 +41,7 @@ export function nuevoCodigo(): string {
 
 /** Lo justo de una slide para rearmarla en el celular (la rica solo si ya está lista). */
 export type SlidePublica = Pick<Slide, "id" | "tema" | "tipo" | "titulo" | "idea" | "puntos" | "dato" | "versionBase"> & {
-  rica: Pick<Slide["rica"], "estado" | "html" | "version" | "puntosAlPedir" | "piezas">;
+  rica: { estado: Slide["rica"]["estado"]; html: string | null; version: number };
 };
 
 export type LienzoPublico = {
@@ -71,14 +73,7 @@ export function lienzoPublico(l: EstadoLienzo, paleta: Brief["paleta"]): LienzoP
       puntos: s.puntos,
       dato: s.dato,
       versionBase: s.versionBase,
-      rica: {
-        estado: s.rica.estado,
-        html: s.rica.estado === "lista" ? s.rica.html : null,
-        version: s.rica.version,
-        puntosAlPedir: s.rica.puntosAlPedir,
-        // Al público le llegan solo las piezas que ya anduvieron en la pantalla del speaker.
-        piezas: s.rica.piezas?.filter((p) => p.estado === "lista"),
-      },
+      rica: { estado: s.rica.estado, html: s.rica.estado === "lista" ? s.rica.html : null, version: s.rica.version },
     };
   }
   return { orden: l.orden, actual: l.actual, paleta, slides };
@@ -88,16 +83,34 @@ export const canalDe = (codigo: string) => `charla:${codigo}`;
 
 /* ------------------------- estudio (emite) ------------------------- */
 
+/** Como mucho un envío del tablero / subtítulo cada tanto (el primero sale al instante, el último siempre sale). */
+const FRENO_MS = 120;
+/** «Sigo acá»: deja que los celulares noten mensajes perdidos y que el estudio sigue vivo. */
+const LATIDO_MS = 4000;
+/** Varios «hola» seguidos (entra una fila entera por QR) se contestan con una sola foto. */
+const JUNTAR_HOLAS_MS = 150;
+
+/** Slide del estudio, vista desde el emisor: alcanza con la forma. */
+type TableroEstudio = { orden: string[]; actual: string | null; slides: Record<string, SlideFuente | undefined> };
+
 /**
- * Lado del speaker. Guarda la última foto de todo para contestarle al que entra tarde
- * («hola» → instantánea completa).
+ * Lado del speaker del enlace en vivo (protocolo v2, `src/core/dominio/enlace.ts`).
+ * La lógica (qué mandar, numeración, deltas de código, foto) es pura y vive en `src/core/publico/emision.ts`;
+ * acá están los timers y Supabase.
  */
 export class Emisor {
   private canal: RealtimeChannel | null = null;
-  private foto: Instantanea = { estado: { vivo: false, inicio: null }, lienzo: null, reels: [], sub: { parcial: "", final: "" } };
+  private emision: EstadoEmision = emisionInicial();
+  /** Época: cambia en cada carga del estudio, así los celulares saben que es otra emisión. */
+  private epoca = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   private conectado = false;
-  private esperaLienzo: ReturnType<typeof setTimeout> | null = null;
-  private ultimoLienzo = 0;
+  private pendiente: { tablero: TableroEstudio; paleta: Brief["paleta"]; parciales: Record<string, string>; desde: number } | null = null;
+  private subPendiente: { sub: Subtitulo; desde: number } | null = null;
+  private espera: ReturnType<typeof setTimeout> | null = null;
+  private ultimoEnvio = 0;
+  private esperaFoto: ReturnType<typeof setTimeout> | null = null;
+  private latidos: ReturnType<typeof setInterval> | null = null;
+  private ultimoNumerado = 0;
 
   constructor(
     readonly codigo: string,
@@ -107,46 +120,111 @@ export class Emisor {
     if (!sb) return;
     this.alEstado("conectando");
     this.canal = sb.channel(canalDe(codigo), { config: { broadcast: { self: false, ack: false } } });
-    this.canal.on("broadcast", { event: "hola" }, () => this.enviar("instantanea", this.foto));
+    this.canal.on("broadcast", { event: EVENTO_PUBLICO }, ({ payload }) => this.alPedido(payload));
     this.canal.subscribe((s) => {
       if (s === "SUBSCRIBED") {
         this.conectado = true;
         this.alEstado("conectado");
-        this.enviar("instantanea", this.foto);
-      } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") this.alEstado("error");
+        // Al abrir (o reabrir tras un corte del estudio) todos se ponen al día.
+        this.mandarFoto();
+      } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") {
+        this.conectado = false;
+        this.alEstado("error");
+      }
     });
+    this.latidos = setInterval(() => {
+      if (Date.now() - this.ultimoNumerado >= LATIDO_MS - 200) this.enviar([latido(this.emision)]);
+    }, LATIDO_MS);
   }
 
-  private enviar(event: string, payload: unknown) {
+  /** `t`: reloj del estudio cuando pasó lo que se cuenta (no cuando salió): la latencia incluye el freno. */
+  private enviar(cuerpos: CuerpoEstudio[], t = Date.now()) {
     if (!this.canal || !this.conectado) return;
-    void this.canal.send({ type: "broadcast", event, payload });
+    for (const c of cuerpos) {
+      if ("n" in c && c.k !== "latido") this.ultimoNumerado = Date.now();
+      void this.canal.send({ type: "broadcast", event: EVENTO_ESTUDIO, payload: ensobrar(c, this.epoca, t) });
+    }
+  }
+
+  private mandarFoto() {
+    this.vaciar();
+    this.enviar([foto(this.emision)]);
+  }
+
+  private alPedido(payload: unknown) {
+    const leido = leerMensajePublico(payload);
+    if (!leido.ok) return;
+    const r = atenderPedido(this.emision, leido.mensaje, Date.now());
+    this.emision = r.estado;
+    this.enviar(r.mensajes);
+    if (r.foto && !this.esperaFoto) {
+      this.esperaFoto = setTimeout(() => {
+        this.esperaFoto = null;
+        this.mandarFoto();
+      }, JUNTAR_HOLAS_MS);
+    }
+  }
+
+  /** Manda lo que haya pendiente (tablero, código, subtítulo). */
+  private vaciar() {
+    if (this.espera) clearTimeout(this.espera);
+    this.espera = null;
+    this.ultimoEnvio = Date.now();
+    const p = this.pendiente;
+    if (p) {
+      this.pendiente = null;
+      const [emision, mensajes] = emitirTablero(this.emision, p.tablero, p.paleta, p.parciales);
+      this.emision = emision;
+      this.enviar(mensajes, p.desde);
+    }
+    const s = this.subPendiente;
+    if (s) {
+      this.subPendiente = null;
+      const [emision, mensajes] = emitirSub(this.emision, s.sub);
+      this.emision = emision;
+      this.enviar(mensajes, s.desde);
+    }
+  }
+
+  private programar() {
+    if (this.espera) return;
+    const falta = FRENO_MS - (Date.now() - this.ultimoEnvio);
+    if (falta <= 0) this.vaciar();
+    else this.espera = setTimeout(() => this.vaciar(), falta);
   }
 
   estado(e: EstadoCharla) {
-    this.foto.estado = e;
-    this.enviar("estado", e);
+    this.vaciar();
+    const [emision, mensajes] = emitirEstado(this.emision, e);
+    this.emision = emision;
+    this.enviar(mensajes);
   }
 
+  /** Parciales con freno; la frase final sale al instante. */
   subtitulo(s: Subtitulo) {
-    this.foto.sub = s;
-    this.enviar("sub", s);
+    this.subPendiente = { sub: s, desde: this.subPendiente?.desde ?? Date.now() };
+    if (!s.parcial) this.vaciar();
+    else this.programar();
   }
 
-  /** Con freno: como mucho una foto del lienzo cada 400 ms (la última siempre sale). */
+  /**
+   * El tablero del estudio y el código que el artista va escribiendo (`parciales`, por id de slide).
+   * Sale solo lo que cambió: la slide base apenas el director la decide y el código por deltas.
+   */
+  tablero(l: TableroEstudio, paleta: Brief["paleta"], parciales: Record<string, string> = {}) {
+    this.pendiente = { tablero: l, paleta, parciales, desde: this.pendiente?.desde ?? Date.now() };
+    this.programar();
+  }
+
+  /** Compatibilidad: foto del tablero ya proyectada (el código viaja recién cuando la interactiva está lista). */
   lienzo(l: LienzoPublico) {
-    this.foto.lienzo = l;
-    if (this.esperaLienzo) return;
-    const falta = Math.max(0, 400 - (Date.now() - this.ultimoLienzo));
-    this.esperaLienzo = setTimeout(() => {
-      this.esperaLienzo = null;
-      this.ultimoLienzo = Date.now();
-      this.enviar("lienzo", this.foto.lienzo);
-    }, falta);
+    this.tablero(l, l.paleta);
   }
 
   reel(r: ReelPublico) {
-    this.foto.reels = [r, ...this.foto.reels.filter((x) => x.id !== r.id)];
-    this.enviar("reel", r);
+    const [emision, mensajes] = emitirReel(this.emision, r);
+    this.emision = emision;
+    this.enviar(mensajes);
   }
 
   /** Sube el video del reel al bucket público. Si falla, devuelve null y el reel queda local. */
@@ -161,11 +239,25 @@ export class Emisor {
   }
 
   cerrar() {
-    if (this.esperaLienzo) clearTimeout(this.esperaLienzo);
+    if (this.espera) clearTimeout(this.espera);
+    if (this.esperaFoto) clearTimeout(this.esperaFoto);
+    if (this.latidos) clearInterval(this.latidos);
     const sb = supabase();
     if (sb && this.canal) void sb.removeChannel(this.canal);
     this.canal = null;
   }
+}
+
+/* ------------------------- celular (escucha) ------------------------- */
+
+/**
+ * Un cliente de Realtime NUEVO para cada intento de conexión del celular: reconectar es tirar el
+ * socket entero y abrir otro (lo único confiable al volver de segundo plano o tras un corte).
+ * La reconexión la decide `src/core/publico/recepcion.ts`, por eso la propia del cliente no se usa.
+ */
+export function nuevoRealtime(): RealtimeClient | null {
+  if (!publicoDisponible) return null;
+  return new RealtimeClient(`${URL!.replace(/^http/, "ws")}/realtime/v1`, { params: { apikey: CLAVE! }, timeout: 8000, heartbeatIntervalMs: 15_000 });
 }
 
 /* ------------------------- vestíbulo: ¿hay una charla en vivo? ------------------------- */

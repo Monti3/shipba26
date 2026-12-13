@@ -3,7 +3,7 @@ import { REEL_MINIMO_MS } from "../dominio/reel";
 import type { GrabadorDeReels } from "../puertos";
 
 /**
- * Graba la cámara por tramos con MediaRecorder. Envuelve `Grabador` tal cual está.
+ * Graba el reel por tramos con MediaRecorder (canvas 9:16 con subtítulos). Envuelve `Grabador` tal cual está.
  * La UI es dueña de la cámara (elige dispositivos, muestra la vista previa) y la presta con `stream`.
  */
 export function crearGrabadorNavegador(stream: () => MediaStream | null): GrabadorDeReels {
@@ -17,7 +17,8 @@ export function crearGrabadorNavegador(stream: () => MediaStream | null): Grabad
       );
       actual.iniciar();
     },
-    anotar: (frase) => actual?.anotar(frase),
+    anotar: (frase, segmento) => actual?.anotar(frase, segmento),
+    parcial: (texto) => actual?.parcial(texto),
     cortar: (titulo) => actual?.cortar(titulo, REEL_MINIMO_MS) ?? false,
     detener(tituloFinal) {
       actual?.detener(tituloFinal);

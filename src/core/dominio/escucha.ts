@@ -9,13 +9,21 @@
  * Acá se decide por dónde escuchar en cada plataforma y se vigila que el texto llegue.
  */
 
-export type MotorVoz = "navegador" | "servidor";
+/**
+ * - elevenlabs: ElevenLabs Scribe v2 Realtime por WebSocket (parciales en vivo, palabras con tiempos).
+ * - navegador: reconocimiento de voz de Chrome/Edge (Web Speech).
+ * - servidor: tramos de pocos segundos a /api/transcribir/vivo.
+ */
+export type MotorVoz = "elevenlabs" | "navegador" | "servidor";
 export type SaludVoz = "iniciando" | "escuchando" | "te-escucho" | "sin-voz" | "sin-transcripcion";
 
 /** Nivel del medidor (0–1) a partir del cual se considera que hay voz. */
 export const UMBRAL_VOZ = 0.08;
 /** Voz acumulada sin que el motor devuelva texto antes de darlo por caído. */
 export const LIMITE_SIN_TEXTO_MS: Record<MotorVoz, number> = {
+  // Scribe empieza a procesar con 2 s de audio y manda parciales enseguida; se le da margen
+  // para una reconexión con token nuevo antes de pasar al siguiente motor.
+  elevenlabs: 9000,
   // Chrome manda parciales en menos de medio segundo.
   navegador: 4000,
   // Por servidor el texto llega por tramos (hasta 5 s de audio + la ida y vuelta).
@@ -43,26 +51,40 @@ export type EstadoEscucha = {
   ultimoTextoMs: number | null;
   /** Milisegundos de voz desde el último texto del motor activo. */
   vozSinTextoMs: number;
+  /** Motor que se cayó por última vez (para decir qué pasó al usar el respaldo). */
+  cayo: MotorVoz | null;
+  /** Latencias del motor activo, si las mide (ElevenLabs en vivo). */
+  latencia: LatenciaVoz | null;
 };
+
+/**
+ * - parcialMs: desde que empezó a sonar la primera palabra de una frase hasta que se vio el primer parcial.
+ * - finalMs: desde que terminó la última palabra hasta que llegó la frase cerrada.
+ */
+export type LatenciaVoz = { parcialMs: number | null; finalMs: number | null };
 
 export type EventoEscucha =
   | { tipo: "nivel"; nivel: number; ahora: number }
   | { tipo: "texto"; ahora: number }
-  | { tipo: "falla"; motor: MotorVoz; motivo: string; ahora: number };
+  | { tipo: "falla"; motor: MotorVoz; motivo: string; ahora: number }
+  | { tipo: "latencia"; motor: MotorVoz; latencia: LatenciaVoz };
 
 export type PasoEscucha = { estado: EstadoEscucha; cambiarA: MotorVoz | null };
 
 /**
  * Orden de motores según la plataforma.
- * - Celular (Android, iPhone): por servidor primero. El reconocimiento del navegador compite
- *   por el micrófono con la grabación del reel y pierde; queda solo de último recurso.
- * - Escritorio con reconocimiento (Chrome, Edge): navegador primero (parciales al instante),
- *   servidor de respaldo.
- * - Sin reconocimiento (Safari, Firefox): solo servidor.
+ * - Con ElevenLabs en vivo (`tiempoReal`: hay clave en el servidor), va primero en todos lados:
+ *   usa la misma pista de audio que graba el reel (no compite por el micrófono), manda parciales
+ *   en vivo y palabras con tiempos.
+ * - Celular (Android, iPhone): después, el servidor por tramos. El reconocimiento del navegador
+ *   compite por el micrófono con la grabación del reel y pierde; queda de último recurso.
+ * - Escritorio con reconocimiento (Chrome, Edge): después, el navegador (parciales al instante,
+ *   gratis y por otra red que ElevenLabs), y el servidor de último.
+ * - Sin reconocimiento (Safari, Firefox): ElevenLabs y el servidor.
  */
-export function ordenDeMotores(p: { movil: boolean; reconocimiento: boolean; servidor: boolean }): MotorVoz[] {
-  const orden: MotorVoz[] = p.movil ? ["servidor", "navegador"] : ["navegador", "servidor"];
-  return orden.filter((m) => (m === "navegador" ? p.reconocimiento : p.servidor));
+export function ordenDeMotores(p: { movil: boolean; reconocimiento: boolean; servidor: boolean; tiempoReal?: boolean }): MotorVoz[] {
+  const orden: MotorVoz[] = p.movil ? ["elevenlabs", "servidor", "navegador"] : ["elevenlabs", "navegador", "servidor"];
+  return orden.filter((m) => (m === "elevenlabs" ? Boolean(p.tiempoReal) : m === "navegador" ? p.reconocimiento : p.servidor));
 }
 
 export function escuchaInicial(motores: MotorVoz[], ahora: number): EstadoEscucha {
@@ -76,6 +98,8 @@ export function escuchaInicial(motores: MotorVoz[], ahora: number): EstadoEscuch
     ultimaVozMs: null,
     ultimoTextoMs: null,
     vozSinTextoMs: 0,
+    cayo: null,
+    latencia: null,
   };
 }
 
@@ -84,9 +108,10 @@ export const motorActivo = (e: EstadoEscucha): MotorVoz | null => (e.caido ? nul
 /** El motor activo falló: pasa al siguiente, o queda sin transcripción si no hay más. */
 function caer(e: EstadoEscucha, motivo: string, ahora: number): PasoEscucha {
   const resto = e.motores.slice(1);
-  if (!resto.length) return { estado: { ...e, caido: true, motivo, vozSinTextoMs: 0 }, cambiarA: null };
+  const cayo = e.motores[0] ?? null;
+  if (!resto.length) return { estado: { ...e, caido: true, motivo, vozSinTextoMs: 0, cayo, latencia: null }, cambiarA: null };
   return {
-    estado: { ...e, motores: resto, respaldo: true, motivo, inicioMs: ahora, vozSinTextoMs: 0, ultimoTextoMs: null },
+    estado: { ...e, motores: resto, respaldo: true, motivo, inicioMs: ahora, vozSinTextoMs: 0, ultimoTextoMs: null, cayo, latencia: null },
     cambiarA: resto[0],
   };
 }
@@ -107,7 +132,7 @@ export function reducirEscucha(e: EstadoEscucha, ev: EventoEscucha): PasoEscucha
       // Hay voz y el motor no devuelve nada. Si es el último, no se lo apaga: puede ser ruido
       // de la sala; se avisa y, si después llega texto, se recupera solo.
       if (estado.motores.length === 1) return { estado, cambiarA: null };
-      return caer(estado, motor === "navegador" ? "El reconocimiento del navegador no recibe tu voz." : "El servidor no devolvió texto.", ev.ahora);
+      return caer(estado, SIN_TEXTO[motor], ev.ahora);
     }
     case "texto":
       return { estado: { ...e, caido: false, ultimoTextoMs: ev.ahora, vozSinTextoMs: 0 }, cambiarA: null };
@@ -115,7 +140,45 @@ export function reducirEscucha(e: EstadoEscucha, ev: EventoEscucha): PasoEscucha
       // Fallas de un motor que ya no es el activo (respuestas tardías) no cuentan.
       if (ev.motor !== motorActivo(e)) return { estado: e, cambiarA: null };
       return caer(e, ev.motivo, ev.ahora);
+    case "latencia":
+      if (ev.motor !== motorActivo(e)) return { estado: e, cambiarA: null };
+      return { estado: { ...e, latencia: ev.latencia }, cambiarA: null };
   }
+}
+
+const SIN_TEXTO: Record<MotorVoz, string> = {
+  elevenlabs: "ElevenLabs en vivo no devolvió texto.",
+  navegador: "El reconocimiento del navegador no recibe tu voz.",
+  servidor: "El servidor no devolvió texto.",
+};
+
+const NOMBRE_MOTOR: Record<MotorVoz, string> = {
+  elevenlabs: "ElevenLabs en vivo",
+  navegador: "el reconocimiento del navegador",
+  servidor: "transcripción del servidor",
+};
+
+/** «0,6 s» */
+const segundos = (ms: number) => `${(ms / 1000).toFixed(1).replace(".", ",")} s`;
+
+/** «parcial 0,4 s · final 0,9 s», o null si todavía no hay medidas. */
+export function textoLatencia(l: LatenciaVoz | null): string | null {
+  if (!l) return null;
+  const partes = [l.parcialMs != null ? `parcial ${segundos(l.parcialMs)}` : null, l.finalMs != null ? `final ${segundos(l.finalMs)}` : null].filter(Boolean);
+  return partes.length ? partes.join(" · ") : null;
+}
+
+/** Por dónde se transcribe, en una línea (null si no hace falta decirlo). */
+function viaDe(e: EstadoEscucha, motor: MotorVoz | null): string | null {
+  if (!motor) return null;
+  if (motor === "elevenlabs") {
+    const l = textoLatencia(e.latencia);
+    return l ? `ElevenLabs en vivo · ${l}` : "ElevenLabs en vivo";
+  }
+  // Si se cayó ElevenLabs, se dice: el speaker tiene que saber por qué cambió el ritmo de los subtítulos.
+  if (e.respaldo && e.cayo === "elevenlabs") return `ElevenLabs en vivo se cortó: usando ${NOMBRE_MOTOR[motor]}`;
+  if (motor === "servidor") return e.respaldo ? "Usando transcripción del servidor" : "Transcripción por servidor";
+  return null;
 }
 
 export function saludDe(e: EstadoEscucha, ahora: number): SaludVoz {
@@ -136,6 +199,8 @@ export type VistaEscucha = {
   salud: SaludVoz;
   motor: MotorVoz | null;
   respaldo: boolean;
+  /** Latencias del motor activo (ElevenLabs en vivo), para el estado del estudio. */
+  latencia: LatenciaVoz | null;
   /** Una línea para el speaker. */
   titulo: string;
   /** Qué hacer, si hay algo que hacer. */
@@ -148,8 +213,8 @@ export type VistaEscucha = {
 export function vistaEscucha(e: EstadoEscucha, ahora: number): VistaEscucha {
   const salud = saludDe(e, ahora);
   const motor = motorActivo(e);
-  const base = { salud, motor, respaldo: e.respaldo };
-  const via = motor === "servidor" ? (e.respaldo ? "Usando transcripción del servidor" : "Transcripción por servidor") : null;
+  const base = { salud, motor, respaldo: e.respaldo, latencia: motor ? e.latencia : null };
+  const via = viaDe(e, motor);
   switch (salud) {
     case "sin-transcripcion":
       return {

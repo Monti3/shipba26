@@ -13,6 +13,7 @@ export * from "./clips-supabase";
 export * from "./grabador-navegador";
 export * from "./motor-http";
 export * from "./reloj";
+export * from "./voz-elevenlabs";
 export * from "./voz-navegador";
 
 /**

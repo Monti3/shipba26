@@ -6,7 +6,9 @@ import { EXTENSIONES_ACEPTADAS } from "@/lib/audio";
 import { BRIEF_POR_DEFECTO, glosarioDesdeTexto, type Brief } from "@/lib/brief";
 import type { MetricaLectura, Modo } from "@/lib/director";
 import { CONFIANZA_MINIMA, VENTANAS_SEGUIDAS } from "@/lib/lienzo";
+import type { FormatoReel } from "@/core/dominio/encuadre";
 import type { Metricas } from "@/lib/metricas";
+import { fijarFormatoReel, NOMBRE_FORMATO, useFormatoReel } from "@/lib/reel/formato";
 
 /**
  * Mesa de pruebas del motor: cajón en PC, hoja en celular. Solo dibuja y avisa: el estado
@@ -15,11 +17,12 @@ import type { Metricas } from "@/lib/metricas";
  * mientras no hay transcripción; después, reproducir).
  */
 
-export type MotorVoz = "whisper-local" | "elevenlabs" | "openai";
+/** Archivos y frases: whisper-local, elevenlabs (Scribe v2), openai. Micrófono en vivo: elevenlabs-vivo. */
+export type MotorVoz = "whisper-local" | "elevenlabs" | "openai" | "elevenlabs-vivo";
 export type EstadoMicro = "inactivo" | "inicio" | "activo" | "fin";
 export type LogMesa = { t: number; texto: string; tipo: "info" | "error" };
 export type ProveedoresIA = Record<"gpt" | "claude", { disponible: boolean; director: string; artista?: string }> & {
-  voz?: { servidor: boolean };
+  voz?: { servidor: boolean; elevenlabs?: boolean; openai?: boolean; tiempoReal?: boolean };
 };
 
 type Props = {
@@ -35,6 +38,8 @@ type Props = {
   alMotor: (m: MotorVoz) => void;
   transcribiendo: boolean;
   micro: EstadoMicro;
+  /** ElevenLabs en vivo: «parcial 0,4 s · final 0,9 s». */
+  latenciaVoz: string | null;
   alDemo: () => void;
   alAudio: (f: File | undefined) => void;
   alJson: (f: File | undefined) => void;
@@ -226,7 +231,13 @@ function ElegirArchivo({ tono, acepta, alElegir, deshabilitado, children }: { to
 const MOTORES: { valor: MotorVoz; texto: string; titulo: string }[] = [
   { valor: "whisper-local", texto: "Whisper local", titulo: "Corre en esta compu (solo en local). Sin límite de tamaño." },
   { valor: "openai", texto: "Whisper API", titulo: "API de OpenAI" },
-  { valor: "elevenlabs", texto: "ElevenLabs", titulo: "ElevenLabs Scribe" },
+  { valor: "elevenlabs", texto: "ElevenLabs", titulo: "ElevenLabs Scribe v2 (archivo)" },
+];
+
+/** Micrófono: ElevenLabs en vivo (WebSocket) o Whisper por frases. */
+const MOTORES_MICRO: { valor: MotorVoz; texto: string; titulo: string }[] = [
+  { valor: "elevenlabs-vivo", texto: "ElevenLabs en vivo", titulo: "Scribe v2 Realtime por WebSocket: parciales al instante" },
+  ...MOTORES.filter((m) => m.valor !== "elevenlabs"),
 ];
 
 /* ---------------- la mesa ---------------- */
@@ -236,6 +247,7 @@ export function MesaPruebas(p: Props) {
   const enMicro = p.micro !== "inactivo";
   const origen: Origen = enMicro ? "micro" : origenElegido;
   const hay = p.segmentos != null;
+  const formato = useFormatoReel();
   const ocupada = p.transcribiendo || enMicro || p.oyendoVideo;
   // Una sola acción blanca: cargar la fuente mientras no hay transcripción; después manda el play.
   const tonoFuente: Tono = hay ? "secundario" : "primario";
@@ -247,6 +259,7 @@ export function MesaPruebas(p: Props) {
   }, [p.logs.length]);
 
   const proveedor = p.modo === "simulado" ? null : (p.proveedores?.[p.modo] ?? null);
+  const tiempoReal = Boolean(p.proveedores?.voz?.tiempoReal);
   const sinClave = (m: "claude" | "gpt") => Boolean(p.proveedores && !p.proveedores[m].disponible);
   const s = p.metricas.slide;
   const cache = s?.cacheLeidos ?? p.metricas.director?.cacheLeidos ?? null;
@@ -314,8 +327,19 @@ export function MesaPruebas(p: Props) {
                       {p.audio ? "Cambiar" : "Elegir audio"}
                     </ElegirArchivo>
                   </div>
-                  <Segmentado<MotorVoz> etiqueta="Motor de transcripción" valor={p.motor} opciones={MOTORES} alCambiar={p.alMotor} deshabilitado={ocupada} />
-                  <button type="button" className={boton(p.audio ? tonoFuente : "secundario", "w-full")} disabled={!p.audio || ocupada} onClick={p.alTranscribir}>
+                  <Segmentado<MotorVoz>
+                    etiqueta="Motor de transcripción"
+                    valor={p.motor === "elevenlabs-vivo" ? null : p.motor}
+                    opciones={MOTORES}
+                    alCambiar={p.alMotor}
+                    deshabilitado={ocupada}
+                  />
+                  <button
+                    type="button"
+                    className={boton(p.audio ? tonoFuente : "secundario", "w-full")}
+                    disabled={!p.audio || ocupada || p.motor === "elevenlabs-vivo"}
+                    onClick={p.alTranscribir}
+                  >
                     {p.transcribiendo ? "Transcribiendo…" : "Transcribir"}
                   </button>
                 </>
@@ -340,14 +364,14 @@ export function MesaPruebas(p: Props) {
                   <Segmentado<MotorVoz>
                     etiqueta="Motor de transcripción"
                     valor={p.motor === "elevenlabs" ? null : p.motor}
-                    opciones={MOTORES.filter((m) => m.valor !== "elevenlabs")}
+                    opciones={MOTORES_MICRO.map((m) => (m.valor === "elevenlabs-vivo" && !tiempoReal ? { ...m, apagada: true, titulo: "Falta ELEVENLABS_API_KEY en el servidor" } : m))}
                     alCambiar={p.alMotor}
                     deshabilitado={ocupada}
                   />
                   <button
                     type="button"
                     className={boton(enMicro ? "secundario" : tonoFuente, "w-full")}
-                    disabled={p.motor === "elevenlabs" || p.transcribiendo || p.reproduciendo || p.micro === "fin"}
+                    disabled={p.motor === "elevenlabs" || (p.motor === "elevenlabs-vivo" && !tiempoReal) || p.transcribiendo || p.reproduciendo || p.micro === "fin"}
                     onClick={p.alMicro}
                   >
                     {p.micro === "activo" ? <span className="punto-vivo" data-late /> : <Microfono size={15} />}
@@ -355,9 +379,18 @@ export function MesaPruebas(p: Props) {
                   </button>
                   <Ayuda>
                     {p.motor === "elevenlabs"
-                      ? "ElevenLabs no transcribe por frases acá: elegí un Whisper."
-                      : "Whisper por frases: los subtítulos llegan al cerrar cada una."}
+                      ? "Elegí ElevenLabs en vivo o un Whisper."
+                      : p.motor === "elevenlabs-vivo"
+                        ? tiempoReal
+                          ? "Scribe v2 Realtime: parciales mientras hablás y frases con tiempos por palabra."
+                          : "El servidor no tiene ELEVENLABS_API_KEY: elegí un Whisper."
+                        : "Whisper por frases: los subtítulos llegan al cerrar cada una."}
                   </Ayuda>
+                  {p.motor === "elevenlabs-vivo" && p.latenciaVoz && (
+                    <p className="font-mono text-[11px] text-tinta-2" aria-label="Latencia de ElevenLabs en vivo">
+                      Latencia · {p.latenciaVoz}
+                    </p>
+                  )}
                 </>
               )}
             </div>
@@ -537,6 +570,26 @@ export function MesaPruebas(p: Props) {
                 <Reiniciar size={14} />
                 Volver al brief de LiveGuide
               </button>
+            </div>
+          </Seccion>
+
+          {/* ---------- Reels ---------- */}
+          <Seccion titulo="Reels" resumen={NOMBRE_FORMATO[formato].toLowerCase()}>
+            <Segmentado<FormatoReel>
+              etiqueta="Formato de los reels"
+              valor={formato}
+              alCambiar={fijarFormatoReel}
+              opciones={[
+                { valor: "educativo", texto: "Educativo", titulo: "Arriba el speaker, abajo la slide de la idea" },
+                { valor: "camara", texto: "Cámara", titulo: "El speaker a pantalla completa" },
+              ]}
+            />
+            <div className="mt-2.5">
+              <Ayuda>
+                {formato === "educativo"
+                  ? "9:16 partido en dos: arriba el speaker con subtítulos, abajo la slide de la idea. Vale desde el próximo reel."
+                  : "9:16 con el speaker a pantalla completa y subtítulos. Vale desde el próximo reel."}
+              </Ayuda>
             </div>
           </Seccion>
 

@@ -199,9 +199,12 @@ export function crearSesionEnVivo(p: Puertos, inicial: Partial<Pick<EstadoSesion
       });
       if (p.voz.disponible()) {
         p.voz.iniciar(id, {
-          alParcial: (texto) => despachar({ tipo: "voz/parcial", texto }),
+          alParcial: (texto) => {
+            p.grabador.parcial?.(texto);
+            despachar({ tipo: "voz/parcial", texto });
+          },
           alFinal: (segmento) => {
-            p.grabador.anotar(segmento.text);
+            p.grabador.anotar(segmento.text, segmento);
             despachar({ tipo: "voz/final", segmento });
           },
           alError: (m) => despachar({ tipo: "voz/error", mensaje: m }),

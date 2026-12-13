@@ -57,3 +57,23 @@ curl -sN -X POST $URL/api/artista -H 'content-type: application/json' -d "{\"bri
 ```
 
 Si los logs de Vercel muestran `[claude] artista: 400 con extras`, la cuenta no acepta `speed` o `fallbacks`: sigue andando sin ellos (poner `ANTHROPIC_SPEED_ARTISTA=standard` y/o `ANTHROPIC_FALLBACKS=0` evita el intento fallido).
+
+## Enlace con el público (protocolo v2)
+
+Estudio → celulares por Supabase Realtime broadcast, canal `charla:<codigo>`, dos eventos: `lg` (estudio → público) y `lgp` (público → estudio). Contrato en `src/core/dominio/enlace.ts`; lógica pura y tests en `src/core/publico` (`emision.ts`, `recepcion.ts`, `enlace.test.ts`); timers y Supabase en `src/lib/publico.ts` (`Emisor`) y `src/core/adaptadores/enlace-supabase.ts`; el celular lo usa con `useCharla` + `useStore`.
+
+| Mensaje | Lleva | Para qué |
+|---|---|---|
+| `slide`, `tablero`, `rica`, `estado`, `reel` | número de secuencia `n` | cambios de la charla; repetidos se descartan, un salto pide la foto |
+| `codigo` | `id`, `version`, `desde`, `texto` | código de la interactiva por deltas mientras el artista escribe (tramos de hasta 6000 caracteres) |
+| `sub` | subtítulo | volátil |
+| `latido` | último `n` | cada 4 s: detecta pérdidas y que el estudio sigue ahí |
+| `foto` | todo menos el código | respuesta a `hola` (varios `hola` en 150 ms = una foto) |
+| `hola` / `pedir` / `ping` | del celular | entrar o ponerse al día / pedir código desde un carácter / medir el desfase de relojes |
+
+- **Freno**: tablero, código y subtítulos parciales salen como mucho cada 120 ms (el primero al instante, el último siempre). Cada mensaje lleva `t` = reloj del estudio cuando pasó lo que cuenta, así la latencia medida incluye el freno.
+- **Entrar tarde**: `hola` → `foto` liviana → el celular pide el código de la slide que mira y de la actual; el resto se rellena de a una por segundo.
+- **Reconexión** (la decide el reductor, no Supabase): cada intento es un cliente de Realtime nuevo; espera 0,5 s → 8 s con azar; al volver la red o la pestaña (más de 4 s oculta) se abre un canal nuevo; 9,5 s sin latidos reabre una vez y después avisa «Sin señal del speaker».
+- **Latencia**: `ping`/`pong` estima el desfase de relojes; cada mensaje suma una muestra. Se ve tocando el indicador de conexión del celular (o `__lgEnlace().diag` en la consola).
+- **E2E**: `tests/e2e/vivo-celulares.spec.ts` (estudio + iPhone 13 + Pixel 7 sobre un Realtime de mentira compartido, `crearSala` en `tests/e2e/apoyo.ts`) y `latencia.spec.ts`. Con un servidor ya levantado: `E2E_BASE=http://localhost:3281 pnpm exec playwright test vivo-celulares --project=escritorio`.
+- No hay compatibilidad con v1: estudio y celulares se despliegan juntos; un celular con la página vieja abierta queda «esperando» hasta recargar.

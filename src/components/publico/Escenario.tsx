@@ -1,199 +1,274 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMarcoVivo } from "@/components/useMarcoVivo";
+import type { Paleta } from "@/core/dominio/brief";
+import type { SlideLigera } from "@/core/dominio/enlace";
+import { codigoCompleto } from "@/core/publico/recepcion";
+import { useStore } from "@/core/react";
 import { Generado } from "@/design/icons";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import type { Slide } from "@/lib/lienzo";
-import type { LienzoPublico, SlidePublica, Subtitulo } from "@/lib/publico";
-import { cambiosDeRica } from "@/lib/piezas";
-import { useMarcoVivo } from "../useMarcoVivo";
-import { Cerrar, Expandir, Girar } from "./iconos";
+import { Cerrar, Expandir } from "./iconos";
+import type { StoreCharla } from "./useCharla";
 
-type Paleta = LienzoPublico["paleta"];
+export const tieneInteractiva = (s: SlideLigera) => s.rica.estado === "lista";
+export const armandoInteractiva = (s: SlideLigera) => s.rica.estado === "generando" || s.rica.estado === "probando";
 
-export const ricaLista = (s: SlidePublica) => s.rica.estado === "lista" && Boolean(s.rica.html);
-const armandoRica = (s: SlidePublica) => s.rica.estado === "generando" || s.rica.estado === "probando";
+/* ------------------------------------------------------------------ */
+/* La lámina: la slide de 1280×720, igual que en el proyector            */
+/* ------------------------------------------------------------------ */
 
-/** Documento aislado de la slide (el mismo que ve el estudio): la rica si está lista, si no la base. */
-function useDocumento(slide: SlidePublica, paleta: Paleta, fuente: boolean, forzarBase = false) {
-  const rica = !forzarBase && ricaLista(slide);
-  const base = useMemo(() => (rica ? "" : htmlBase(slide as unknown as Slide)), [rica, slide]);
-  // La base crece sin recargarse: lo nuevo viaja en `cambios`.
-  const cambios = useMemo(() => (rica ? cambiosDeRica(slide) : { lgBase: base }), [rica, base, slide]);
-  const doc = useMemo(
-    () =>
-      rica
-        ? documentoSlide(slide.rica.html!, paleta, `${slide.id}:rica:${slide.rica.version}`)
-        : documentoSlide(base, paleta, `${slide.id}:base:0`),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slide.id, slide.rica.version, rica, paleta, fuente],
-  );
-  return { doc, cambios, clave: `${slide.id}-${rica ? `r${slide.rica.version}` : "b"}` };
-}
+/**
+ * Una slide a tamaño real (1280×720), con sus dos capas apiladas en el MISMO lugar: la base y,
+ * cuando está terminada, la interactiva. Las dos crecen sin recargarse (ver `useMarcoVivo`).
+ * Ninguna capa empuja a otra: el que la monta decide el tamaño con un `transform: scale`.
+ * Lee su propio código del store: cuando llega solo se redibuja esta lámina.
+ */
+const Lamina = memo(function Lamina({
+  store,
+  slide,
+  paleta,
+  fuente,
+  tocable,
+}: {
+  store: StoreCharla;
+  slide: SlideLigera;
+  paleta: Paleta;
+  /** Cambia cuando la tipografía quedó cargada: rearma los documentos con la fuente adentro. */
+  fuente: boolean;
+  /** La interactiva recibe toques (pantalla completa). En el escenario chico no: ahí se desliza. */
+  tocable: boolean;
+}) {
+  const { id } = slide;
+  // El código completo se carga oculto mientras el estudio todavía lo prueba: al «lista» ya está dibujado.
+  const completo = useStore(store, useCallback((s) => codigoCompleto(s, id), [id]));
+  // El documento se arma una sola vez: lo que cambia de la base viaja en `cambios`.
+  const htmlDeBase = useMemo(() => htmlBase(slide as unknown as Slide), [slide]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const base = useMemo(() => documentoSlide(htmlDeBase, paleta, `${id}:base:0`), [id, paleta, fuente]);
+  const marcoBase = useMarcoVivo(useMemo(() => ({ lgBase: htmlDeBase }), [htmlDeBase]));
+  const token = `${id}:publico:${slide.rica.version}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rica = useMemo(() => (completo ? documentoSlide(completo, paleta, token) : null), [completo, paleta, token, fuente]);
 
-/** iframe de 1280×720 que entra entero en su caja (contain), centrado. Tocable. */
-const Marco = memo(function Marco({ doc, clave, titulo, cambios }: { doc: string; clave: string; titulo: string; cambios: object | null }) {
-  const { marco, alCargar } = useMarcoVivo(cambios);
-  const caja = useRef<HTMLDivElement>(null);
-  const [esc, setEsc] = useState(0);
-  const [cargado, setCargado] = useState(false);
+  // La interactiva carga oculta y aparece cuando avisa «listo»: nunca un cuadro en blanco.
+  const [visto, setVisto] = useState<string | null>(null);
   useEffect(() => {
-    const el = caja.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setEsc(Math.min(e.contentRect.width / 1280, e.contentRect.height / 720)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    if (!rica) return;
+    const alMensaje = (e: MessageEvent) => {
+      const d = e.data as { lg?: boolean; token?: string; tipo?: string };
+      if (d?.lg && d.token === token && d.tipo === "listo") setVisto(token);
+    };
+    window.addEventListener("message", alMensaje);
+    // Si el aviso se pierde, se muestra igual: el estudio ya la probó.
+    const t = setTimeout(() => setVisto(token), 2500);
+    return () => {
+      window.removeEventListener("message", alMensaje);
+      clearTimeout(t);
+    };
+  }, [rica, token]);
+  const ricaVisible = Boolean(rica) && visto === token && tieneInteractiva(slide);
+  const { puntos, sumas } = slide;
+  const marcoRica = useMarcoVivo(
+    useMemo(() => (ricaVisible && sumas ? { lgSuma: puntos.slice(sumas.desde), lgPiezas: sumas.piezas } : null), [ricaVisible, puntos, sumas]),
+  );
+
   return (
-    <div ref={caja} className="relative h-full w-full overflow-hidden">
-      {esc > 0 && (
+    <div className="absolute top-0 left-0 h-[720px] w-[1280px]" style={{ background: paleta.fondo }}>
+      <iframe
+        ref={marcoBase.marco}
+        onLoad={marcoBase.alCargar}
+        title={slide.titulo}
+        srcDoc={base}
+        sandbox="allow-scripts"
+        className="pointer-events-none absolute top-0 left-0 h-[720px] w-[1280px] border-0"
+      />
+      {rica && (
         <iframe
-          key={clave}
-          title={titulo}
-          srcDoc={doc}
+          key={token}
+          ref={marcoRica.marco}
+          onLoad={marcoRica.alCargar}
+          title={`${slide.titulo} (interactiva)`}
+          srcDoc={rica}
           sandbox="allow-scripts"
-          ref={marco}
-          onLoad={() => {
-            setCargado(true);
-            alCargar();
-          }}
-          className="absolute top-1/2 left-1/2 border-0 transition-opacity duration-500"
-          style={{
-            width: 1280,
-            height: 720,
-            transform: `translate(-50%, -50%) scale(${esc})`,
-            opacity: cargado ? 1 : 0,
-          }}
+          className={`absolute top-0 left-0 h-[720px] w-[1280px] border-0 transition-opacity duration-[900ms] ${tocable ? "" : "pointer-events-none"}`}
+          style={{ opacity: ricaVisible ? 1 : 0 }}
         />
       )}
     </div>
   );
 });
 
+/** Mide el ancho de una caja para escalar la lámina de 1280 px. */
+function useEscala<T extends HTMLElement>() {
+  const caja = useRef<T>(null);
+  const [esc, setEsc] = useState(0);
+  useEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const medir = () => setEsc(el.clientWidth / 1280);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [caja, esc] as const;
+}
+
 /* ------------------------------------------------------------------ */
-/* Slide en vertical                                                   */
+/* Escenario fijo                                                      */
 /* ------------------------------------------------------------------ */
 
 /**
- * Decisión: la slide base está pensada para 16:9; escalada a 390 px de ancho sus textos
- * quedan en 8 px. Entonces en vertical se rearma con los mismos datos (título, idea, puntos,
- * dato) y la paleta de la charla: se lee de lejos y no se recorta nada. La rica (3D, 2D
- * interactiva) es código pensado para 1280×720: va entera y tocable a todo el ancho, y con
- * «Ver en grande» (o girando el celular) pasa a pantalla completa apaisada.
+ * El escenario de la slide: 16:9 clavado al ancho de la pantalla. Su alto NO depende de lo que
+ * muestre: base, dibujo progresivo e interactiva ocupan la misma caja, así que nada salta cuando
+ * llega cada una. Deslizar = anterior / siguiente; un toque = verla en grande (ahí es interactiva).
  */
-export function SlideVertical({
+export function Escena({
+  store,
   slide,
   paleta,
   fuente,
-  alExpandir,
+  direccion,
+  alDeslizar,
+  alTocar,
+  children,
 }: {
-  slide: SlidePublica;
-  paleta: Paleta;
+  store: StoreCharla;
+  slide: SlideLigera | null;
+  paleta: Paleta | null;
   fuente: boolean;
-  alExpandir: () => void;
+  direccion: number;
+  alDeslizar: (d: 1 | -1) => void;
+  alTocar: () => void;
+  /** Avisos y controles flotantes sobre la slide. */
+  children?: ReactNode;
 }) {
-  const rica = ricaLista(slide);
-  const { doc, clave, cambios } = useDocumento(slide, paleta, fuente);
-  const tituloLargo = slide.titulo.length > 42;
+  const [caja, esc] = useEscala<HTMLDivElement>();
+  const toque = useRef<{ x: number; y: number; t: number } | null>(null);
   return (
     <div
-      className="relative flex h-full w-full flex-col overflow-hidden rounded-[28px]"
-      style={{ background: paleta.fondo, color: paleta.texto, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${paleta.texto} 10%, transparent)` }}
+      ref={caja}
+      data-escenario
+      className="relative aspect-video w-full shrink-0 touch-pan-y overflow-hidden rounded-[18px] border border-linea bg-noche-2 select-none"
+      style={paleta ? { background: paleta.fondo } : undefined}
+      onPointerDown={(e) => (toque.current = { x: e.clientX, y: e.clientY, t: e.timeStamp })}
+      onPointerCancel={() => (toque.current = null)}
+      onPointerUp={(e) => {
+        const t = toque.current;
+        toque.current = null;
+        if (!t || (e.target as HTMLElement).closest("button")) return;
+        const dx = e.clientX - t.x;
+        const dy = e.clientY - t.y;
+        if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.3) alDeslizar(dx < 0 ? 1 : -1);
+        else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.timeStamp - t.t < 500 && slide) alTocar();
+      }}
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-6 pb-8 [mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)] [scrollbar-width:none]">
-        <div className="flex items-start justify-between gap-4">
-          <p className="dato pt-1.5" style={{ color: paleta.acento2 }}>
+      <AnimatePresence initial={false} custom={direccion}>
+        {slide && paleta && esc > 0 ? (
+          <motion.div
+            key={slide.id}
+            custom={direccion}
+            variants={{
+              entra: (d: number) => ({ opacity: 0, x: d * 48 }),
+              quieta: { opacity: 1, x: 0 },
+              sale: (d: number) => ({ opacity: 0, x: d * -48 }),
+            }}
+            initial="entra"
+            animate="quieta"
+            exit="sale"
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <div className="absolute top-0 left-0 h-[720px] w-[1280px] origin-top-left" style={{ transform: `scale(${esc})` }}>
+              <Lamina store={store} slide={slide} paleta={paleta} fuente={fuente} tocable={false} />
+            </div>
+          </motion.div>
+        ) : (
+          !slide && (
+            <motion.div key="vacio" exit={{ opacity: 0 }} className="absolute inset-0 grid place-items-center bg-noche-2">
+              <div className="flex flex-col items-center gap-3 text-center">
+                <Generado size={30} className="generando text-tinta-2" />
+                <p className="dato text-tinta-3">Escuchando la primera idea</p>
+              </div>
+            </motion.div>
+          )
+        )}
+      </AnimatePresence>
+      {children}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Ficha: la idea en texto legible                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * La slide en el escenario es la del proyector, chica. Abajo va lo mismo en texto de celular:
+ * tema, título, idea, puntos y dato. Ocupa el alto que sobra y, si no entra, se desplaza adentro.
+ */
+export function Ficha({ slide }: { slide: SlideLigera | null }) {
+  if (!slide) {
+    return (
+      <div className="min-h-0 flex-1 px-1 pt-5">
+        <p className="text-[24px] leading-[1.1] font-extralight tracking-[-0.035em] text-balance">La slide aparece acá apenas el speaker explique la primera idea.</p>
+        <p className="mt-3 text-[15px] leading-snug text-tinta-2">No hace falta tocar nada: se arma sola mientras habla.</p>
+      </div>
+    );
+  }
+  const largo = slide.titulo.length > 46;
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pt-4 pb-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)] [scrollbar-width:none]">
+      <motion.div key={slide.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="dato min-w-0 truncate text-tinta-3">
             {slide.tema} · {slide.tipo}
           </p>
-          <button
-            type="button"
-            onClick={alExpandir}
-            aria-label="Ver la slide en grande"
-            className="-mt-1 -mr-2 grid size-10 shrink-0 place-items-center rounded-full"
-            style={{ background: `color-mix(in srgb, ${paleta.texto} 8%, transparent)` }}
-          >
-            <Expandir size={18} />
-          </button>
+          {(armandoInteractiva(slide) || tieneInteractiva(slide)) && (
+            <p className="dato flex shrink-0 items-center gap-1.5 text-tinta-2" aria-live="polite">
+              <Generado size={14} className={armandoInteractiva(slide) ? "generando" : ""} />
+              {armandoInteractiva(slide) ? "Dibujando" : "Interactiva"}
+            </p>
+          )}
         </div>
-
-        <h2
-          className={`mt-3 font-normal tracking-[-0.035em] text-balance ${rica ? "text-[26px] leading-[1.08]" : tituloLargo ? "text-[30px] leading-[1.05]" : "text-[38px] leading-[1.0]"}`}
-        >
-          {slide.titulo}
-        </h2>
-
-        {rica && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="relative -mx-6 mt-5 aspect-video shrink-0"
-          >
-            <Marco doc={doc} clave={clave} cambios={cambios} titulo={`${slide.titulo} (interactiva)`} />
-            <button
-              type="button"
-              onClick={alExpandir}
-              className="absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full bg-noche/70 px-3 py-1.5 text-[12px] text-tinta backdrop-blur-md"
-            >
-              <Girar size={16} />
-              Ver en grande
-            </button>
-          </motion.div>
-        )}
-        {rica && (
-          <p className="dato mt-3 flex items-center gap-1.5" style={{ color: paleta.acento2 }}>
-            <Generado size={14} /> Interactiva · tocala, arrastrala
-          </p>
-        )}
-
-        {slide.idea && (
-          <p className={`mt-4 leading-[1.4] ${rica ? "text-[16px]" : "text-[18px]"}`} style={{ color: `color-mix(in srgb, ${paleta.texto} 76%, transparent)` }}>
-            {slide.idea}
-          </p>
-        )}
-
+        <h2 className={`mt-2 font-light tracking-[-0.035em] text-balance ${largo ? "text-[21px] leading-[1.12]" : "text-[24px] leading-[1.1]"}`}>{slide.titulo}</h2>
+        {slide.idea && <p className="mt-2 text-[15px] leading-[1.4] text-tinta-2">{slide.idea}</p>}
         {slide.puntos.length > 0 && (
-          <ul className="mt-5 grid gap-3">
+          <ul className="mt-3.5 grid gap-2">
             {slide.puntos.map((p, i) => (
-              <motion.li
-                key={`${i}-${p}`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 + i * 0.08, duration: 0.4 }}
-                className="relative pl-6 text-[16px] leading-[1.35]"
-              >
-                <span className="absolute top-[0.62em] left-0 h-[2px] w-3.5" style={{ background: paleta.acento }} />
+              <li key={`${i}-${p}`} className="relative pl-5 text-[15px] leading-[1.35]">
+                <span className="absolute top-[0.66em] left-0 h-px w-3 bg-tinta-2" />
                 {p}
-              </motion.li>
+              </li>
             ))}
           </ul>
         )}
-
         {slide.dato && (
-          <div className="mt-6 border-l-[3px] pl-4" style={{ borderColor: paleta.acento }}>
-            <p className="text-[52px] leading-[0.95] font-semibold tracking-[-0.03em]" style={{ color: paleta.acento2 }}>
-              {slide.dato.valor}
-            </p>
-            <p className="mt-2 text-[15px] leading-snug">{slide.dato.etiqueta}</p>
+          <div className="mt-4 border-l border-linea-2 pl-4">
+            <p className="text-[40px] leading-none font-medium tracking-[-0.03em]">{slide.dato.valor}</p>
+            <p className="mt-1.5 text-[14px] leading-snug text-tinta-2">{slide.dato.etiqueta}</p>
           </div>
         )}
-      </div>
+      </motion.div>
+    </div>
+  );
+}
 
-      <AnimatePresence>
-        {armandoRica(slide) && (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            className="flex shrink-0 items-center gap-2 px-6 pb-5"
-            style={{ color: paleta.acento2 }}
-          >
-            <Generado size={16} className="animate-[spin_4s_linear_infinite]" />
-            <span className="dato">Armando la versión interactiva…</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+/** Una línea chica de contexto bajo la slide: tema · tipo, y si hay versión interactiva. */
+export function Contexto({ slide, accion }: { slide: SlideLigera | null; accion?: ReactNode }) {
+  return (
+    <div className="flex h-10 shrink-0 items-center justify-between gap-3 pl-1">
+      <p className="dato min-w-0 truncate text-tinta-3">{slide ? `${slide.tema} · ${slide.tipo}` : "Escuchando"}</p>
+      {accion}
+      {!accion && slide && (armandoInteractiva(slide) || tieneInteractiva(slide)) && (
+        <p className="dato flex shrink-0 items-center gap-1.5 pr-1 text-tinta-2" aria-live="polite">
+          <Generado size={14} className={armandoInteractiva(slide) ? "generando" : ""} />
+          {armandoInteractiva(slide) ? "Dibujando" : "Interactiva"}
+        </p>
+      )}
     </div>
   );
 }
@@ -220,30 +295,32 @@ export function useApaisado() {
 }
 
 /**
- * La slide en 16:9 ocupando toda la pantalla. Si el celular está parado, se gira 90°:
- * el público acuesta el celular sin depender del bloqueo de rotación.
+ * La slide en 16:9 ocupando toda la pantalla, tocable. Si el celular está parado, se gira 90°:
+ * el público lo acuesta sin depender del bloqueo de rotación.
  */
 export function Inmersivo({
+  store,
   slide,
   paleta,
   fuente,
-  sub,
+  conSubtitulos,
   arriba,
   alCerrar,
 }: {
-  slide: SlidePublica;
+  store: StoreCharla;
+  slide: SlideLigera;
   paleta: Paleta;
   fuente: boolean;
-  sub: Subtitulo | null;
+  conSubtitulos: boolean;
   arriba?: ReactNode;
   alCerrar?: () => void;
 }) {
   const { w, h } = useTamano();
-  const { doc, clave, cambios } = useDocumento(slide, paleta, fuente);
   const girar = h > w;
   const ancho = girar ? h : w;
   const alto = girar ? w : h;
   if (!w) return null;
+  const esc = Math.min(ancho / 1280, alto / 720);
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -254,11 +331,10 @@ export function Inmersivo({
       role="dialog"
       aria-label={`${slide.titulo}, en grande`}
     >
-      <div
-        className="absolute top-1/2 left-1/2"
-        style={{ width: ancho, height: alto, transform: `translate(-50%, -50%) rotate(${girar ? 90 : 0}deg)` }}
-      >
-        <Marco doc={doc} clave={clave} cambios={cambios} titulo={slide.titulo} />
+      <div className="absolute top-1/2 left-1/2" style={{ width: ancho, height: alto, transform: `translate(-50%, -50%) rotate(${girar ? 90 : 0}deg)` }}>
+        <div className="absolute top-1/2 left-1/2 h-[720px] w-[1280px]" style={{ transform: `translate(-50%, -50%) scale(${esc})` }}>
+          <Lamina store={store} slide={slide} paleta={paleta} fuente={fuente} tocable />
+        </div>
 
         <div className="pointer-events-none absolute top-4 right-4 flex items-center gap-2">
           <div className="pointer-events-auto">{arriba}</div>
@@ -269,9 +345,9 @@ export function Inmersivo({
           )}
         </div>
 
-        {sub && (sub.final || sub.parcial) && (
+        {conSubtitulos && (
           <div className="glass-oscuro pointer-events-none absolute right-4 bottom-4 w-[min(46%,520px)] rounded-2xl px-4 py-2.5">
-            <Subtitulos sub={sub} className="text-[15px]" />
+            <Subtitulos store={store} className="text-[15px]" />
           </div>
         )}
       </div>
@@ -283,14 +359,24 @@ export function Inmersivo({
 /* Subtítulos                                                          */
 /* ------------------------------------------------------------------ */
 
-/** Dos líneas como mucho, pegadas abajo: lo último que dijo, lo que está diciendo en blanco. */
-export function Subtitulos({ sub, className = "" }: { sub: Subtitulo; className?: string }) {
+const selSub = (s: { sub: { parcial: string; final: string } }) => s.sub;
+
+/**
+ * Dos líneas como mucho, alto fijo, pegadas abajo: lo último que dijo en gris, lo que está diciendo
+ * en blanco. Se suscribe solo a los subtítulos: llegan varias veces por segundo y no redibujan el resto.
+ */
+export function Subtitulos({ store, className = "", alto = "h-[2.8em]", vacio }: { store: StoreCharla; className?: string; alto?: string; vacio?: string }) {
+  const sub = useStore(store, selSub);
   return (
-    <div className={`flex h-[2.8em] flex-col justify-end overflow-hidden leading-[1.4] ${className}`} aria-live="polite">
-      <p>
-        <span className="text-tinta-2">{sub.final} </span>
-        <span className="text-tinta">{sub.parcial}</span>
-      </p>
+    <div className={`flex ${alto} flex-col justify-end overflow-hidden leading-[1.4] ${className}`} aria-live="off" data-subtitulos>
+      {vacio && !sub.final && !sub.parcial ? (
+        <p className="text-tinta-3">{vacio}</p>
+      ) : (
+        <p>
+          <span className="text-tinta-2">{sub.final} </span>
+          <span className="text-tinta">{sub.parcial}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -314,7 +400,7 @@ export function BarraIdeas({
 }) {
   const iVista = vista ? orden.indexOf(vista) : -1;
   return (
-    <div className="flex h-5 items-center gap-1" role="tablist" aria-label="Ideas de la charla">
+    <div className="flex h-6 items-center gap-1" role="tablist" aria-label="Slides de la charla">
       {orden.map((id, i) => {
         const esVivo = enVivo && id === actual;
         return (
@@ -323,17 +409,13 @@ export function BarraIdeas({
             type="button"
             role="tab"
             aria-selected={id === vista}
-            aria-label={`Idea ${i + 1}${esVivo ? ", en vivo" : ""}`}
+            aria-label={`Slide ${i + 1}${esVivo ? ", en vivo" : ""}`}
             onClick={() => alElegir(id)}
-            className="flex h-full flex-1 items-center"
+            className="flex h-full min-w-0 flex-1 items-center"
           >
-            <motion.span
-              layout
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-              className={`block h-[3px] w-full origin-left rounded-full ${
-                id === vista ? (esVivo ? "bg-vivo" : "bg-tinta") : i < iVista ? "bg-tinta/45" : esVivo ? "bg-vivo/50" : "bg-tinta/18"
+            <span
+              className={`block h-[2px] w-full rounded-full transition-colors duration-300 ${
+                id === vista ? "bg-tinta" : i < iVista ? "bg-tinta/40" : "bg-tinta/15"
               }`}
             />
           </button>
@@ -342,3 +424,5 @@ export function BarraIdeas({
     </div>
   );
 }
+
+export { Expandir };

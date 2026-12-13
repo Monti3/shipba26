@@ -6,7 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  * Local: `pnpm test:e2e` construye y levanta el servidor solo. CI: usa el build del paso anterior.
  */
 const PUERTO = Number(process.env.E2E_PORT ?? 3187);
-const BASE = `http://localhost:${PUERTO}`;
+// E2E_BASE: correr contra un servidor que ya está levantado (no construye ni arranca nada).
+const BASE = process.env.E2E_BASE ?? `http://localhost:${PUERTO}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -26,7 +27,7 @@ export default defineConfig({
   projects: [
     {
       name: "escritorio",
-      testIgnore: /publico\.spec\.ts/,
+      testIgnore: /(publico|camara)\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -38,13 +39,27 @@ export default defineConfig({
       },
     },
     {
+      // Cámara del celular: el test abre dos contextos (PC 1440 y Pixel 7) y los empareja por
+      // WebRTC de verdad, con cámaras de mentira. Se entra por un subdominio de localhost
+      // (contexto seguro, resuelve a esta máquina) para que el QR privado no avise «apunta a localhost».
+      name: "camara",
+      testMatch: /camara\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: `http://liveguide.localhost:${PUERTO}`,
+        launchOptions: {
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
+      },
+    },
+    {
       // Medidas, táctil y user-agent de iPhone sobre Chromium (el único navegador instalado).
       name: "iphone",
       testMatch: /publico\.spec\.ts/,
       use: { ...devices["iPhone 14"], browserName: "chromium" },
     },
   ],
-  webServer: {
+  webServer: process.env.E2E_BASE ? undefined : {
     command: `${process.env.CI ? "" : "pnpm build && "}pnpm exec next start -p ${PUERTO}`,
     url: BASE,
     timeout: 180_000,

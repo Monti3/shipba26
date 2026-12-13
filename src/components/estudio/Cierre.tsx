@@ -95,7 +95,7 @@ export function Cierre(p: Props) {
             <ul className="-mx-4 mt-4 flex gap-4 overflow-x-auto px-4 pb-3 md:mx-0 md:px-0">
               {[...p.reels].reverse().map((r) => (
                 <li key={r.id} className="w-[150px] shrink-0">
-                  <video src={`${r.url}#t=0.5`} controls playsInline preload="metadata" className="aspect-[9/16] w-full rounded-2xl bg-noche-2 object-cover" />
+                  <video src={r.miniatura ? r.url : `${r.url}#t=0.5`} poster={r.miniatura} controls playsInline preload="metadata" className="aspect-[9/16] w-full rounded-2xl bg-noche-2 object-cover" />
                   <p className="mt-2.5 line-clamp-2 text-[14px] leading-snug">{r.titulo}</p>
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="dato text-tinta-2">

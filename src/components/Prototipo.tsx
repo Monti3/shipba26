@@ -19,6 +19,8 @@ import { metricas as medir, useMetricas } from "@/lib/metricas";
 import { prepararAudio } from "@/lib/audio";
 import { escuchar } from "@/lib/microfono";
 import { puntosSinDibujar, type Pieza } from "@/lib/piezas";
+import { VozElevenLabs } from "@/core/adaptadores/voz-elevenlabs";
+import { textoLatencia } from "@/core/dominio/escucha";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { CharlaYouTube } from "./CharlaYouTube";
@@ -480,6 +482,70 @@ export function Prototipo() {
   /** Lo último que se oyó del video de YouTube (null: no hay ninguno sonando). */
   const [oidoYoutube, setOidoYoutube] = useState<string | null>(null);
 
+  /** Mesa · Micrófono con ElevenLabs en vivo: parciales al instante y frases con tiempos al director. */
+  const [parcialMesa, setParcialMesa] = useState("");
+  const [latenciaMesa, setLatenciaMesa] = useState<string | null>(null);
+  const iniciarMicroElevenLabs = async () => {
+    const control = new AbortController();
+    sesion.current = control;
+    setMicro("inicio");
+    let stream: MediaStream | null = null;
+    let voz: VozElevenLabs | null = null;
+    const cerrar = () => {
+      voz?.detener();
+      stream?.getTracks().forEach((t) => t.stop());
+      setParcialMesa("");
+    };
+    control.signal.addEventListener("abort", cerrar, { once: true });
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("El micrófono requiere HTTPS o localhost.");
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (control.signal.aborted) return cerrar();
+      reiniciar();
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(null);
+      setArchivoAudio(null);
+      setSegmentos(null);
+      setLatenciaMesa(null);
+      setFuente("Micrófono · ElevenLabs en vivo");
+      const lista: Segmento[] = [];
+      const t0 = performance.now();
+      const finalizar = (error?: string) => {
+        control.abort();
+        director.terminar();
+        setMicro("inactivo");
+        log(error ? `ElevenLabs en vivo: ${error}` : "Micrófono detenido", error ? "error" : "info");
+      };
+      voz = new VozElevenLabs(
+        `mesa-${Date.now()}`,
+        stream,
+        t0,
+        {
+          alParcial: setParcialMesa,
+          alFinal: (seg) => {
+            lista.push(seg);
+            director.recibir(seg);
+            setTMs(seg.endMs);
+            setSegmentos([...lista]);
+          },
+          alFalla: (motivo) => finalizar(motivo),
+          alLatencia: (l) => setLatenciaMesa(textoLatencia(l)),
+          alLog: log,
+        },
+        { idioma: "es", glosario: brief.glosario, tema: brief.contexto },
+      );
+      voz.iniciar();
+      detenerMicro.current = () => finalizar();
+      setMicro("activo");
+    } catch (error) {
+      if (!control.signal.aborted) {
+        control.abort();
+        setMicro("inactivo");
+        log("Micrófono: " + (error as Error).message, "error");
+      }
+    }
+  };
+
   const alternarMicro = () => {
     if (micro === "inicio") {
       sesion.current?.abort();
@@ -487,7 +553,8 @@ export function Prototipo() {
     } else if (micro === "activo") {
       setMicro("fin");
       detenerMicro.current();
-    } else void iniciarMicro();
+    } else if (motor === "elevenlabs-vivo") void iniciarMicroElevenLabs();
+    else void iniciarMicro();
   };
 
   const alternarPlay = async () => {
@@ -622,12 +689,13 @@ export function Prototipo() {
   /* ---------------- subtítulos ---------------- */
   const subtitulo = useMemo(() => {
     if (oidoYoutube !== null) return oidoYoutube.split(/\s+/).slice(-14).join(" ");
+    if (parcialMesa) return parcialMesa;
     if (!segmentos) return null;
     const seg = segmentos.find((s) => s.startMs <= tMs && tMs <= s.endMs + 600);
     if (!seg) return null;
     const palabras = palabrasDe(seg).filter((p) => p.startMs <= tMs);
     return palabras.slice(-14).map((p) => p.w).join(" ");
-  }, [oidoYoutube, segmentos, tMs]);
+  }, [oidoYoutube, segmentos, tMs, parcialMesa]);
 
   const duracion = segmentos?.[segmentos.length - 1]?.endMs ?? 0;
   const promedio = latencias.length ? latencias.reduce((a, b) => a + b, 0) / latencias.length : 0;
@@ -677,9 +745,12 @@ export function Prototipo() {
           alCambiarContexto={(contexto) => setBrief((b) => ({ ...b, contexto }))}
           latenciaMs={ultima?.ms ?? null}
           vozServidor={proveedores?.voz?.servidor ?? true}
+          vozTiempoReal={proveedores?.voz?.tiempoReal ?? false}
+          glosario={brief.glosario}
           errorMotor={errorMotor}
           slides={lienzo.orden.length}
           lienzo={lienzo}
+          parciales={parciales}
           paleta={brief.paleta}
           log={log}
         />
@@ -704,6 +775,7 @@ export function Prototipo() {
         alMotor={setMotor}
         transcribiendo={transcribiendo}
         micro={micro}
+        latenciaVoz={latenciaMesa}
         alDemo={usarDemo}
         alAudio={alElegirAudio}
         alJson={alElegirJson}

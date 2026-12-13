@@ -4,7 +4,8 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import type { Brief } from "@/lib/brief";
 import type { Director, Modo } from "@/lib/director";
 import type { EstadoLienzo } from "@/lib/lienzo";
-import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
+import type { FotoVisual } from "@/core/dominio/visual";
+import { anunciarCharla, Emisor, nuevoCodigo, publicoDisponible } from "@/lib/publico";
 import { crearCronista, tituloInicial } from "@/core";
 import { azarDelSistema, crearRepositorioSupabase, miniaturaDeVideo, relojDelSistema } from "@/core/adaptadores";
 import { ordenDeMotores } from "@/core/dominio/escucha";
@@ -30,6 +31,8 @@ import { PanelPublico } from "./PanelPublico";
 import { CarrilRapido } from "./rapido";
 
 type Props = {
+  /** Mundo visual de la escena viva (solo /vivo?escena=1): se proyecta y viaja a los celulares. */
+  foto?: FotoVisual;
   director: Director;
   /** Registra qué hacer cuando el motor cierra una idea (lectura «nueva»): cortar un reel. */
   registrarCorte: (fn: ((tituloAnterior: string) => void) | null) => void;
@@ -374,6 +377,11 @@ export function PanelEnVivo(p: Props) {
     if (fase === "vivo") emisor.current?.tablero(p.lienzo, p.paleta, p.parciales);
   }, [fase, p.lienzo, p.paleta, p.parciales]);
 
+  // Con la escena viva (/vivo?escena=1) el mundo 3D/SVG viaja aparte, numerado como el tablero.
+  useEffect(() => {
+    if (fase === "vivo") emisor.current?.visual(p.foto ?? null);
+  }, [fase, p.foto]);
+
   // El título de la idea que empieza se quema arriba del reel un par de segundos.
   const ideaActual = p.lienzo.actual ? (p.lienzo.slides[p.lienzo.actual]?.titulo ?? "") : "";
   useEffect(() => {
@@ -676,7 +684,7 @@ export function PanelEnVivo(p: Props) {
   // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó, se
   // apaga a la vista (sigue montado para medir «palabra → dibujo»): la proyección es una sola
   // slide encuadrada, sin piezas sueltas alrededor.
-  const escena = p.slides === 0;
+  const escena = p.slides === 0 && !p.foto?.plano;
   return (
     <>
       <div

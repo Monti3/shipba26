@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PaletaSchema } from "./brief";
 import { LienzoSchema, type EstadoLienzo } from "./slide";
+import { FotoVisual } from "./visual";
 
 /**
  * Modo presentación: las slides a pantalla completa en la pantalla que elija el speaker
@@ -32,6 +33,8 @@ export const FotoPresentacionSchema = z.object({
   /** El speaker abrió el QR en el estudio: el público lo ve en grande. */
   qr: z.boolean(),
   vivo: z.boolean(),
+  /** Motor V2: la escena viva (unos cientos de bytes). Si está, se proyecta en lugar de la slide. */
+  visual: FotoVisual.nullable().optional(),
 });
 export type FotoPresentacion = z.infer<typeof FotoPresentacionSchema>;
 

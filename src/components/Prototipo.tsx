@@ -1,12 +1,18 @@
 "use client";
 
+import { crearVisual } from "@/core/sesion/visual";
+import { useStore } from "@/core/react";
+import { EscenarioVisual } from "./estudio/EscenarioVisual";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generarRica } from "@/lib/artista";
 import { BRIEF_POR_DEFECTO, BriefSchema, type Brief } from "@/lib/brief";
 import { calentarIA, Director, type MetricaLectura, type Modo } from "@/lib/director";
+import { politicaDe, usaEscena, type ModoMotor } from "@/core/dominio/motor";
+import { cierraIdea, clasificarTransicion, type Transicion } from "@/core/dominio/transicion";
 import { precargarFuente } from "@/lib/documento";
 import { segmentosDesdeJson } from "@/lib/importar";
+import { desplazar, enParalelo, esLocal, formatoDuracion, motorDeArchivo, pedirTranscripcion } from "@/lib/transcribir";
 import {
   actualizarRica,
   aplicarLectura,
@@ -37,63 +43,13 @@ type Motor = MotorVoz;
 const MAX_INTENTOS = 2;
 const ESPERA_PRUEBA_MS = 15000;
 
-/** En la web (Vercel) el cuerpo de una función tiene un límite de ~4,5 MB. */
-const LIMITE_WEB_MB = 4.3;
 
-function esLocal() {
-  return ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
-}
-
-/** Manda un archivo (o un tramo) a /api/transcribir y devuelve sus segmentos. */
-async function pedirTranscripcion(audio: Blob, nombre: string, motor: Motor, signal?: AbortSignal): Promise<Segmento[]> {
-  const fd = new FormData();
-  fd.append("audio", audio, nombre);
-  fd.append("motor", motor);
-  const res = await fetch("/api/transcribir", { method: "POST", body: fd, signal });
-  const texto = await res.text();
-  let datos: { error?: string; segmentos?: Segmento[] };
-  try {
-    datos = JSON.parse(texto);
-  } catch {
-    if (res.status === 413) {
-      throw new Error(`el archivo es demasiado grande para la web (máx. ~${LIMITE_WEB_MB} MB por pedido).`);
-    }
-    throw new Error(`el servidor respondió ${res.status}: ${texto.slice(0, 200)}`);
-  }
-  if (!res.ok) throw new Error(datos.error ?? `error ${res.status}`);
-  return datos.segmentos ?? [];
-}
-
-/** Corre fn sobre los items con a lo sumo `limite` en paralelo, conservando el orden. */
-async function enParalelo<T, R>(items: T[], limite: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
-  const salida: R[] = new Array(items.length);
-  let siguiente = 0;
-  const trabajador = async () => {
-    while (siguiente < items.length) {
-      const i = siguiente++;
-      salida[i] = await fn(items[i], i);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limite, items.length) }, trabajador));
-  return salida;
-}
-
-function desplazar(seg: Segmento, ms: number): Segmento {
-  if (!ms) return seg;
-  return {
-    ...seg,
-    startMs: seg.startMs + ms,
-    endMs: seg.endMs + ms,
-    words: seg.words?.map((w) => ({ ...w, startMs: w.startMs + ms, endMs: w.endMs + ms })),
-  };
-}
-
-function formatoDuracion(ms: number) {
-  const s = Math.round(ms / 1000);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
-}
-
-export function Prototipo() {
+/**
+ * Estudio en vivo. `motor` llega decidido desde la URL (ver ElegirMotor): «v1» es el estudio de
+ * siempre y «escena» las pruebas de Codex (/vivo?escena=1). El ensayo V2 NO monta este componente.
+ */
+export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {}) {
+  const escena = usaEscena(motorModo);
   /* ---------------- estado ---------------- */
   const [segmentos, setSegmentos] = useState<Segmento[] | null>(null);
   const [fuente, setFuente] = useState("");
@@ -133,7 +89,6 @@ export function Prototipo() {
 
   /** Modo presentación: las slides en la pantalla que elija el speaker (P). */
   const [publico, setPublico] = useState<{ codigo: string | null; qr: boolean }>({ codigo: null, qr: false });
-  const presentacion = usePresentacion({ lienzo, paleta: brief.paleta, parciales, vivo, codigo: publico.codigo, qr: publico.qr });
 
   /* ---------------- refs (fuente de verdad para callbacks) ---------------- */
   const lienzoRef = useRef(lienzo);
@@ -184,7 +139,7 @@ export function Prototipo() {
 
   useEffect(() => {
     precargarFuente().then(() => setFuenteLista(true));
-    calentarIA(); // deja la caché del prompt lista antes de la primera slide
+    calentarIA(motorModo); // deja la caché del prompt lista antes de la primera slide
     try {
       const guardado = localStorage.getItem("lg-brief");
       if (guardado) {
@@ -192,7 +147,7 @@ export function Prototipo() {
         queueMicrotask(() => setBrief(previo));
       }
     } catch {}
-  }, []);
+  }, [motorModo]);
   useEffect(() => {
     localStorage.setItem("lg-brief", JSON.stringify(brief));
   }, [brief]);
@@ -302,17 +257,40 @@ export function Prototipo() {
   }, [fallarRica, fijarLienzo, log]);
 
   /* ---------------- director ---------------- */
+  const [visual] = useState(crearVisual);
+  const foto = useStore(visual, e=>e.foto);
+  // El proyector ve lo mismo que el escenario del estudio: la escena del motor V2 si la hay, si no la slide.
+  const presentacion = usePresentacion({
+    lienzo,
+    paleta: brief.paleta,
+    parciales,
+    vivo,
+    codigo: publico.codigo,
+    qr: publico.qr,
+    visual: foto.plano ? foto : null,
+  });
   const [director] = useState(
     () =>
       new Director({
         modo: () => modoRef.current,
         brief: () => briefRef.current,
         lienzo: () => lienzoRef.current,
-        aplicar: (l: Lectura, ventana: string, t: number) => {
+        escena: () => (escena ? visual.obtener().foto : undefined),
+        motor: () => motorModo,
+        aplicar: (l: Lectura, ventana: string, t: number,nuevo:string,seq:number) => {
           const previa = lienzoRef.current.actual ? lienzoRef.current.slides[lienzoRef.current.actual] : null;
-          const r = aplicarLectura(lienzoRef.current, l, t, ventana);
-          // En vivo: al cerrarse una idea se corta el reel de la idea anterior.
-          if (r.efecto === "nueva" && previa) alNuevaIdea.current?.(previa.titulo);
+          const politica = politicaDe(motorModo);
+          const r = aplicarLectura(lienzoRef.current, l, t, ventana, politica);
+          // V1: toda «nueva» es una idea nueva. V2: la transición editorial distingue paginar
+          // (misma idea, slide llena) de cerrar una idea o cambiar de tema.
+          const transicion: Transicion =
+            motorModo === "v2"
+              ? clasificarTransicion({ efecto: r.efecto, previa, lectura: l, tMs: t, politica })
+              : r.efecto === "nueva"
+                ? "idea"
+                : "continua";
+          // En vivo: al cerrarse una idea se corta el reel de la anterior. Paginar nunca corta.
+          if (r.efecto === "nueva" && previa && (motorModo !== "v2" || cierraIdea(transicion))) alNuevaIdea.current?.(previa.titulo);
           fijarLienzo(r.estado);
           const s = r.estado.actual ? r.estado.slides[r.estado.actual] : null;
           log(
@@ -320,6 +298,13 @@ export function Prototipo() {
           );
           if (r.efecto === "nueva" && s) log(`Nueva slide: «${s.titulo}» (${l.tipo})`);
           if (r.efecto === "ampliada" && s) log(`Crece «${s.titulo}»`);
+          if (escena) {
+            visual.despachar({
+              tipo: "lectura", orden: l.visual, nuevo, nueva: r.efecto === "nueva", seq, epoch: visual.obtener().foto.epoch,
+              ...(motorModo === "v2" ? { transicion } : {}),
+            });
+            if (visual.obtener().foto.plano) return;
+          }
           if (r.pedirRica) void lanzarRica(r.pedirRica);
         },
         alMedir: (m) => {
@@ -335,6 +320,7 @@ export function Prototipo() {
   );
 
   /* ---------------- reproducción ---------------- */
+  useEffect(()=>()=>director.reiniciar(),[director]);
   const [micro, setMicro] = useState<"inactivo" | "inicio" | "activo" | "fin">("inactivo");
   const enVivo = micro !== "inactivo";
   const sesion = useRef<AbortController | null>(null);
@@ -375,6 +361,7 @@ export function Prototipo() {
   const reiniciar = useCallback(() => {
     reproductorRef.current?.detener();
     director.reiniciar();
+    visual.despachar({tipo:"inicio"});
     abortos.current.forEach((a) => a.abort());
     abortos.current.clear();
     espera.current.forEach((t) => clearTimeout(t));
@@ -388,7 +375,7 @@ export function Prototipo() {
     setLatencias([]);
     setInteractiva(null);
     setSeguir(true);
-  }, [director, fijarLienzo]);
+  }, [director, fijarLienzo,visual]);
 
   const iniciarMicro = async () => {
     const control = new AbortController();
@@ -403,7 +390,7 @@ export function Prototipo() {
     };
     try {
       detenerMicro.current = await escuchar(control.signal, async (wav, desde) => {
-        const nuevos = await pedirTranscripcion(wav, "voz.wav", motor, control.signal);
+        const nuevos = await pedirTranscripcion(wav, "voz.wav", motorDeArchivo(motor), control.signal);
         if (control.signal.aborted) return;
         for (const seg of nuevos) {
           const actual = { ...desplazar(seg, desde), id: "voz-" + (lista.length + 1) };
@@ -577,7 +564,7 @@ export function Prototipo() {
         );
         let hechos = 0;
         const partes = await enParalelo(prep.tramos, 3, async (tramo, i) => {
-          const s = await pedirTranscripcion(tramo.wav, `tramo-${i + 1}.wav`, motor);
+          const s = await pedirTranscripcion(tramo.wav, `tramo-${i + 1}.wav`, motorDeArchivo(motor));
           hechos++;
           if (n > 1) log(`Tramo ${hechos}/${n} listo`);
           return s.map((seg) => desplazar(seg, tramo.desdeMs));
@@ -659,7 +646,10 @@ export function Prototipo() {
 
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
         <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? zonaEscenario(compacto) : { top: 0, bottom: 0 }}>
-          {vivo ? (
+          {/* Con una slide anterior elegida (←/→) se ve esa slide, también con el motor V2. */}
+          {foto.plano && (vivo || paneles) && !presentacion.fijada ? (
+            <EscenarioVisual foto={foto} pausa={!vivo && !enVivo && !reproduciendo && Boolean(segmentos)}/>
+          ) : vivo ? (
             <Proyeccion estado={presentacion.lienzoProyectado} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
           ) : (
             <ReactFlowProvider>
@@ -683,6 +673,7 @@ export function Prototipo() {
 
         <PanelEnVivo
           director={director}
+          foto={foto.epoch && escena ? foto : undefined}
           registrarCorte={registrarCorte}
           alIniciar={reiniciar}
           alCambiarVivo={setVivo}
@@ -725,6 +716,7 @@ export function Prototipo() {
             codigo={publico.codigo}
             qr={publico.qr}
             vivo={vivo}
+            visual={presentacion.fijada ? null : foto.plano ? foto : null}
           />
         </div>
       )}

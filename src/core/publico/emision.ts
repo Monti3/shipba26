@@ -2,6 +2,7 @@ import type { Paleta } from "../dominio/brief";
 import { TRAMO_CODIGO, type CuerpoEstudio, type MensajePublico, type SlideLigera } from "../dominio/enlace";
 import type { EstadoCharla, ReelPublico, Subtitulo } from "../dominio/protocolo";
 import type { EstadoRica } from "../dominio/slide";
+import type { FotoVisual } from "../dominio/visual";
 
 /**
  * Lado del estudio del enlace en vivo, como lógica pura: guarda lo último que salió y, ante cada
@@ -24,6 +25,8 @@ export type EstadoEmision = {
   codigo: Record<string, { version: number; texto: string }>;
   reels: ReelPublico[];
   sub: Subtitulo;
+  /** Mundo de la escena viva (null: la charla no usa escena). */
+  visual: FotoVisual | null;
   /** Último reenvío de código por slide: para no contestarle lo mismo a cien celulares. */
   reenvios: Record<string, { desde: number; cuando: number }>;
   pongs: { desde: number; cuantos: number };
@@ -39,6 +42,7 @@ export const emisionInicial = (): EstadoEmision => ({
   codigo: {},
   reels: [],
   sub: { parcial: "", final: "" },
+  visual: null,
   reenvios: {},
   pongs: { desde: 0, cuantos: 0 },
 });
@@ -72,6 +76,13 @@ export function emitirEstado(s: EstadoEmision, estado: EstadoCharla): Salida {
 export function emitirSub(s: EstadoEmision, sub: Subtitulo): Salida {
   if (igual(s.sub, sub)) return [s, []];
   return [{ ...s, sub }, [{ k: "sub", sub }]];
+}
+
+/** El mundo de la escena viva: numerado (un salto pide la foto, que lo trae entero). */
+export function emitirVisual(s: EstadoEmision, visual: FotoVisual | null): Salida {
+  if (igual(s.visual, visual)) return [s, []];
+  const n = s.n + 1;
+  return [{ ...s, n, visual }, [{ k: "visual", n, visual }]];
 }
 
 export function emitirReel(s: EstadoEmision, reel: ReelPublico): Salida {
@@ -152,6 +163,7 @@ export function foto(s: EstadoEmision): CuerpoEstudio {
     slides: s.orden.map((id) => s.slides[id]).filter(Boolean),
     reels: s.reels,
     sub: s.sub,
+    ...(s.visual ? { visual: s.visual } : {}),
   };
 }
 

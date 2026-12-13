@@ -35,7 +35,7 @@
  */
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useInsertionEffect, useCallback, useMemo, useRef, useState } from "react";
 import { extraer, type EscenaBase, type Extraccion } from "@/lib/rapido/extraer";
 import { LatenciaCtx, type Latencia } from "./latencia";
 import { Dato } from "./piezas-nucleo";
@@ -72,27 +72,22 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
     return extraer(v.texto, { desdeParcial: v.desdeParcial, prefijo: v.prefijo });
   }, [final, parcial]);
 
-  // Cero de la latencia: cuándo llegó este texto. Lo escribe <Marcar> (primer hijo del árbol),
-  // cuyo efecto de layout corre antes que los de las piezas que lo leen.
+  // Cero de la latencia: cuándo llegó este texto.
   const marcaRef = useRef(0);
+  // Fijar la marca antes de los layout effects de las piezas, fuera del render.
+  useInsertionEffect(()=>{marcaRef.current=marca??performance.now()},[marca,final,parcial]);
 
   const llegadas = useRef(new Map<string, number>());
   const medidas = useRef(new Map<string, number>());
   const [ultimas, setUltimas] = useState<number[]>([]);
 
-  // Las medidas llegan en un rAF, después del commit: la ref ya tiene el alMedir vigente.
   const alMedirRef = useRef(alMedir);
-  useLayoutEffect(() => {
-    alMedirRef.current = alMedir;
-  }, [alMedir]);
+  useInsertionEffect(()=>{alMedirRef.current = alMedir},[alMedir]);
   const reportar = useCallback((firma: string, ms: number) => {
     if (medidas.current.has(firma)) return;
     medidas.current.set(firma, ms);
     setUltimas((u) => [...u.slice(-19), ms]);
     alMedirRef.current?.(ms);
-  }, []);
-  const anotarLlegada = useCallback((t: number) => {
-    marcaRef.current = t;
   }, []);
   const lat: Latencia = useMemo(
     () => ({
@@ -118,7 +113,6 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
 
   return (
     <LatenciaCtx.Provider value={lat}>
-      <Marcar alLlegar={anotarLlegada} marca={marca} final={final} parcial={parcial} />
       <div
         className={`pointer-events-none relative isolate overflow-hidden ${className}`}
         style={{ containerType: "size" }}
@@ -206,15 +200,3 @@ function Insignia({ ultimas }: { ultimas: number[] }) {
 }
 
 export default CarrilRapido;
-
-/**
- * Anota cuándo llegó el texto (la `marca` de afuera o el commit que lo trae). Va primero dentro
- * del proveedor: su efecto de layout corre antes que los de las piezas, que leen la marca al
- * medir «palabra → dibujo». Así el render queda puro y la medición no cambia.
- */
-function Marcar({ alLlegar, marca, final, parcial }: { alLlegar: (t: number) => void; marca?: number; final: string; parcial: string }) {
-  useLayoutEffect(() => {
-    alLlegar(marca ?? performance.now());
-  }, [alLlegar, marca, final, parcial]);
-  return null;
-}

@@ -11,6 +11,7 @@ import {
   type Paleta,
   type Pantalla,
 } from "@/core";
+import type { FotoVisual } from "@/core/dominio/visual";
 import {
   abrirCanalPresentacion,
   abrirVentana,
@@ -49,6 +50,8 @@ type Entrada = {
   vivo: boolean;
   codigo: string | null;
   qr: boolean;
+  /** Escena del motor V2, o null con V1. */
+  visual: FotoVisual | null;
 };
 
 const ES_CAMPO = "input, textarea, select, [contenteditable='true']";
@@ -72,7 +75,9 @@ export function usePresentacion(e: Entrada): Presentacion {
   const proyectada = slideProyectada(e.lienzo, fijada);
   const lienzoProyectado = useMemo(() => (proyectada === e.lienzo.actual ? e.lienzo : { ...e.lienzo, actual: proyectada }), [e.lienzo, proyectada]);
 
-  const foto = useEffectEvent(() => ({ lienzo: lienzoProyectado, paleta: e.paleta, fijada, codigo: e.codigo, qr: e.qr, vivo: e.vivo }));
+  // Con una slide anterior elegida se proyecta esa slide, no la escena viva.
+  const visual = fijada ? null : e.visual;
+  const foto = useEffectEvent(() => ({ lienzo: lienzoProyectado, paleta: e.paleta, fijada, codigo: e.codigo, qr: e.qr, vivo: e.vivo, visual }));
   const navegar = useCallback((hacia: Direccion) => setFijada((f) => moverSlide(e.lienzo, f, hacia)), [e.lienzo]);
   const alNavegar = useEffectEvent((hacia: Direccion) => navegar(hacia));
 
@@ -112,7 +117,7 @@ export function usePresentacion(e: Entrada): Presentacion {
   // Cada cambio de lo que se ve viaja entero (es chico: la slide rica es un string).
   useEffect(() => {
     if (conectada) canal.current?.enviar({ tipo: "foto", foto: foto() });
-  }, [conectada, lienzoProyectado, e.paleta, fijada, e.codigo, e.qr, e.vivo]);
+  }, [conectada, lienzoProyectado, e.paleta, fijada, e.codigo, e.qr, e.vivo, visual]);
 
   // El código a medio escribir de la slide proyectada, para el dibujo progresivo.
   const parcial = proyectada ? (e.parciales[proyectada] ?? null) : null;

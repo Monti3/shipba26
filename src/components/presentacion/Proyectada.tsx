@@ -3,6 +3,8 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { posicion as posicionDe, type EstadoLienzo, type Paleta } from "@/core";
+import type { FotoVisual } from "@/core/dominio/visual";
+import { EscenarioVisual } from "../estudio/EscenarioVisual";
 import { Isotipo } from "../estudio/comun";
 import { Proyeccion } from "../estudio/Proyeccion";
 import { QrCharla } from "../qr/QrCharla";
@@ -15,6 +17,8 @@ type Props = {
   codigo: string | null;
   qr: boolean;
   vivo: boolean;
+  /** Motor V2: la escena viva se proyecta en lugar de la slide. */
+  visual?: FotoVisual | null;
 };
 
 /**
@@ -22,7 +26,7 @@ type Props = {
  * Sin slides todavía, el QR para entrar desde el celular (la sala lo escanea mientras se acomoda).
  * Al moverse con ←/→ aparece un instante «3 / 7» abajo a la derecha, como en cualquier presentación.
  */
-export function Proyectada({ lienzo, paleta, parciales, fuenteLista, codigo, qr, vivo }: Props) {
+export function Proyectada({ lienzo, paleta, parciales, fuenteLista, codigo, qr, vivo, visual = null }: Props) {
   const hay = Boolean(lienzo.actual && lienzo.slides[lienzo.actual]);
   const pos = posicionDe(lienzo, null);
   const [verPos, setVerPos] = useState(false);
@@ -38,7 +42,11 @@ export function Proyectada({ lienzo, paleta, parciales, fuenteLista, codigo, qr,
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black text-tinta">
-      {hay ? (
+      {visual?.plano ? (
+        <div className="absolute inset-0">
+          <EscenarioVisual foto={visual} pausa={false} />
+        </div>
+      ) : hay ? (
         <div className="absolute inset-0">
           <Proyeccion estado={lienzo} paleta={paleta} parciales={parciales} fuenteLista={fuenteLista} margen={0} aSangre />
         </div>

@@ -1,7 +1,9 @@
 "use client";
 
+import { modoMotorDesde } from "@/core/dominio/motor";
+
 import Link from "next/link";
-import type { ReactNode, Ref } from "react";
+import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { MotorVoz } from "@/core/dominio/escucha";
 import { Microfono, Presentar } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
@@ -224,6 +226,9 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
+            <Fila estado="ok" titulo="Motor" compacto>
+              <SelectorMotor />
+            </Fila>
           </ul>
 
           <div className="plano rounded-[26px] p-4">{contexto}</div>
@@ -336,6 +341,9 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
+            <Fila estado="ok" titulo="Motor">
+              <SelectorMotor />
+            </Fila>
             {filaProyector}
           </ul>
 
@@ -367,6 +375,43 @@ export function Preparacion({ video, ...p }: Props) {
         </aside>
       </main>
     </div>
+  );
+}
+
+/**
+ * Motor de la charla en vivo: V1 (por defecto) o V2 (escena viva + transición editorial). Los dos
+ * transmiten, graban reels y publican. Cambiar es NAVEGAR (carga completa): ElegirMotor decide el modo
+ * una sola vez al montar y la cámara y la sala de este estudio se sueltan al salir. No se guarda nada
+ * (ni lg-modo ni el brief). «Ensayar con YouTube» abre el laboratorio V2, que nunca transmite.
+ */
+function SelectorMotor() {
+  // Se lee de la URL sin useSearchParams: este componente también se prerenderiza (respaldo V1 de /vivo).
+  const modo = useSyncExternalStore(
+    () => () => {},
+    () => modoMotorDesde(window.location.search),
+    () => "v1" as const,
+  );
+  const v2 = modo === "v2";
+  const opcion = (activa: boolean) =>
+    `grid h-full place-items-center rounded-full px-3.5 whitespace-nowrap transition-colors ${
+      activa ? "bg-tinta font-medium text-noche" : "text-tinta-2 hover:text-tinta"
+    }`;
+  return (
+    <span className="inline-flex items-center gap-3">
+      <span role="group" aria-label="Motor de la charla" className="inline-flex h-9 items-center rounded-full border border-white/15 p-0.5 text-[13px]">
+        <a href="/vivo" aria-current={!v2 ? "true" : undefined} className={opcion(!v2)} title="Motor V1: slides 2D/3D generadas por idea.">
+          V1
+        </a>
+        <a href="/vivo?motor=v2" aria-current={v2 ? "true" : undefined} className={opcion(v2)} title="Motor V2: escena viva 3D/SVG que cambia con lo que explicás.">
+          V2
+        </a>
+      </span>
+      {v2 && (
+        <a href="/vivo?motor=v2&ensayo=1" className="dato text-tinta-3 underline-offset-4 hover:text-tinta hover:underline">
+          Ensayar con YouTube
+        </a>
+      )}
+    </span>
   );
 }
 

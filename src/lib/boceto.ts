@@ -11,12 +11,12 @@ import type { Slide } from "./lienzo";
 const W = 720;
 const H = 560;
 
-type Datos = Pick<Slide, "tipo" | "puntos" | "dato">;
+type Datos = Pick<Slide, "tipo" | "puntos" | "dato"> & { id?: string };
 
 const escapar = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-const corto = (s: string, max = 52) => {
+const corto = (s: string, max = 72) => {
   const t = s.replace(/\s+/g, " ").trim();
   if (t.length <= max) return t;
   const c = t.slice(0, max - 1);
@@ -92,6 +92,24 @@ function mecanismo(puntos: string[]) {
         `<circle class="bz-p" cx="${cx}" cy="${cy}" r="16" style="animation-delay:1s"/>` +
         puntos.map((_, i) => trazo(`path d="M${cx + 206} ${y(i)} H472"`, 0.8 + i * 0.2, "var(--texto3)")).join(""),
     ) + puntos.map((t, i) => `${etiqueta(t, 488, y(i), 0.95 + i * 0.2).replace("bz-e", "bz-e bz-l")}`).join("")
+  );
+}
+
+/** Lo mismo, visto por capas: placas apiladas con una luz que las atraviesa. */
+function capas(puntos: string[]) {
+  const n = Math.max(3, puntos.length);
+  const cx = puntos.length ? 220 : W / 2;
+  const y = (i: number) => 270 + (i - (n - 1) / 2) * 104;
+  const placa = (i: number) => `M${cx} ${y(i) - 52} L${cx + 180} ${y(i)} L${cx} ${y(i) + 52} L${cx - 180} ${y(i)} Z`;
+  const colores = ["var(--cian)", "var(--acento2)", "var(--acento)", "var(--texto2)"];
+  return (
+    svg(
+      Array.from({ length: n }, (_, k) => n - 1 - k)
+        .map((i) => `<path class="bz-f" d="${placa(i)}"/>${trazo(`path d="${placa(i)}"`, 0.1 + i * 0.2, colores[i % colores.length])}`)
+        .join("") + puntos.map((_, i) => trazo(`path d="M${cx + 188} ${y(i)} H472"`, 0.6 + i * 0.2, "var(--texto3)")).join(""),
+    ) +
+    viajera(`M${cx} ${y(0) - 90} V${y(n - 1) + 90}`, 3, 1) +
+    puntos.map((t, i) => etiqueta(t, 488, y(i), 0.75 + i * 0.2).replace("bz-e", "bz-e bz-l")).join("")
   );
 }
 
@@ -177,23 +195,69 @@ function relato(puntos: string[]) {
   );
 }
 
+/** Un relato con momentos: una línea que avanza, sin numerarlos como si fueran pasos. */
+function momentos(puntos: string[]) {
+  const x = (i: number) => (W * (i + 0.5)) / puntos.length;
+  const y = (i: number) => 300 - i * 45;
+  const camino = `M20 ${y(0) + 25} ${puntos.map((_, i) => `L${x(i)} ${y(i)}`).join(" ")} L${W - 10} ${y(puntos.length - 1) - 25}`;
+  return (
+    svg(
+      trazo(`path d="${camino}"`, 0.1, "var(--acento2)") +
+        puntos
+          .map(
+            (_, i) =>
+              `<circle class="bz-f" cx="${x(i)}" cy="${y(i)}" r="15"/>` +
+              trazo(`circle cx="${x(i)}" cy="${y(i)}" r="15"`, 0.3 + i * 0.25, "var(--acento)"),
+          )
+          .join(""),
+    ) +
+    viajera(camino, 5, 1) +
+    puntos.map((t, i) => etiqueta(t, x(i), y(i) + 34, 0.5 + i * 0.25)).join("")
+  );
+}
+
 /** Puntos en una fila, cuando el dibujo no tiene un lugar propio para cada uno. */
 const fila = (puntos: string[], y: number) =>
   puntos.map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.7 + i * 0.15)).join("");
 
-export function boceto({ tipo, puntos, dato }: Datos): string {
-  const p = puntos.map((t) => t.trim()).filter(Boolean).slice(0, 4);
+/** Una slide sí y otra no (s1, s2, …), para que dos seguidas del mismo tipo no se vean iguales. */
+const alterna = (id = "") => Number(id.match(/\d+/)?.[0] ?? 1) % 2 === 0;
+
+/**
+ * `v2` (solo el ensayo /vivo?motor=v2, aportes de Mateo en 3a0c391): etiquetas de hasta 72
+ * caracteres, mecanismo que alterna con capas y relato con momentos. Sin `v2`, el boceto de siempre.
+ */
+export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
+  const p = puntos
+    .map((t) => (v2 ? t.trim() : corto(t, 52)))
+    .filter(Boolean)
+    .slice(0, 4);
+  if (!v2) {
+    const dibujo =
+      tipo === "dato" && dato?.valor.trim()
+        ? cifra(dato)
+        : tipo === "proceso"
+          ? proceso(p)
+          : tipo === "mecanismo"
+            ? mecanismo(p)
+            : tipo === "comparacion"
+              ? comparacion(p)
+              : tipo === "historia" || tipo === "opinion"
+                ? relato(p)
+                : concepto(p);
+    return `<div class="bz" aria-hidden="true">${dibujo}</div>`;
+  }
   const dibujo =
     tipo === "dato" && dato?.valor.trim()
       ? cifra(dato)
       : tipo === "proceso"
         ? proceso(p)
         : tipo === "mecanismo"
-          ? mecanismo(p)
+          ? (alterna(id) ? capas : mecanismo)(p)
           : tipo === "comparacion"
             ? comparacion(p)
             : tipo === "historia" || tipo === "opinion"
-              ? relato(p)
+              ? (tipo === "historia" && p.length > 1 ? momentos : relato)(p)
               : concepto(p);
   return `<div class="bz" aria-hidden="true">${dibujo}</div>`;
 }

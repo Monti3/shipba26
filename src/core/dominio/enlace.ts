@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PaletaSchema } from "./brief";
 import { EstadoCharlaSchema, ReelPublicoSchema, SlidePublicaSchema, SubtituloSchema } from "./protocolo";
 import { EstadoRicaSchema } from "./slide";
+import { FotoVisual } from "./visual";
 
 /**
  * Enlace en vivo estudio ↔ celulares (protocolo v2). Reemplaza al v1 de `protocolo.ts`
@@ -14,6 +15,8 @@ import { EstadoRicaSchema } from "./slide";
  *   el celular pide exactamente desde dónde le falta.
  * - Subtítulos, latidos y pongs son volátiles: perder uno no importa.
  * - La `foto` es liviana (sin código): el que entra tarde pide después el código que necesita.
+ * - Con la escena viva (/vivo?escena=1) el mundo 3D/SVG (`FotoVisual`, unos cientos de bytes)
+ *   viaja numerado en `visual` y entero dentro de la `foto`. Sin escena no se manda nada.
  *
  * Todo mensaje del estudio lleva el sobre: `v` (versión), `e` (época: cambia si el estudio se
  * recarga) y `t` (reloj del estudio cuando PASÓ lo que cuenta, para medir latencia).
@@ -50,6 +53,8 @@ export const MensajeEstudioSchema = z.discriminatedUnion("k", [
     slides: z.array(SlideLigeraSchema),
     reels: z.array(ReelPublicoSchema),
     sub: SubtituloSchema,
+    /** Mundo de la escena viva; ausente o null si la charla no usa escena. */
+    visual: FotoVisual.nullable().optional(),
   }),
   z.object({ k: z.literal("estado"), ...sobre, n, estado: EstadoCharlaSchema }),
   /** Slide nueva o base cambiada. Trae el orden y la actual para no depender de otro mensaje. */
@@ -59,6 +64,8 @@ export const MensajeEstudioSchema = z.discriminatedUnion("k", [
   /** La interactiva cambió de estado. `largo`: cuánto código tiene que tener el celular. */
   z.object({ k: z.literal("rica"), ...sobre, n, id: z.string(), version: z.number(), estado: EstadoRicaSchema, largo: z.number() }),
   z.object({ k: z.literal("reel"), ...sobre, n, reel: ReelPublicoSchema }),
+  /** El mundo de la escena viva cambió (o se apagó: null). */
+  z.object({ k: z.literal("visual"), ...sobre, n, visual: FotoVisual.nullable() }),
   /** Tramo de código: reemplaza desde `desde` en adelante. */
   z.object({ k: z.literal("codigo"), ...sobre, id: z.string(), version: z.number(), desde: z.number().int().nonnegative(), texto: z.string() }),
   z.object({ k: z.literal("sub"), ...sobre, sub: SubtituloSchema }),

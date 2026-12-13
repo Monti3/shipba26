@@ -133,6 +133,7 @@ export function PantallaPresentacion() {
           codigo={foto.codigo}
           qr={foto.qr}
           vivo={foto.vivo}
+          visual={foto.visual ?? null}
         />
       ) : (
         <SinEstudio terminada={terminada} />

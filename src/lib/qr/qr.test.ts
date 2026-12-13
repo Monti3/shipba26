@@ -110,7 +110,7 @@ function leer(a: Gris, fondo = 0.06): string | null {
   return jsQR(rgba, lado, lado, { inversionAttempts: "dontInvert" })?.data ?? null;
 }
 
-const ORIGENES = ["https://liveguide.vercel.app", "https://liveguide.app", "http://192.168.0.42:3000"];
+const ORIGENES = ["https://liveguide-seven.vercel.app", "https://liveguide.app", "http://192.168.0.42:3000"];
 const CODIGOS = ["KQXTR", "ABCDE", "ZZZZZ", "MWHNP", "VUTSR", "GJKMN"];
 const NITIDO = 1230; // 30 px por módulo en la versión 4
 

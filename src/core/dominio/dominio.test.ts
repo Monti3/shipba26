@@ -4,6 +4,7 @@ import { lectura, lecturaRica, segmento } from "../pruebas/fabricas";
 import { armarVentana, tocaLeer } from "./cadencia";
 import { LecturaSchema } from "./lectura";
 import { actualizarRica, aplicarLectura, unirTranscripcion } from "./lienzo";
+import { estaCompleta, POLITICA_LEGADA, POLITICA_V2 } from "./politica";
 import { registrar, resumir, type Medicion } from "./metricas";
 import { palabrasDe } from "./segmento";
 import { CharlaSchema, CodigoSchema, nuevoCodigo } from "./sesion";
@@ -109,7 +110,45 @@ describe("tablero", () => {
     expect(LienzoSchema.safeParse(r.estado).success).toBe(true);
   });
 
-  // Mientras dure la migración: el core y src/lib/lienzo.ts tienen que decidir lo mismo.
+  // Mientras dure la migración: el core y src/lib/lienzo.ts tienen que decidir lo mismo, con las dos políticas.
+  it.each([
+    ["legada (V1)", POLITICA_LEGADA],
+    ["V2 (ensayo)", POLITICA_V2],
+  ])("decide igual que src/lib/lienzo.ts con la política %s", (_n, politica) => {
+    const guion = [
+      lectura({ puntos: ["uno", "dos"] }),
+      lectura({ accion: "ampliar", puntos: ["uno", "tres"] }),
+      lectura({ accion: "ampliar", puntos: ["uno", "dos en otras palabras"] }),
+      lecturaRica({ accion: "seguir", tipo: "proceso" }),
+      lecturaRica({ accion: "nueva", titulo: "Cómo late", tema: "corazón", puntos: ["tres", "late"] }),
+      lectura({ accion: "ampliar", dato: { valor: "70", etiqueta: "latidos" } }),
+    ];
+    let nuestro = lienzoVacio();
+    let suyo = lib.lienzoVacio();
+    guion.forEach((l, i) => {
+      const a = aplicarLectura(nuestro, l, i * 6000, `ventana ${i}`, politica);
+      const b = lib.aplicarLectura(suyo, l, i * 6000, `ventana ${i}`, politica);
+      expect({ estado: a.estado, efecto: a.efecto, pedirRica: a.pedirRica }).toEqual(b);
+      nuestro = a.estado;
+      suyo = b.estado;
+    });
+  });
+
+  it("V2 en el core: «ampliar» sin novedad no cambia la versión; V1 sí", () => {
+    const base = aplicarLectura(lienzoVacio(), lectura({ puntos: ["El silicio es un cristal muy puro"] }), 0, "a").estado;
+    const repetida = lectura({ accion: "ampliar", puntos: ["Silicio: un cristal puro"] });
+    expect(aplicarLectura(base, repetida, 1000, "b", POLITICA_V2).efecto).toBe("nada");
+    expect(aplicarLectura(base, repetida, 1000, "b").efecto).toBe("ampliada");
+  });
+
+  it("slide completa: nunca con la política legada; 25 s o 14 s con dos ampliaciones en V2", () => {
+    expect(estaCompleta({ creadaEnMs: 0, ampliaciones: 9 }, 999_000)).toBe(false);
+    expect(estaCompleta({ creadaEnMs: 0, ampliaciones: 0 }, 24_999, POLITICA_V2)).toBe(false);
+    expect(estaCompleta({ creadaEnMs: 0, ampliaciones: 0 }, 25_000, POLITICA_V2)).toBe(true);
+    expect(estaCompleta({ creadaEnMs: 0, ampliaciones: 1 }, 14_000, POLITICA_V2)).toBe(false);
+    expect(estaCompleta({ creadaEnMs: 0, ampliaciones: 2 }, 14_000, POLITICA_V2)).toBe(true);
+  });
+
   it("decide igual que el motor actual (src/lib/lienzo.ts)", () => {
     const guion = [
       lectura(),

@@ -1,11 +1,12 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useContext, useEffect, useRef, useState } from "react";
 import type { Brief } from "@/lib/brief";
 import { documentoSlide } from "@/lib/documento";
 import { SLIDE_W, type EstadoRica } from "@/lib/lienzo";
 import { metricas } from "@/lib/metricas";
 import { dibujaAlgo, prefijoEjecutable } from "@/lib/progresivo";
+import { PoliticaVisual } from "./estudio/politicaVisual";
 
 const ESCALA = SLIDE_W / 1280;
 /** Tiempo mínimo entre dos vistas previas (cada una recarga el iframe). */
@@ -42,6 +43,7 @@ export const VistaPrevia = memo(function VistaPrevia({
   alCambiar?: (visible: boolean) => void;
 }) {
   const [capas, setCapas] = useState<Capa[]>([]);
+  const { v2 } = useContext(PoliticaVisual);
   const r = useRef({ n: 0, sentencias: 0, largo: 0, lanzada: 0, cargando: false });
   const prefijoToken = `${id}:previa:${version}.`;
 
@@ -63,9 +65,9 @@ export const VistaPrevia = memo(function VistaPrevia({
     e.largo = p.html.length;
     e.lanzada = ahora;
     e.cargando = true;
-    const capa: Capa = { n: e.n, doc: documentoSlide(p.html, paleta, `${prefijoToken}${e.n}`, true), lista: false };
+    const capa: Capa = { n: e.n, doc: documentoSlide(p.html, paleta, `${prefijoToken}${e.n}`, true, { kitPublico: v2 }), lista: false };
     setCapas((c) => [...c.filter((x) => x.lista).slice(-1), capa]);
-  }, [parcial, estado, paleta, prefijoToken]);
+  }, [parcial, estado, paleta, prefijoToken, v2]);
 
   // Cada iframe avisa «listo» o «error» con su token.
   useEffect(() => {

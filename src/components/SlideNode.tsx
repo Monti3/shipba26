@@ -2,10 +2,11 @@
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AnimatePresence, motion } from "motion/react";
-import { memo, useMemo, useState } from "react";
+import { memo, useContext, useMemo, useState } from "react";
 import type { Brief } from "@/lib/brief";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import { SLIDE_H, SLIDE_W, type Slide } from "@/lib/lienzo";
+import { PoliticaVisual } from "./estudio/politicaVisual";
 import { VistaPrevia } from "./VistaPrevia";
 
 export type DatosSlide = {
@@ -91,15 +92,16 @@ export function SlideVista({
   proyeccion = false,
 }: DatosSlide & { proyeccion?: boolean }) {
   const { rica } = slide;
+  const { v2 } = useContext(PoliticaVisual);
 
   const docBase = useMemo(
-    () => documentoSlide(htmlBase(slide), paleta, `${slide.id}:base:${slide.versionBase}`),
+    () => documentoSlide(htmlBase(slide, v2), paleta, `${slide.id}:base:${slide.versionBase}`, false, { kitPublico: v2 }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slide.id, slide.versionBase, paleta, fuenteLista],
+    [slide.id, slide.versionBase, paleta, fuenteLista, v2],
   );
   const docRica = useMemo(
-    () => (rica.html ? documentoSlide(rica.html, paleta, `${slide.id}:rica:${rica.version}`) : null),
-    [rica.html, rica.version, slide.id, paleta],
+    () => (rica.html ? documentoSlide(rica.html, paleta, `${slide.id}:rica:${rica.version}`, false, { kitPublico: v2 }) : null),
+    [rica.html, rica.version, slide.id, paleta, v2],
   );
   const ricaVisible = rica.estado === "lista";
   // Dibujo progresivo: hay una vista previa de la slide interactiva en pantalla.

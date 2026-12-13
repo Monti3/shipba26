@@ -7,6 +7,7 @@ import { HandTracker } from "./handTracker.ts";
 import type { GestureEvent, HandDebug, RawHand, Side, TrackedHand } from "./types.ts";
 
 const ASSETS = "/mediapipe";
+const CAMERA_KEY = "gestures.camera";
 
 type Props = {
   onGesture?: (event: GestureEvent) => void;
@@ -85,10 +86,26 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
   const latest = useRef({ onGesture, smooth });
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("");
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [chosenId, setChosenId] = useState("");
+  /** The camera actually open: the chosen one may have been unplugged. */
+  const [activeId, setActiveId] = useState("");
 
   useEffect(() => {
     latest.current = { onGesture, smooth };
   }, [onGesture, smooth]);
+
+  useEffect(() => {
+    // Before the permission is granted, browsers hide the ids and names.
+    const refresh = async () => {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      setCameras(devices.filter((d) => d.kind === "videoinput" && d.deviceId));
+    };
+    const onChange = () => void refresh().catch(console.error);
+    onChange();
+    navigator.mediaDevices.addEventListener("devicechange", onChange);
+    return () => navigator.mediaDevices.removeEventListener("devicechange", onChange);
+  }, [activeId]);
 
   useEffect(() => {
     if (!running) return;
@@ -113,10 +130,17 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
 
     const start = async () => {
       setStatus("Abriendo la cámara…");
+      const deviceId = chosenId || localStorage.getItem(CAMERA_KEY);
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: 640, height: 480, frameRate: { ideal: 60 }, facingMode: "user" },
+        video: {
+          width: 640,
+          height: 480,
+          frameRate: { ideal: 60 },
+          ...(deviceId ? { deviceId } : { facingMode: "user" }),
+        },
       });
       if (cancelled) return cleanup();
+      setActiveId(stream.getVideoTracks()[0].getSettings().deviceId ?? "");
       video.srcObject = stream;
       await video.play();
       if (cancelled) return;
@@ -175,11 +199,17 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
       cancelled = true;
       cleanup();
     };
-  }, [running]);
+  }, [running, chosenId]);
 
   const toggle = () => {
     setStatus("");
     setRunning(!running);
+  };
+
+  const chooseCamera = (id: string) => {
+    localStorage.setItem(CAMERA_KEY, id);
+    setChosenId(id);
+    setActiveId(id);
   };
 
   return (
@@ -197,6 +227,20 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
         />
       </div>
       <button onClick={toggle}>{running ? "Detener" : "Iniciar cámara"}</button>{" "}
+      {cameras.length > 0 && (
+        <select
+          aria-label="Cámara"
+          value={activeId || chosenId}
+          onChange={(e) => chooseCamera(e.target.value)}
+        >
+          {!activeId && !chosenId && <option value="">Elegir cámara</option>}
+          {cameras.map((camera, i) => (
+            <option key={camera.deviceId} value={camera.deviceId}>
+              {camera.label || `Cámara ${i + 1}`}
+            </option>
+          ))}
+        </select>
+      )}{" "}
       <span>{status}</span>
     </div>
   );

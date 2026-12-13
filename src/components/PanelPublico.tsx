@@ -48,7 +48,7 @@ export function PanelPublico({ codigo, conexion, alCerrar }: Props) {
       </header>
       {publicoDisponible && codigo ? (
         <div className="h-full min-h-0 w-full">
-          <QrCharla codigo={codigo} variante="proyector" aura={false} />
+          <QrCharla codigo={codigo} variante="proyector" />
         </div>
       ) : (
         <div className="grid flex-1 place-items-center p-10 text-center text-[19px] leading-relaxed text-tinta-2">

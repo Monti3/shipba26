@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Ambiente } from "@/design/aura/Ambiente";
 import { Compartir, Flecha, Generado, Play } from "@/design/icons";
 import type { LienzoPublico, ReelPublico } from "@/lib/publico";
 import { ricaLista } from "./Escenario";
@@ -29,14 +28,12 @@ export function Resumen({
 
   return (
     <div onScroll={(e) => alDesplazar?.(e.currentTarget.scrollTop)} className="h-full overflow-y-auto overscroll-contain pb-[max(env(safe-area-inset-bottom),24px)] [scrollbar-width:none]">
-      <section className="relative h-[62dvh] min-h-[440px] overflow-hidden">
-        <Ambiente seed={5.3} velo={0.1} fundir />
-        <div className="absolute inset-x-4 bottom-4">
+      <section className="border-b border-linea px-5 pt-[calc(max(env(safe-area-inset-top),10px)+92px)] pb-7">
+        <div>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="glass rounded-[30px] p-6"
           >
             <p className="dato text-tinta-2">La charla terminó</p>
             <h1 className="mt-3 text-[36px] leading-[1.0] font-extralight tracking-[-0.045em] text-balance">
@@ -52,7 +49,7 @@ export function Resumen({
                   type="button"
                   onClick={() => alVerReel(reels[reels.length - 1].id)}
                   aria-label="Ver los reels"
-                  className="grid size-12 place-items-center rounded-full bg-white/10 text-tinta transition-colors hover:bg-white/20"
+                  className="boton boton-icono h-12 w-12"
                 >
                   <Play size={18} />
                 </button>
@@ -70,7 +67,7 @@ export function Resumen({
               <li key={r.id} className="shrink-0 snap-start">
                 <button type="button" onClick={() => alVerReel(r.id)} className="relative block aspect-[9/16] w-[38vw] max-w-[170px] overflow-hidden rounded-2xl bg-noche-2 text-left">
                   <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
-                  <span className="absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,transparent,rgb(5_6_10/0.9))]" />
+                  <span className="absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,transparent,rgb(0_0_0/0.9))]" />
                   <span className="absolute inset-x-3 bottom-3">
                     <span className="dato block text-tinta/75">{duracion(r.duracionMs)}</span>
                     <span className="mt-1 line-clamp-3 block text-[14px] leading-tight">{r.titulo}</span>

@@ -72,3 +72,31 @@
     outline-offset: 3px;
   }
 }
+
+/* ---- Motor (LG-27, prototipo de Juan): variables y clases de su pantalla ---- */
+:root {
+  --lg-tinta: #05060a;
+  --lg-papel: #f3f6f8;
+  --lg-violeta: #d4ff3a;
+  --lg-violeta-profundo: #2effb0;
+  --lg-lavanda: #2effb0;
+  --lg-grafito: #0b0d14;
+}
+
+@layer components {
+  .boton {
+    @apply cursor-pointer rounded-full border border-white/15 bg-white/5 px-3 py-1.5 font-normal text-white/85 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .boton-primario {
+    @apply cursor-pointer rounded-full bg-lima px-3 py-1.5 font-medium text-noche transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .campo {
+    @apply rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-white/90 outline-none focus:border-lima;
+  }
+}
+
+.react-flow__minimap {
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px !important;
+}

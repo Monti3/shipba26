@@ -208,6 +208,9 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
+            <Fila estado="ok" titulo="Motor" compacto>
+              <SelectorMotor />
+            </Fila>
           </ul>
 
           <div className="plano rounded-[26px] p-4">{contexto}</div>
@@ -320,6 +323,9 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
+            <Fila estado="ok" titulo="Motor">
+              <SelectorMotor />
+            </Fila>
           </ul>
 
           <div className="mt-6">{contexto}</div>
@@ -350,6 +356,30 @@ export function Preparacion({ video, ...p }: Props) {
         </aside>
       </main>
     </div>
+  );
+}
+
+/**
+ * Motor: V1 (el estudio, por defecto) o V2 (ensayo). Elegir V2 es NAVEGAR a /vivo?motor=v2 con una
+ * carga completa: ElegirMotor decide el modo una sola vez al montar, la cámara y la sala de este
+ * estudio se sueltan al salir, y no se guarda nada (ni lg-modo ni el brief, que V2 solo lee).
+ * V2 es un ensayo: no transmite ni graba (ver docs/motor-v2.md); del laboratorio se vuelve con
+ * «Volver al estudio», que carga /vivo (V1).
+ */
+function SelectorMotor() {
+  return (
+    <span role="group" aria-label="Motor" className="inline-flex h-9 items-center rounded-full border border-white/15 p-0.5 text-[13px]">
+      <span aria-current="true" className="grid h-full place-items-center rounded-full bg-tinta px-3.5 font-medium text-noche">
+        V1
+      </span>
+      <a
+        href="/vivo?motor=v2"
+        title="Motor V2 en ensayo: escena viva, YouTube y comparación con V1. No transmite ni graba."
+        className="grid h-full place-items-center rounded-full px-3.5 whitespace-nowrap text-tinta-2 transition-colors hover:text-tinta"
+      >
+        V2 · ensayo
+      </a>
+    </span>
   );
 }
 

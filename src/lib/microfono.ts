@@ -1,11 +1,16 @@
 import { aWav } from "./audio";
 
+/**
+ * Escucha por tramos y los manda a procesar. Sin `pista`, abre el micrófono (estudio).
+ * Con `pista` (ensayo V2: audio de una pestaña ya compartida) usa ESA pista y nunca pide el micrófono.
+ */
 export async function escuchar(
   signal: AbortSignal,
   procesar: (audio: Blob, desdeMs: number) => Promise<void>,
   terminar: (error?: Error) => void,
+  opciones: { pista?: MediaStreamTrack } = {},
 ) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("El micrófono requiere HTTPS o localhost.");
+  if (!opciones.pista && !navigator.mediaDevices?.getUserMedia) throw new Error("El micrófono requiere HTTPS o localhost.");
   const ctx = new AudioContext({ sampleRate: 16000 });
   let stream: MediaStream | undefined;
   const cerrar = () => {
@@ -16,7 +21,7 @@ export async function escuchar(
   try {
     await ctx.resume();
     await ctx.audioWorklet.addModule("/microfono.js");
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = opciones.pista ? new MediaStream([opciones.pista]) : await navigator.mediaDevices.getUserMedia({ audio: true });
     signal.throwIfAborted();
     const nodo = new AudioWorkletNode(ctx, "microfono");
     let muestras = 0;

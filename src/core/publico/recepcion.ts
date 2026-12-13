@@ -1,6 +1,7 @@
 import type { Paleta } from "../dominio/brief";
 import type { CuerpoPublico, MensajeEstudio, SlideLigera } from "../dominio/enlace";
 import type { EstadoCharla, ReelPublico, Subtitulo } from "../dominio/protocolo";
+import type { FotoVisual } from "../dominio/visual";
 
 /**
  * Lado del celular del enlace en vivo, como reductor puro (ver `dominio/enlace.ts`).
@@ -59,6 +60,8 @@ export type EstadoRecepcion = {
   slides: Record<string, SlideLigera>;
   reels: ReelPublico[];
   sub: Subtitulo;
+  /** Mundo de la escena viva (null: la charla no usa escena o todavía no dibujó). */
+  visual: FotoVisual | null;
   /** Código recibido de cada interactiva (puede estar incompleto). */
   codigo: Record<string, { version: number; texto: string }>;
   /** Slide que está en pantalla: su código se pide primero. */
@@ -119,6 +122,7 @@ export const recepcionInicial = (id: string, enLinea = true): EstadoRecepcion =>
   slides: {},
   reels: [],
   sub: { parcial: "", final: "" },
+  visual: null,
   codigo: {},
   mirando: null,
   pedidos: {},
@@ -223,7 +227,7 @@ function alMensaje(s0: EstadoRecepcion, m: MensajeEstudio, ahora: number): Salid
   // El estudio se recargó: es otra emisión, lo anterior no vale.
   if (s.epoca !== m.e) {
     const habia = s.epoca !== null;
-    s = { ...s, epoca: m.e, n: 0, tieneFoto: false, ...(habia ? { orden: [], actual: null, slides: {}, codigo: {}, pedidos: {}, sub: { parcial: "", final: "" } } : {}) };
+    s = { ...s, epoca: m.e, n: 0, tieneFoto: false, ...(habia ? { orden: [], actual: null, slides: {}, codigo: {}, pedidos: {}, sub: { parcial: "", final: "" }, visual: null } : {}) };
     if (habia && m.k !== "foto") {
       efectos.push(hola(s));
       s = { ...s, ultimoHola: ahora };
@@ -303,6 +307,7 @@ function alMensaje(s0: EstadoRecepcion, m: MensajeEstudio, ahora: number): Salid
         slides,
         reels: m.reels,
         sub: m.sub,
+        visual: m.visual ?? null,
         codigo,
         diag: { ...s.diag, fotos: s.diag.fotos + 1 },
       };
@@ -338,6 +343,8 @@ function alMensaje(s0: EstadoRecepcion, m: MensajeEstudio, ahora: number): Salid
           s = { ...s, codigo, slides: { ...s.slides, [m.id]: { ...slide, rica: { estado: m.estado, version: m.version, largo: m.largo } } } };
           return encadenar([s, efectos], (x) => pedirFaltantes(x, ahora));
         }
+        case "visual":
+          return [{ ...s, visual: m.visual }, efectos];
         case "reel":
           efectos.push({ tipo: "reel-nuevo", reel: m.reel });
           return [{ ...s, reels: [m.reel, ...s.reels.filter((r) => r.id !== m.reel.id)] }, efectos];

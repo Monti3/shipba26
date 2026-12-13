@@ -36,4 +36,16 @@ describe("boceto inmediato", () => {
   it("sin puntos (la demostración del inicio) queda como estaba", () => {
     expect(htmlBase(slide({ puntos: undefined }))).not.toContain('class="bz"');
   });
+
+  it("V1 conserva el boceto de siempre; V2 (Mateo) alterna mecanismo con capas y relato con momentos", () => {
+    const largo = "Una etiqueta bastante larga que supera los cincuenta y dos caracteres sin duda";
+    const v1 = boceto({ tipo: "mecanismo", puntos: [largo, "b"], dato: null, id: "s2" });
+    const v2 = boceto({ tipo: "mecanismo", puntos: [largo, "b"], dato: null, id: "s2" }, true);
+    expect(v1).not.toBe(v2);
+    expect(boceto({ tipo: "mecanismo", puntos: ["a"], dato: null, id: "s2" })).toBe(boceto({ tipo: "mecanismo", puntos: ["a"], dato: null, id: "s3" }));
+    expect(v1).toContain("…");
+    expect(v2).toContain("cincuenta y dos");
+    expect(boceto({ tipo: "historia", puntos: ["a", "b"], dato: null })).not.toBe(boceto({ tipo: "historia", puntos: ["a", "b"], dato: null }, true));
+    expect(htmlBase(slide({ idea: "x".repeat(180) }))).not.toBe(htmlBase(slide({ idea: "x".repeat(180) }), true));
+  });
 });

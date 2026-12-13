@@ -32,6 +32,7 @@ const selVista = (s: EstadoRecepcion) => ({
   slides: s.slides,
   paleta: s.paleta,
   reels: s.reels,
+  visual: s.visual,
 });
 
 /** Calienta el kit y three.js en un iframe igual al de las slides: la primera interactiva no espera la descarga. */
@@ -212,8 +213,11 @@ export function VistaPublico() {
     <span className="dato whitespace-nowrap text-tinta-3">{terminada ? "Terminó" : "Por empezar"}</span>
   );
 
+  // Escena viva (/vivo?escena=1): mientras se sigue el vivo, el escenario muestra el mundo 3D/SVG
+  // del speaker en lugar de la slide (navegar a una anterior vuelve a las slides).
+  const mundo = siguiendo && v.visual?.plano ? v.visual : null;
   // Celular acostado: la slide sola, a pantalla completa.
-  const inmersivoAuto = apaisado && pestana === "vivo" && slide && v.paleta;
+  const inmersivoAuto = !mundo && apaisado && pestana === "vivo" && slide && v.paleta;
   const ultimas = [...orden].reverse().slice(0, 3).map((id) => v.slides[id]).filter(Boolean);
 
   return (
@@ -232,7 +236,7 @@ export function VistaPublico() {
       ) : (
         <div className="absolute inset-0 flex flex-col px-3 pt-[calc(max(env(safe-area-inset-top),6px)+52px)] pb-[calc(env(safe-area-inset-bottom)+12px)]">
           {/* Escenario fijo: 16:9 al ancho. Nada de lo que pase adentro cambia su tamaño. */}
-          <Escena store={store} slide={slide} paleta={v.paleta} fuente={fuente} direccion={direccion} alDeslizar={(d) => ir(d === 1 ? nav.siguiente : nav.anterior)} alTocar={() => setGrande(true)}>
+          <Escena store={store} slide={slide} paleta={v.paleta} fuente={fuente} direccion={direccion} mundo={mundo} alDeslizar={(d) => ir(d === 1 ? nav.siguiente : nav.anterior)} alTocar={() => setGrande(true)}>
             <AvisoConexion store={store} enVivo={enVivo} alReintentar={reintentar} />
             <AnimatePresence>
               {novedad && v.slides[novedad] && (
@@ -396,7 +400,7 @@ export function VistaPublico() {
 
       {/* -------- Pantalla completa -------- */}
       <AnimatePresence>
-        {(grande || inmersivoAuto) && slide && v.paleta && pestana === "vivo" && (
+        {!mundo && (grande || inmersivoAuto) && slide && v.paleta && pestana === "vivo" && (
           <Inmersivo
             key="inmersivo"
             store={store}

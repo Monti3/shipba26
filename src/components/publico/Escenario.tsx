@@ -5,6 +5,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { VistaPrevia } from "@/components/VistaPrevia";
 import type { Paleta } from "@/core/dominio/brief";
 import type { SlideLigera } from "@/core/dominio/enlace";
+import type { FotoVisual } from "@/core/dominio/visual";
+import { EscenarioVisual } from "@/components/estudio/EscenarioVisual";
 import { codigoCompleto, codigoParcial } from "@/core/publico/recepcion";
 import { useStore } from "@/core/react";
 import { Generado } from "@/design/icons";
@@ -143,6 +145,7 @@ export function Escena({
   direccion,
   alDeslizar,
   alTocar,
+  mundo = null,
   children,
 }: {
   store: StoreCharla;
@@ -152,6 +155,11 @@ export function Escena({
   direccion: number;
   alDeslizar: (d: 1 | -1) => void;
   alTocar: () => void;
+  /**
+   * Mundo de la escena viva (/vivo?escena=1), si el público sigue el vivo y el speaker lo está
+   * dibujando: reemplaza a la slide en el mismo escenario fijo (3D, o 2D si no hay GPU).
+   */
+  mundo?: FotoVisual | null;
   /** Avisos y controles flotantes sobre la slide. */
   children?: ReactNode;
 }) {
@@ -175,8 +183,13 @@ export function Escena({
         else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.timeStamp - t.t < 500 && slide) alTocar();
       }}
     >
+      {mundo ? (
+        <div className="absolute inset-0" data-mundo={mundo.plano ?? ""}>
+          <EscenarioVisual foto={mundo} />
+        </div>
+      ) : null}
       <AnimatePresence initial={false} custom={direccion}>
-        {slide && paleta && esc > 0 ? (
+        {mundo ? null : slide && paleta && esc > 0 ? (
           <motion.div
             key={slide.id}
             custom={direccion}

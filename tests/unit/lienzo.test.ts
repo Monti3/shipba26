@@ -14,6 +14,7 @@ import {
   type EstadoLienzo,
   type Lectura,
 } from "@/lib/lienzo";
+import { POLITICA_V2, type PoliticaLienzo } from "@/core/dominio/politica";
 
 const lectura = (cambios: Partial<Lectura> = {}): Lectura => ({
   tema: "Motores",
@@ -30,11 +31,12 @@ const lectura = (cambios: Partial<Lectura> = {}): Lectura => ({
 });
 
 /** Aplica varias lecturas seguidas y devuelve el último resultado. */
-function aplicar(lecturas: Lectura[], desde: EstadoLienzo = lienzoVacio()) {
+function aplicar(lecturas: Lectura[], desde: EstadoLienzo = lienzoVacio(), politica?: PoliticaLienzo) {
   let r = { estado: desde, efecto: "nada" as string, pedirRica: null as string | null };
-  lecturas.forEach((l, i) => (r = aplicarLectura(r.estado, l, (i + 1) * 1000, `ventana ${i + 1}`)));
+  lecturas.forEach((l, i) => (r = aplicarLectura(r.estado, l, (i + 1) * 1000, `ventana ${i + 1}`, politica)));
   return r;
 }
+const aplicarV2 = (lecturas: Lectura[]) => aplicar(lecturas, lienzoVacio(), POLITICA_V2);
 
 describe("LecturaSchema", () => {
   it("recorta los puntos de más en vez de descartar la lectura", () => {
@@ -77,7 +79,7 @@ describe("aplicarLectura", () => {
     expect(r.estado.slides.s1).toMatchObject({ titulo: "Cómo gira", puntos: ["uno", "dos"], versionBase: 1, ampliaciones: 0 });
   });
 
-  it("«ampliar» hace crecer la slide actual sin reemplazarla", () => {
+  it("«ampliar» hace crecer la slide actual sin reemplazarla (V1, política legada)", () => {
     const r = aplicar([lectura(), lectura({ accion: "ampliar", titulo: "  ", idea: "", puntos: ["a", "b", "c"], dato: { valor: "3×", etiqueta: "torque" } })]);
     expect(r.efecto).toBe("ampliada");
     expect(r.estado.orden).toEqual(["s1"]);
@@ -91,6 +93,50 @@ describe("aplicarLectura", () => {
       ampliaciones: 1,
       actualizadaEnMs: 2000,
     });
+  });
+
+  it("V1: «ampliar» con lo mismo en otras palabras sigue reescribiendo (comportamiento legado)", () => {
+    const base = lectura({ puntos: ["El silicio es un cristal muy puro"] });
+    const r = aplicar([base, lectura({ accion: "ampliar", titulo: "Otro", puntos: ["Silicio: un cristal puro"] })]);
+    expect(r.efecto).toBe("ampliada");
+    expect(r.estado.slides.s1).toMatchObject({ titulo: "Otro", puntos: ["Silicio: un cristal puro"] });
+  });
+
+  it("V2 (Mateo): «ampliar» suma lo nuevo al final y no reescribe lo que ya se lee", () => {
+    const r = aplicarV2([lectura(), lectura({ accion: "ampliar", titulo: "Otro título", idea: "Otra idea", puntos: ["uno", "tres"], dato: { valor: "3×", etiqueta: "torque" } })]);
+    expect(r.efecto).toBe("ampliada");
+    expect(r.estado.orden).toEqual(["s1"]);
+    expect(r.estado.slides.s1).toMatchObject({
+      titulo: "Cómo gira",
+      idea: "El campo arrastra al rotor",
+      puntos: ["uno", "dos", "tres"],
+      dato: { valor: "3×", etiqueta: "torque" },
+      versionBase: 2,
+      ampliaciones: 1,
+      actualizadaEnMs: 2000,
+    });
+  });
+
+  it("V2 (Mateo): «ampliar» con lo mismo en otras palabras no toca la pantalla", () => {
+    const base = lectura({ puntos: ["El silicio es un cristal muy puro"] });
+    const r = aplicarV2([base, lectura({ accion: "ampliar", titulo: "Otro", puntos: ["Silicio: un cristal puro"] })]);
+    expect(r.efecto).toBe("nada");
+    expect(r.estado.slides.s1).toMatchObject({ titulo: "Cómo gira", versionBase: 1, ampliaciones: 0 });
+  });
+
+  it("V2 (Mateo): una slide nueva no arrastra puntos de las anteriores; V1 sí", () => {
+    const guion = [
+      lectura({ idea: "Feynman anticipó que se podrían manipular átomos uno a uno", puntos: [] }),
+      lectura({ titulo: "Microchip", puntos: ["Feynman predijo manipular átomos uno a uno", "El chip está adentro del plástico"] }),
+    ];
+    expect(aplicarV2(guion).estado.slides.s2.puntos).toEqual(["El chip está adentro del plástico"]);
+    expect(aplicar(guion).estado.slides.s2.puntos).toHaveLength(2);
+  });
+
+  it("V2: el tipo no salta de un dibujo a otro; V1 sigue al director", () => {
+    const guion = [lectura({ tipo: "mecanismo" }), lectura({ accion: "seguir", tipo: "proceso" })];
+    expect(aplicarV2(guion).estado.slides.s1.tipo).toBe("mecanismo");
+    expect(aplicar(guion).estado.slides.s1.tipo).toBe("proceso");
   });
 
   it("«nueva» agrega una slide, la deja como actual y no repite ids", () => {
@@ -225,8 +271,36 @@ describe("posiciones", () => {
 });
 
 describe("resumenParaIA", () => {
-  it("con el lienzo vacío no inventa una slide actual", () => {
+  it("con el lienzo vacío no inventa una slide actual (V1: el resumen de siempre)", () => {
     expect(resumenParaIA(lienzoVacio(), 0)).toEqual({ temas: [], slides: [], actual: null });
+  });
+
+  it("V1 no manda indicaciones ni «completa»", () => {
+    const { estado } = aplicar([lectura()]);
+    const r = resumenParaIA(estado, 27_000) as Record<string, unknown> & { actual: Record<string, unknown> };
+    expect(r.indicaciones).toBeUndefined();
+    expect(r.ya_mostrado).toBeUndefined();
+    expect(r.actual.completa).toBeUndefined();
+  });
+
+  it("V2 (Mateo): avisa que la slide está completa para que la charla avance", () => {
+    const { estado } = aplicar([lectura()]);
+    expect(resumenParaIA(lienzoVacio(), 0, POLITICA_V2)).toMatchObject({ temas: [], slides: [], actual: null, ya_mostrado: [] });
+    expect(resumenParaIA(estado, 10_000, POLITICA_V2).actual?.completa).toBe(false);
+    expect(resumenParaIA(estado, 27_000, POLITICA_V2).actual?.completa).toBe(true);
+    expect(resumenParaIA(estado, 27_000, POLITICA_V2).indicaciones?.[0]).toContain("COMPLETA");
+  });
+
+  it("V2: completa a los 14 s si ya creció dos veces", () => {
+    const { estado } = aplicarV2([
+      lectura(),
+      lectura({ accion: "ampliar", puntos: ["tres"] }),
+      lectura({ accion: "ampliar", puntos: ["cuatro"] }),
+    ]);
+    expect(estado.slides.s1.ampliaciones).toBe(2);
+    // Creada en t = 1 s: a los 14 s de pantalla (t = 15 s) ya está completa.
+    expect(resumenParaIA(estado, 14_000, POLITICA_V2).actual?.completa).toBe(false);
+    expect(resumenParaIA(estado, 15_000, POLITICA_V2).actual?.completa).toBe(true);
   });
 
   it("manda solo las últimas 12 slides y el detalle de la actual", () => {

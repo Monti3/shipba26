@@ -35,7 +35,7 @@
  */
 
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useInsertionEffect, useCallback, useMemo, useRef, useState } from "react";
 import { extraer, type EscenaBase, type Extraccion } from "@/lib/rapido/extraer";
 import { LatenciaCtx, type Latencia } from "./latencia";
 import { Dato } from "./piezas-nucleo";
@@ -73,16 +73,16 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
   }, [final, parcial]);
 
   // Cero de la latencia: cuándo llegó este texto.
-  const recibido = useMemo(() => marca ?? performance.now(), [marca, final, parcial]); // eslint-disable-line react-hooks/exhaustive-deps
-  const marcaRef = useRef(recibido);
-  marcaRef.current = recibido;
+  const marcaRef = useRef(0);
+  // Fijar la marca antes de los layout effects de las piezas, fuera del render.
+  useInsertionEffect(()=>{marcaRef.current=marca??performance.now()},[marca,final,parcial]);
 
   const llegadas = useRef(new Map<string, number>());
   const medidas = useRef(new Map<string, number>());
   const [ultimas, setUltimas] = useState<number[]>([]);
 
   const alMedirRef = useRef(alMedir);
-  alMedirRef.current = alMedir;
+  useInsertionEffect(()=>{alMedirRef.current = alMedir},[alMedir]);
   const reportar = useCallback((firma: string, ms: number) => {
     if (medidas.current.has(firma)) return;
     medidas.current.set(firma, ms);

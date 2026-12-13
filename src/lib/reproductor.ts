@@ -27,6 +27,8 @@ export class Reproductor {
     },
   ) {}
 
+  get finalizado() { return this.terminado; }
+
   get duracionMs() {
     const fin = this.segmentos[this.segmentos.length - 1]?.endMs ?? 0;
     const audio = this.audio && Number.isFinite(this.audio.duration) ? this.audio.duration * 1000 : 0;
@@ -56,6 +58,7 @@ export class Reproductor {
   }
 
   pause() {
+    cancelAnimationFrame(this.raf);
     if (this.audio) this.audio.pause();
     else if (this.corriendo) {
       this.base = this.tiempo();

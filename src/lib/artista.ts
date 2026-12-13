@@ -70,6 +70,7 @@ export async function generarRica(
       transcripcion: slide.transcripcion,
       errorAnterior: reintento?.error ?? null,
       codigoAnterior: reintento?.codigo ?? null,
+      proveedor: modo,
     }),
   });
   if (!res.ok || !res.body) {

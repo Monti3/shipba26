@@ -24,7 +24,7 @@ type Props = {
   /** El micrófono ya captó voz alguna vez (el check no parpadea entre palabras). */
   oido: boolean;
   sinVoz: boolean;
-  modo: "ia" | "simulado";
+  modo: "gpt" | "claude" | "simulado";
   publicoActivo: boolean;
   codigo: string | null;
   conexion: Conexion;
@@ -113,7 +113,7 @@ export function Preparacion({ video, ...p }: Props) {
                 <span className="text-vivo">Este navegador no transcribe. Abrí en Chrome.</span>
               ) : (
                 <span className="text-tinta-2">
-                  Español · {p.modo === "ia" ? "motor con IA" : <span className="text-tinta">motor simulado (sin IA)</span>}
+                  Español · {p.modo !== "simulado" ? "motor con IA" : <span className="text-tinta">motor simulado (sin IA)</span>}
                 </span>
               )}
             </Fila>

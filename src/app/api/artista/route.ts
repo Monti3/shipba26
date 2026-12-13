@@ -12,6 +12,7 @@ const EntradaSchema = z.object({
   transcripcion: z.string().max(20000),
   errorAnterior: z.string().max(4000).nullable(),
   codigoAnterior: z.string().max(60000).nullable(),
+  proveedor: z.enum(["gpt", "claude", "simulado"]).default("claude"),
 });
 
 /**
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
     return Response.json({ error: entrada.error.message }, { status: 400 });
   }
   try {
-    const { stream, proveedor, modelo, rapido } = await escribirArtista(entrada.data, req.signal);
+    const { stream, proveedor, modelo, rapido } = await escribirArtista(entrada.data, req.signal, entrada.data.proveedor === "gpt" ? "gpt" : "claude");
     return new Response(limitarSalida(stream), {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",

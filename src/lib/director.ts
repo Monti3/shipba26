@@ -4,7 +4,7 @@ import { metricas } from "./metricas";
 import type { Segmento } from "./segmento";
 import { leerSimulado } from "./simulado";
 
-export type Modo = "ia" | "simulado";
+export type Modo = "gpt" | "claude" | "simulado";
 
 /** Ventana de charla que lee el director en cada llamada (LG-27: 30–60 s). */
 export const VENTANA_S = 45;
@@ -73,7 +73,7 @@ export class Director {
 
   recibir(segmento: Segmento) {
     if (!segmento.final || !segmento.text.trim()) return;
-    if (this.deps.modo() === "ia") calentarIA();
+    if (this.deps.modo() !== "simulado") calentarIA();
     this.historial.push(segmento);
     this.intentar();
   }
@@ -128,7 +128,7 @@ export class Director {
 
     try {
       const r =
-        this.deps.modo() === "ia"
+        this.deps.modo() !== "simulado"
           ? await this.pedirLectura(ventana, nuevo, segundos, tMs)
           : { lectura: leerSimulado(this.deps.lienzo(), ventana) };
       if (generacion !== this.generacion) return;
@@ -140,7 +140,7 @@ export class Director {
         {
           ms,
           servidorMs: r.ms ?? null,
-          proveedor: r.proveedor ?? (this.deps.modo() === "ia" ? null : "simulado"),
+          proveedor: r.proveedor ?? (this.deps.modo() !== "simulado" ? null : "simulado"),
           modelo: r.modelo ?? null,
           cacheLeidos: r.cache?.leidos ?? null,
           esperaHablaMs: Math.round(esperaHablaMs),
@@ -184,6 +184,7 @@ export class Director {
         ventana,
         nuevo,
         segundos,
+        proveedor: this.deps.modo(),
       }),
     });
     const datos = await res.json();

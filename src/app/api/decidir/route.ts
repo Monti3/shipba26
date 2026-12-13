@@ -10,6 +10,7 @@ const EntradaSchema = z.object({
   ventana: z.string().min(1).max(12000),
   nuevo: z.string().max(6000),
   segundos: z.number(),
+  proveedor: z.enum(["gpt", "claude", "simulado"]).default("claude"),
 });
 
 /**
@@ -24,7 +25,7 @@ export async function POST(req: Request) {
   }
   const t0 = Date.now();
   try {
-    const { crudo, proveedor, modelo, uso } = await leerDirector(entrada.data);
+    const { crudo, proveedor, modelo, uso } = await leerDirector(entrada.data, entrada.data.proveedor === "gpt" ? "gpt" : "claude");
     const lectura = LecturaSchema.safeParse(crudo);
     if (!lectura.success) {
       return Response.json(

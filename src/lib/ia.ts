@@ -43,8 +43,12 @@ export function proveedorActivo(): { proveedor: Proveedor | null; director: stri
 type EntradaDirector = Parameters<typeof mensajeDirector>[0];
 type EntradaArtista = Parameters<typeof mensajeArtista>[0];
 
+/** Proveedor pedido desde la mesa de pruebas. Sin clave para el pedido, se usa el otro. */
+export type Preferido = "gpt" | "claude";
+
 export async function leerDirector(
   entrada: EntradaDirector,
+  preferido: Preferido = "claude",
 ): Promise<{ crudo: unknown; proveedor: Proveedor; modelo: string; uso: UsoClaude | null }> {
   exigirAlgunaClave();
   const usuario = mensajeDirector(entrada);
@@ -62,7 +66,7 @@ export async function leerDirector(
     modelo: MODELO_DECISOR,
     uso: null,
   });
-  if (!hayClaude()) return conOpenAI();
+  if (!hayClaude() || (preferido === "gpt" && hayOpenAI())) return conOpenAI();
   try {
     const r = await claudeJson(SISTEMA_DIRECTOR, usuario, ESQUEMA_LECTURA);
     return { ...r, proveedor: "claude" };
@@ -76,6 +80,7 @@ export async function leerDirector(
 export async function escribirArtista(
   entrada: EntradaArtista,
   signal?: AbortSignal,
+  preferido: Preferido = "claude",
 ): Promise<{ stream: ReadableStream<Uint8Array>; proveedor: Proveedor; modelo: string; rapido: boolean }> {
   exigirAlgunaClave();
   const usuario = mensajeArtista(entrada);
@@ -93,7 +98,7 @@ export async function escribirArtista(
     modelo: MODELO_ARTISTA,
     rapido: false,
   });
-  if (!hayClaude()) return conOpenAI();
+  if (!hayClaude() || (preferido === "gpt" && hayOpenAI())) return conOpenAI();
   try {
     const r = await claudeStream(SISTEMA_ARTISTA, usuario, Boolean(entrada.errorAnterior), signal);
     return { ...r, proveedor: "claude" };

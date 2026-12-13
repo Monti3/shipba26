@@ -17,6 +17,8 @@ import {
   type Lectura,
 } from "@/lib/lienzo";
 import { metricas as medir, useMetricas } from "@/lib/metricas";
+import { EXTENSIONES_ACEPTADAS, prepararAudio } from "@/lib/audio";
+import { escuchar } from "@/lib/microfono";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
@@ -30,6 +32,62 @@ type Motor = "whisper-local" | "elevenlabs" | "openai";
 const MAX_INTENTOS = 2;
 const ESPERA_PRUEBA_MS = 15000;
 
+/** En la web (Vercel) el cuerpo de una función tiene un límite de ~4,5 MB. */
+const LIMITE_WEB_MB = 4.3;
+
+function esLocal() {
+  return ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+}
+
+/** Manda un archivo (o un tramo) a /api/transcribir y devuelve sus segmentos. */
+async function pedirTranscripcion(audio: Blob, nombre: string, motor: Motor, signal?: AbortSignal): Promise<Segmento[]> {
+  const fd = new FormData();
+  fd.append("audio", audio, nombre);
+  fd.append("motor", motor);
+  const res = await fetch("/api/transcribir", { method: "POST", body: fd, signal });
+  const texto = await res.text();
+  let datos: { error?: string; segmentos?: Segmento[] };
+  try {
+    datos = JSON.parse(texto);
+  } catch {
+    if (res.status === 413) {
+      throw new Error(`el archivo es demasiado grande para la web (máx. ~${LIMITE_WEB_MB} MB por pedido).`);
+    }
+    throw new Error(`el servidor respondió ${res.status}: ${texto.slice(0, 200)}`);
+  }
+  if (!res.ok) throw new Error(datos.error ?? `error ${res.status}`);
+  return datos.segmentos ?? [];
+}
+
+/** Corre fn sobre los items con a lo sumo `limite` en paralelo, conservando el orden. */
+async function enParalelo<T, R>(items: T[], limite: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
+  const salida: R[] = new Array(items.length);
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < items.length) {
+      const i = siguiente++;
+      salida[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limite, items.length) }, trabajador));
+  return salida;
+}
+
+function desplazar(seg: Segmento, ms: number): Segmento {
+  if (!ms) return seg;
+  return {
+    ...seg,
+    startMs: seg.startMs + ms,
+    endMs: seg.endMs + ms,
+    words: seg.words?.map((w) => ({ ...w, startMs: w.startMs + ms, endMs: w.endMs + ms })),
+  };
+}
+
+function formatoDuracion(ms: number) {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
+}
+
 export function Prototipo() {
   /* ---------------- estado ---------------- */
   const [segmentos, setSegmentos] = useState<Segmento[] | null>(null);
@@ -37,11 +95,16 @@ export function Prototipo() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [archivoAudio, setArchivoAudio] = useState<File | null>(null);
   const [motor, setMotor] = useState<Motor>("whisper-local");
+  // Whisper local solo existe si la app corre en tu compu; en la web arrancamos con la API.
+  useEffect(() => {
+    if (!esLocal()) queueMicrotask(() => setMotor("openai"));
+  }, []);
   const [transcribiendo, setTranscribiendo] = useState(false);
 
   const [brief, setBrief] = useState<Brief>(BRIEF_POR_DEFECTO);
   const [verBrief, setVerBrief] = useState(false);
-  const [modo, setModo] = useState<Modo>("ia");
+  const [modo, setModo] = useState<Modo>("claude");
+  const [proveedores, setProveedores] = useState<Record<"gpt" | "claude", { disponible: boolean; director: string }> | null>(null);
 
   const [lienzo, setLienzo] = useState<EstadoLienzo>(lienzoVacio);
   const [parciales, setParciales] = useState<Record<string, string>>({});
@@ -66,6 +129,7 @@ export function Prototipo() {
   const briefRef = useRef(brief);
   const modoRef = useRef(modo);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const audioRespaldo = useRef<File | null>(null);
   const reproductorRef = useRef<Reproductor | null>(null);
   const abortos = useRef(new Map<string, AbortController>());
   const parcialesRef = useRef<Record<string, string>>({});
@@ -79,6 +143,24 @@ export function Prototipo() {
 
   useEffect(() => void (briefRef.current = brief), [brief]);
   useEffect(() => void (modoRef.current = modo), [modo]);
+
+  // Proveedor de IA: el último elegido, o Claude si tiene clave (si no, GPT).
+  useEffect(() => {
+    fetch("/api/proveedores")
+      .then((r) => r.json())
+      .then((p) => {
+        setProveedores(p);
+        const guardado = localStorage.getItem("lg-modo") as Modo | null;
+        if (guardado === "simulado" || (guardado && p[guardado]?.disponible)) setModo(guardado);
+        else if (p.claude.disponible) setModo("claude");
+        else if (p.gpt.disponible) setModo("gpt");
+      })
+      .catch(() => {});
+  }, []);
+  const elegirModo = (m: Modo) => {
+    setModo(m);
+    localStorage.setItem("lg-modo", m);
+  };
 
   const fijarLienzo = useCallback((siguiente: EstadoLienzo) => {
     lienzoRef.current = siguiente;
@@ -94,7 +176,10 @@ export function Prototipo() {
     calentarIA(); // deja la caché del prompt lista antes de la primera slide
     try {
       const guardado = localStorage.getItem("lg-brief");
-      if (guardado) setBrief(BriefSchema.parse(JSON.parse(guardado)));
+      if (guardado) {
+        const previo = BriefSchema.parse(JSON.parse(guardado));
+        queueMicrotask(() => setBrief(previo));
+      }
     } catch {}
   }, []);
   useEffect(() => {
@@ -121,8 +206,8 @@ export function Prototipo() {
     rafParcial.current = requestAnimationFrame(() => setParciales({ ...parcialesRef.current }));
   }, []);
 
-  const lanzarRica = useCallback(
-    async (id: string, reintento: { error: string; codigo: string | null } | null = null) => {
+  const { lanzarRica, fallarRica } = useMemo(() => {
+    async function lanzarRica(id: string, reintento: { error: string; codigo: string | null } | null = null) {
       const slide = lienzoRef.current.slides[id];
       if (!slide) return;
       abortos.current.get(id)?.abort();
@@ -166,13 +251,9 @@ export function Prototipo() {
       } finally {
         pintarParcial(id, null);
       }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fijarLienzo, log, pintarParcial],
-  );
+    }
 
-  const fallarRica = useCallback(
-    (id: string, version: number, error: string) => {
+    function fallarRica(id: string, version: number, error: string) {
       const s = lienzoRef.current.slides[id];
       if (!s || s.rica.version !== version) return;
       clearTimeout(espera.current.get(id));
@@ -183,9 +264,9 @@ export function Prototipo() {
         log(`«${s.titulo}»: falló dos veces; queda la slide base`, "error");
         fijarLienzo(actualizarRica(lienzoRef.current, id, { estado: "fallo", error }));
       }
-    },
-    [fijarLienzo, lanzarRica, log],
-  );
+    }
+    return { lanzarRica, fallarRica };
+  }, [fijarLienzo, log, pintarParcial]);
 
   // Mensajes de los iframes: «listo» o «error» (token = id:tipo:versión).
   useEffect(() => {
@@ -210,7 +291,7 @@ export function Prototipo() {
   }, [fallarRica, fijarLienzo, log]);
 
   /* ---------------- director ---------------- */
-  const director = useMemo(
+  const [director] = useState(
     () =>
       new Director({
         modo: () => modoRef.current,
@@ -236,10 +317,15 @@ export function Prototipo() {
         },
         alLog: log,
       }),
-    [fijarLienzo, lanzarRica, log],
   );
 
   /* ---------------- reproducción ---------------- */
+  const [micro, setMicro] = useState<"inactivo" | "inicio" | "activo" | "fin">("inactivo");
+  const enVivo = micro !== "inactivo";
+  const sesion = useRef<AbortController | null>(null);
+  const detenerMicro = useRef<() => void>(() => {});
+  useEffect(() => () => sesion.current?.abort(), []);
+
   const prepararReproductor = useCallback(
     (segs: Segmento[]) => {
       reproductorRef.current?.detener();
@@ -266,10 +352,10 @@ export function Prototipo() {
   );
 
   useEffect(() => {
-    if (segmentos) prepararReproductor(segmentos);
+    if (segmentos && !enVivo) prepararReproductor(segmentos);
     // Solo al cambiar de transcripción o de audio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segmentos, audioUrl]);
+  }, [segmentos, audioUrl, enVivo]);
 
   const reiniciar = useCallback(() => {
     reproductorRef.current?.detener();
@@ -288,6 +374,47 @@ export function Prototipo() {
     setSeguir(true);
   }, [director, fijarLienzo]);
 
+  const iniciarMicro = async () => {
+    const control = new AbortController();
+    sesion.current = control;
+    setMicro("inicio");
+    const lista: Segmento[] = [];
+    const finalizar = (error?: Error) => {
+      control.abort();
+      director.terminar();
+      setMicro("inactivo");
+      log(error ? error.message : "Micrófono detenido", error ? "error" : "info");
+    };
+    try {
+      detenerMicro.current = await escuchar(control.signal, async (wav, desde) => {
+        const nuevos = await pedirTranscripcion(wav, "voz.wav", motor, control.signal);
+        if (control.signal.aborted) return;
+        for (const seg of nuevos) {
+          const actual = { ...desplazar(seg, desde), id: "voz-" + (lista.length + 1) };
+          lista.push(actual);
+          director.recibir(actual);
+          setTMs(actual.endMs);
+        }
+        if (lista.length) setSegmentos([...lista]);
+      }, finalizar);
+      if (control.signal.aborted) return;
+      reiniciar();
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(null);
+      setArchivoAudio(null);
+      setSegmentos(null);
+      setFuente("Micrófono · " + motor);
+      setMicro("activo");
+      log("Escuchando con Whisper. Los subtítulos aparecen por frases.");
+    } catch (error) {
+      if (!control.signal.aborted) {
+        control.abort();
+        setMicro("inactivo");
+        log("Micrófono: " + (error as Error).message, "error");
+      }
+    }
+  };
+
   const alternarPlay = async () => {
     const r = reproductorRef.current;
     if (!r) return;
@@ -296,8 +423,9 @@ export function Prototipo() {
       setReproduciendo(false);
     } else {
       try {
+        if (r.finalizado) reiniciar();
         await r.play();
-        setReproduciendo(true);
+        setReproduciendo(!r.finalizado);
       } catch (e) {
         log(`No pude reproducir: ${(e as Error).message}`, "error");
       }
@@ -315,9 +443,14 @@ export function Prototipo() {
   const alElegirAudio = (f: File | undefined) => {
     if (!f) return;
     if (audioUrl) URL.revokeObjectURL(audioUrl);
+    // Un audio nuevo invalida la transcripción anterior (por ejemplo, la de la demo).
+    reiniciar();
+    setSegmentos(null);
+    setFuente("");
     setArchivoAudio(f);
     setAudioUrl(URL.createObjectURL(f));
-    log(`Audio: ${f.name}`);
+    const mb = f.size / 1024 / 1024;
+    log(`Audio: ${f.name} (${mb.toFixed(1)} MB). Ahora tocá «Transcribir»: se habilita ▶ Reproducir cuando termina.`);
   };
 
   const alElegirJson = async (f: File | undefined) => {
@@ -332,20 +465,52 @@ export function Prototipo() {
   const transcribir = async () => {
     if (!archivoAudio) return;
     setTranscribiendo(true);
-    log(`Transcribiendo con ${motor}…`);
+    const t0 = performance.now();
     try {
-      const fd = new FormData();
-      fd.append("audio", archivoAudio);
-      fd.append("motor", motor);
-      const res = await fetch("/api/transcribir", { method: "POST", body: fd });
-      const datos = await res.json();
-      if (!res.ok) throw new Error(datos.error);
-      cargarTranscripcion(datos.segmentos, datos.fuente);
-      log(`Transcripto en ${(datos.ms / 1000).toFixed(1)} s`);
+      let segs: Segmento[];
+      if (motor === "whisper-local") {
+        // Whisper local usa ffmpeg: abre cualquier formato y no tiene límite de tamaño.
+        log(`Transcribiendo con Whisper local…`);
+        segs = await pedirTranscripcion(archivoAudio, archivoAudio.name, motor);
+      } else {
+        log(`Preparando el audio de ${archivoAudio.name}…`);
+        const prep = await prepararAudio(archivoAudio);
+        const n = prep.tramos.length;
+        log(
+          `Audio de ${formatoDuracion(prep.duracionMs)}` +
+            (n > 1 ? ` en ${n} tramos` : "") +
+            `. Transcribiendo con ${motor === "openai" ? "Whisper (API)" : "ElevenLabs"}…`,
+        );
+        let hechos = 0;
+        const partes = await enParalelo(prep.tramos, 3, async (tramo, i) => {
+          const s = await pedirTranscripcion(tramo.wav, `tramo-${i + 1}.wav`, motor);
+          hechos++;
+          if (n > 1) log(`Tramo ${hechos}/${n} listo`);
+          return s.map((seg) => desplazar(seg, tramo.desdeMs));
+        });
+        segs = partes.flat().map((seg, i) => ({ ...seg, id: `seg-${i + 1}` }));
+      }
+      if (!segs.length) throw new Error("no se detectó voz en el audio");
+      cargarTranscripcion(segs, `${motor}:${archivoAudio.name}`);
+      log(`Transcripto en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     } catch (e) {
       log(`Transcripción: ${(e as Error).message}`, "error");
     } finally {
       setTranscribiendo(false);
+    }
+  };
+
+  /** Si el navegador no puede reproducir el archivo (algunos videos), se usa su audio decodificado. */
+  const alFallarAudio = async () => {
+    if (!archivoAudio || audioRespaldo.current === archivoAudio) return;
+    audioRespaldo.current = archivoAudio;
+    try {
+      const prep = await prepararAudio(archivoAudio);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(URL.createObjectURL(prep.completo));
+      log("El navegador no reproduce este formato: se usa solo su audio.");
+    } catch (e) {
+      log(`No pude reproducir el archivo: ${(e as Error).message}`, "error");
     }
   };
 
@@ -477,7 +642,7 @@ export function Prototipo() {
                 <button className="boton-primario" onClick={usarDemo}>Charla demo</button>
                 <label className="boton">
                   Audio
-                  <input type="file" accept="audio/*" className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
+                  <input type="file" accept={EXTENSIONES_ACEPTADAS} className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
                 </label>
                 <label className="boton">
                   Cargar JSON
@@ -499,6 +664,23 @@ export function Prototipo() {
                   {transcribiendo ? "Transcribiendo…" : "Transcribir"}
                 </button>
               </div>
+              {motor !== "elevenlabs" && (
+                <button
+                  className="boton mt-2"
+                  disabled={transcribiendo || reproduciendo || micro === "fin"}
+                  onClick={() => {
+                    if (micro === "inicio") {
+                      sesion.current?.abort();
+                      setMicro("inactivo");
+                    } else if (micro === "activo") {
+                      setMicro("fin");
+                      detenerMicro.current();
+                    } else void iniciarMicro();
+                  }}
+                >
+                  {micro === "inicio" ? "Cancelar" : micro === "activo" ? "● Detener micrófono" : micro === "fin" ? "Terminando…" : "Whisper en vivo"}
+                </button>
+              )}
             </Seccion>
 
             <Seccion titulo="Reproducción" extra={`${(tMs / 1000).toFixed(1)} / ${(duracion / 1000).toFixed(0)} s`}>
@@ -529,8 +711,13 @@ export function Prototipo() {
 
             <Seccion titulo="Motor">
               <div className="flex flex-wrap gap-2">
-                <select className="campo" value={modo} onChange={(e) => setModo(e.target.value as Modo)}>
-                  <option value="ia">IA (GPT)</option>
+                <select className="campo" value={modo} onChange={(e) => elegirModo(e.target.value as Modo)} title="Qué IA arma las slides">
+                  <option value="claude">
+                    Claude{proveedores ? ` · ${proveedores.claude.director}` : ""}{proveedores && !proveedores.claude.disponible ? " (sin clave)" : ""}
+                  </option>
+                  <option value="gpt">
+                    GPT{proveedores ? ` · ${proveedores.gpt.director}` : ""}{proveedores && !proveedores.gpt.disponible ? " (sin clave)" : ""}
+                  </option>
                   <option value="simulado">Simulado (sin IA)</option>
                 </select>
                 <button className={verBrief ? "boton-primario" : "boton"} onClick={() => setVerBrief((v) => !v)}>Brief</button>

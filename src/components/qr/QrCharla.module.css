@@ -1,0 +1,229 @@
+/* Todo se mide contra el contenedor (cqw/cqh), no contra la ventana:
+   el mismo componente sirve a pantalla completa o montado dentro de un panel. */
+
+/* ---------- proyector ---------- */
+.proyector {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  background: var(--color-noche);
+  color: var(--color-tinta);
+}
+.escena {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+}
+.ladoQr {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0 5cqw;
+  isolation: isolate;
+}
+.aura {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.proyector .placa {
+  width: min(84cqh, 44cqw);
+  border-radius: min(3cqh, 1.6cqw);
+  box-shadow: 0 2cqh 8cqh rgb(5 6 10 / 0.45);
+}
+.texto {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3.2cqh;
+  min-width: 0;
+  padding: 6cqh 5cqw;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 1.2cqh;
+  font-size: 3cqh;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.marca svg {
+  width: 3.6cqh;
+  height: 3.6cqh;
+}
+.titulo {
+  font-size: min(9cqh, 5.2cqw);
+  font-weight: 200;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.bajada {
+  font-size: min(3.3cqh, 1.9cqw);
+  color: var(--color-tinta-2);
+  line-height: 1.3;
+}
+.manual {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqh;
+  margin-top: 2cqh;
+  padding-top: 3.4cqh;
+  border-top: 1px solid var(--color-linea);
+}
+.rotulo {
+  font-family: var(--font-mono);
+  font-size: min(2.1cqh, 1.2cqw);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-tinta-2);
+}
+/* La dirección nunca se parte: el cuerpo se ajusta a la cantidad de letras (--n).
+   Martian Mono avanza ~0,7 em por letra; la columna de texto mide ~36cqw. */
+.url {
+  font-family: var(--font-mono);
+  font-size: min(3.6cqh, calc(36cqw / (var(--n, 28) * 0.7)));
+  color: var(--color-tinta);
+  white-space: nowrap;
+}
+.url b {
+  font-weight: 400;
+  color: var(--color-lima);
+}
+.proyector .codigo {
+  font-size: min(17cqh, 8.4cqw);
+}
+.aviso {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4cqh;
+  transform: translateX(-50%);
+  max-width: 94cqw;
+  padding: 0.9cqh 2.4cqh;
+  line-height: 1.3;
+  border-radius: 999px;
+  background: var(--color-noche);
+  border: 1px solid var(--color-vivo);
+  color: var(--color-tinta);
+  font-size: max(12px, 1.9cqh);
+  text-align: center;
+}
+
+/* Pantalla vertical o casi cuadrada: QR arriba, letras abajo. */
+@container (max-aspect-ratio: 11 / 10) {
+  .escena {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .ladoQr {
+    padding: 3cqh 0;
+  }
+  .proyector .placa {
+    width: min(46cqh, 84cqw);
+  }
+  .texto {
+    justify-content: center;
+    gap: 1.8cqh;
+    padding: 3cqh 7cqw;
+  }
+  .titulo {
+    font-size: min(5cqh, 9cqw);
+  }
+  .titulo br {
+    display: none;
+  }
+  .bajada {
+    font-size: min(2.2cqh, 4cqw);
+  }
+  .manual {
+    margin-top: 0.5cqh;
+    padding-top: 2cqh;
+  }
+  .rotulo {
+    font-size: min(1.5cqh, 2.8cqw);
+  }
+  .url {
+    font-size: min(2.3cqh, calc(86cqw / (var(--n, 28) * 0.7)));
+  }
+  .proyector .codigo {
+    font-size: min(9cqh, 16cqw);
+  }
+}
+
+/* ---------- compacta ---------- */
+.compacta {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--color-tinta);
+}
+.compacta .cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.compacta .placa {
+  width: 100%;
+  border-radius: 6cqw;
+}
+.compacta .codigo {
+  font-size: 15cqw;
+}
+.compacta .url {
+  font-size: min(12px, calc(100cqw / (var(--n, 28) * 0.7)));
+  color: var(--color-tinta-2);
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.accion,
+.accionPrincipal {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.accionPrincipal {
+  background: var(--color-lima);
+  color: var(--color-noche);
+  font-weight: 500;
+}
+.accion {
+  border: 1px solid var(--color-linea);
+  color: var(--color-tinta-2);
+}
+.accion:hover {
+  color: var(--color-tinta);
+}
+
+/* ---------- compartido ---------- */
+.placa {
+  display: block;
+  aspect-ratio: 1;
+  background: #fff;
+  overflow: hidden;
+}
+.placa svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.codigo {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  /* El interletrado no debe correr el bloque: se compensa el último. */
+  margin-right: -0.08em;
+  color: var(--color-tinta);
+  white-space: nowrap;
+  font-variant-ligatures: none;
+}

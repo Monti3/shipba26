@@ -20,6 +20,9 @@ type SR = {
   onend: (() => void) | null;
 };
 
+/** Errores del reconocimiento que no se arreglan reintentando. */
+const FALLAS_FATALES = new Set(["not-allowed", "service-not-allowed", "audio-capture", "network", "language-not-supported"]);
+
 export function reconocimientoDisponible() {
   if (typeof window === "undefined") return false;
   const w = window as unknown as Record<string, unknown>;
@@ -39,7 +42,10 @@ export class Subtitulador {
       alParcial: (texto: string) => void;
       alFinal: (s: Segmento) => void;
       alError: (mensaje: string) => void;
+      /** El reconocimiento no va a funcionar (permiso, micrófono ocupado, sin servicio): hay que escuchar por otro lado. */
+      alFalla?: (codigo: string) => void;
     },
+    private opciones: { movil?: boolean } = {},
   ) {}
 
   iniciar(t0 = performance.now(), pista?: MediaStreamTrack) {
@@ -55,7 +61,9 @@ export class Subtitulador {
     this.activo = true;
     const rec = new Clase();
     rec.lang = "es-AR";
-    rec.continuous = true;
+    // En Android «continuous» no existe de verdad: cada sesión es una sola frase y, si se pide
+    // continuo, repite los finales acumulados. Ahí va frase por frase y se relanza en `onend`.
+    rec.continuous = !this.opciones.movil;
     rec.interimResults = true;
     // Chrome junta mucho texto en un solo resultado «parcial» que recién cierra al final.
     // Para que el motor reciba la charla de a poco, se «compromete» lo estable cada ~8
@@ -98,6 +106,7 @@ export class Subtitulador {
       if (e.error === "no-speech" || e.error === "aborted") return;
       this.eventos.alError(`Reconocimiento de voz: ${e.error}`);
       if (e.error === "not-allowed" || e.error === "service-not-allowed") this.activo = false;
+      if (FALLAS_FATALES.has(e.error)) this.eventos.alFalla?.(e.error);
     };
     // Chrome corta la escucha tras un silencio: se relanza mientras la transmisión siga.
     rec.onend = () => {
@@ -149,12 +158,26 @@ export class Grabador {
   private texto: string[] = [];
   private activo = false;
   private n = 0;
+  private descartar = false;
   readonly tipo = tipoGrabacion();
 
   constructor(
     private stream: MediaStream,
     private alReel: (r: ReelVivo) => void,
   ) {}
+
+  /**
+   * Cambia la fuente (cámara frontal ↔ trasera) sin cortar la charla: el tramo en curso se
+   * cierra con lo grabado hasta acá y el siguiente arranca con la cámara nueva.
+   */
+  cambiarStream(stream: MediaStream) {
+    this.stream = stream;
+    if (this.rec?.state !== "recording") return;
+    // Un tramo de pocos segundos no es un reel: se descarta.
+    this.descartar = performance.now() - this.inicioTramo < 6000;
+    this.titulo = "";
+    this.rec.stop();
+  }
 
   iniciar() {
     this.activo = true;
@@ -192,7 +215,9 @@ export class Grabador {
     rec.onstop = () => {
       const tipo = rec.mimeType || this.tipo || "video/webm";
       const blob = new Blob(this.partes, { type: tipo });
-      if (blob.size > 0) {
+      const descartar = this.descartar;
+      this.descartar = false;
+      if (blob.size > 0 && !descartar) {
         this.alReel({
           id: `reel-${++this.n}`,
           titulo: this.titulo || `Idea ${this.n}`,

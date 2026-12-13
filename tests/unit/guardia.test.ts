@@ -115,6 +115,11 @@ describe("guardia de /api", () => {
       );
       // El mismo tamaño que no entra en /api/decidir sí entra en /api/transcribir (audio).
       expect(codigo(await pedir("/api/transcribir", { token: t, headers: { "content-length": String(5_000_000) } }))).toBe("ok");
+      // La voz en vivo manda tramos chicos: un archivo entero no entra por ahí.
+      expect(codigo(await pedir("/api/transcribir/vivo", { token: t, headers: { "content-length": String(300_000) } }))).toBe("ok");
+      expect(codigo(await pedir("/api/transcribir/vivo", { token: t, headers: { "content-length": String(5_000_000) } }))).toBe(
+        "413:cuerpo_grande",
+      );
     });
   });
 
@@ -135,7 +140,7 @@ describe("guardia de /api", () => {
 
     it("las rutas de IA piden rol estudio; el registro acepta al público", async () => {
       const publico = await token("p");
-      for (const ruta of ["/api/decidir", "/api/artista", "/api/transcribir"]) {
+      for (const ruta of ["/api/decidir", "/api/artista", "/api/transcribir", "/api/transcribir/vivo"]) {
         expect(codigo(await pedir(ruta, { token: publico }))).toBe("403:llave");
       }
       expect(codigo(await pedir("/api/registro", { token: publico }))).toBe("ok");

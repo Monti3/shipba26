@@ -71,11 +71,11 @@ export function EntrarConCodigo() {
               return (
                 <span
                   key={i}
-                  className={`grid h-16 place-items-center rounded-2xl border font-mono text-[26px] font-light transition-colors ${
-                    activo ? "border-lima bg-white/[0.06]" : letra ? "border-white/25 bg-white/[0.04]" : "border-linea bg-white/[0.02]"
+                  className={`grid h-16 place-items-center rounded-[12px] border font-mono text-[26px] font-light transition-colors ${
+                    activo ? "border-white/70 bg-white/[0.09]" : letra ? "border-white/25 bg-white/[0.06]" : "border-linea bg-white/[0.03]"
                   }`}
                 >
-                  {letra ?? (activo ? <span className="h-7 w-px animate-pulse bg-lima" /> : "")}
+                  {letra ?? (activo ? <span className="h-7 w-px animate-pulse bg-tinta" /> : "")}
                 </span>
               );
             })}
@@ -105,7 +105,7 @@ export function EntrarConCodigo() {
         <button
           type="submit"
           disabled={!completo || yendo}
-          className="flex h-16 items-center justify-center gap-2 rounded-2xl bg-tinta px-6 text-[17px] font-medium text-noche transition-[opacity,transform] enabled:hover:scale-[1.02] disabled:cursor-not-allowed disabled:bg-white/[0.06] disabled:text-tinta-3"
+          className="boton-primario h-16 px-7 text-[17px]"
         >
           {yendo ? "Entrando…" : "Entrar"}
           <Flecha size={20} />

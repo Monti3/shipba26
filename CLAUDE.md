@@ -27,8 +27,8 @@ Next.js · TypeScript · Tailwind · Motion · three.js (en el kit del iframe) �
 ## Identidad visual (dirección E · Cristal, paleta Ácido, 13/12)
 
 - Fondo noche #05060A · texto #F3F6F8 / #A3ACBA / #6B7484.
-- Aura de marca «Ácido»: lima #D4FF3A · menta #2EFFB0 · cian #00B2FF · hondo #062A4F. Es un degradado vivo en WebGL (`src/design/aura`), no manchas sobre negro.
-- Lima = acción principal. Coral #FF4D6D = en vivo. Anillo punteado = «generado por IA» (nunca el destello ✨).
+- Aura «Ácido» (ya no se usa en la interfaz; queda solo como paleta de contenido): lima #D4FF3A · menta #2EFFB0 · cian #00B2FF · hondo #062A4F. Es un degradado vivo en WebGL (`src/design/aura`), no manchas sobre negro.
+- **Interfaz monocroma sobre negro (decisión de Facu, 13/12, la última):** sin colores, sin ruido, limpio y prolijo, al estilo de los sitios de infraestructura premium (negro puro, tipografía grande, botón píldora blanco + secundario con borde, un único motivo central iluminado en blanco), sin copiar ninguno: hay jueces de Vercel. Nada de aura de color en la interfaz. Cristal solo donde hay contenido vivo detrás (slide, video). El color vive solo dentro de las slides generadas y en el punto coral #FF4D6D de «en vivo». Anillo punteado = «generado por IA» (nunca ✨), en blanco/gris.
 - Tipografía: Geologica (200 títulos, 500 énfasis) + Martian Mono chica para datos.
 - Cristal solo sobre algo vivo (aura, video, slide); nunca cristal sobre cristal. Texto sobre aura clara: `glass-oscuro`.
 - Íconos: `src/design/icons.tsx` (grilla 24, trazo 1,5).

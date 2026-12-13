@@ -2,7 +2,6 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { Aura } from "@/design/aura/Aura";
 import { Compartir, Play } from "@/design/icons";
 import type { ReelPublico } from "@/lib/publico";
 import { Pausa, Silencio, Sonido } from "./iconos";
@@ -159,9 +158,8 @@ export function Reels({
   if (reels.length === 0) {
     return (
       <div className="relative h-full overflow-hidden">
-        <Aura className="absolute inset-0" seed={3.1} depth={0.7} speed={0.6} />
         <div className="absolute inset-x-5 bottom-[max(calc(env(safe-area-inset-bottom)+24px),32px)]">
-          <div className="glass-oscuro rounded-[28px] p-6">
+          <div className="border-t border-linea pt-6">
             <p className="text-[28px] leading-[1.05] font-extralight tracking-[-0.035em]">
               {enVivo ? "El primer reel sale cuando cierre la primera idea." : "Esta charla no dejó reels."}
             </p>

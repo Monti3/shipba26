@@ -25,28 +25,47 @@ export function segmentosDesdeJson(datos: unknown, sessionId = "grabado"): Segme
     return agruparEnSegmentos(palabras, sessionId);
   }
 
-  // Whisper (local o API)
+  // Whisper (local o API) y resúmenes por segmento ({ segments: [{ start_seconds, end_seconds, title, summary }] })
   if (Array.isArray(d.segments)) {
     const palabrasSueltas = Array.isArray(d.words)
       ? (d.words as { word: string; start: number; end: number }[])
       : [];
-    return (d.segments as { start: number; end: number; text: string; words?: { word: string; start: number; end: number }[] }[])
-      .filter((s) => s.text?.trim())
-      .map((s, i) => {
-        const fuente = s.words ?? palabrasSueltas.filter((w) => w.start >= s.start - 0.01 && w.end <= s.end + 0.01);
-        const words = fuente
-          .map((w) => ({ w: w.word.trim(), startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000) }))
-          .filter((w) => w.w);
-        return {
-          id: `seg-${i + 1}`,
-          sessionId,
-          startMs: Math.round(s.start * 1000),
-          endMs: Math.round(s.end * 1000),
-          text: s.text.trim(),
-          words: words.length ? words : undefined,
-          final: true,
-        };
-      });
+    type SegCrudo = {
+      start?: number;
+      end?: number;
+      start_seconds?: number;
+      end_seconds?: number;
+      text?: string;
+      title?: string;
+      summary?: string;
+      words?: { word: string; start: number; end: number }[];
+    };
+    const textoDe = (s: SegCrudo) =>
+      (s.text ?? [s.title, s.summary].filter((x) => x?.trim()).map((x) => x!.trim().replace(/[.:;]?$/, ".")).join(" ")).trim();
+    const crudos = (d.segments as SegCrudo[])
+      .map((s) => ({ s, ini: s.start ?? s.start_seconds ?? 0, fin: s.end ?? s.end_seconds ?? 0, texto: textoDe(s) }))
+      .filter((x) => x.texto);
+    // Un recorte de un video largo (empieza en 1:12) se corre a 0 para no esperar en silencio.
+    const corrimiento = crudos.length && crudos[0].ini > 3 ? crudos[0].ini : 0;
+    return crudos.map(({ s, ini, fin, texto }, i) => {
+      const fuente = s.words ?? palabrasSueltas.filter((w) => w.start >= ini - 0.01 && w.end <= fin + 0.01);
+      const words = fuente
+        .map((w) => ({
+          w: w.word.trim(),
+          startMs: Math.round((w.start - corrimiento) * 1000),
+          endMs: Math.round((w.end - corrimiento) * 1000),
+        }))
+        .filter((w) => w.w);
+      return {
+        id: `seg-${i + 1}`,
+        sessionId,
+        startMs: Math.round((ini - corrimiento) * 1000),
+        endMs: Math.round((Math.max(fin, ini) - corrimiento) * 1000),
+        text: texto,
+        words: words.length ? words : undefined,
+        final: true,
+      };
+    });
   }
 
   // whisper.cpp

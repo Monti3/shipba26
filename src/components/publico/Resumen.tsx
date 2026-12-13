@@ -1,7 +1,6 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Aura } from "@/design/aura/Aura";
 import { Compartir, Flecha, Generado, Play } from "@/design/icons";
 import type { LienzoPublico, ReelPublico } from "@/lib/publico";
 import { ricaLista } from "./Escenario";
@@ -29,14 +28,12 @@ export function Resumen({
 
   return (
     <div onScroll={(e) => alDesplazar?.(e.currentTarget.scrollTop)} className="h-full overflow-y-auto overscroll-contain pb-[max(env(safe-area-inset-bottom),24px)] [scrollbar-width:none]">
-      <section className="relative h-[62dvh] min-h-[440px] overflow-hidden">
-        <Aura className="absolute inset-0" seed={5.3} depth={0.5} speed={0.5} />
-        <div className="absolute inset-x-4 bottom-4">
+      <section className="border-b border-linea px-5 pt-[calc(max(env(safe-area-inset-top),10px)+92px)] pb-7">
+        <div>
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="glass-oscuro rounded-[30px] p-6"
           >
             <p className="dato text-tinta-2">La charla terminó</p>
             <h1 className="mt-3 text-[36px] leading-[1.0] font-extralight tracking-[-0.045em] text-balance">
@@ -44,7 +41,7 @@ export function Resumen({
             </h1>
             {temas.length > 0 && <p className="mt-3 line-clamp-2 text-[15px] leading-snug text-tinta-2">{temas.join(" · ")}</p>}
             <div className="mt-5 flex gap-2">
-              <button type="button" onClick={alCompartir} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-lima font-medium text-noche">
+              <button type="button" onClick={alCompartir} className="boton-primario h-12 flex-1">
                 <Compartir size={18} /> Compartir la charla
               </button>
               {reels.length > 0 && (
@@ -52,7 +49,7 @@ export function Resumen({
                   type="button"
                   onClick={() => alVerReel(reels[reels.length - 1].id)}
                   aria-label="Ver los reels"
-                  className="grid size-12 place-items-center rounded-full bg-tinta/10 text-tinta"
+                  className="boton boton-icono h-12 w-12"
                 >
                   <Play size={18} />
                 </button>
@@ -70,7 +67,7 @@ export function Resumen({
               <li key={r.id} className="shrink-0 snap-start">
                 <button type="button" onClick={() => alVerReel(r.id)} className="relative block aspect-[9/16] w-[38vw] max-w-[170px] overflow-hidden rounded-2xl bg-noche-2 text-left">
                   <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
-                  <span className="absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,transparent,rgb(5_6_10/0.9))]" />
+                  <span className="absolute inset-x-0 bottom-0 h-2/3 bg-[linear-gradient(180deg,transparent,rgb(0_0_0/0.9))]" />
                   <span className="absolute inset-x-3 bottom-3">
                     <span className="dato block text-tinta/75">{duracion(r.duracionMs)}</span>
                     <span className="mt-1 line-clamp-3 block text-[14px] leading-tight">{r.titulo}</span>
@@ -94,7 +91,7 @@ export function Resumen({
                     <span className="block text-[19px] leading-[1.15] tracking-[-0.02em]">{s.titulo}</span>
                     {s.idea && <span className="mt-1.5 line-clamp-2 block text-[14px] leading-snug text-tinta-2">{s.idea}</span>}
                     {ricaLista(s) && (
-                      <span className="dato mt-2 flex items-center gap-1.5 text-menta">
+                      <span className="dato mt-2 flex items-center gap-1.5 text-tinta-2">
                         <Generado size={13} /> Interactiva
                       </span>
                     )}

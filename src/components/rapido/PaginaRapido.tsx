@@ -204,7 +204,8 @@ export function PaginaRapido() {
                 type="button"
                 data-frase={f.id}
                 onClick={() => decir(f.id, f.texto)}
-                className={`boton px-2.5 py-1 text-[13px] ${hablando === f.id ? "border-lima text-lima" : ""}`}
+                aria-pressed={hablando === f.id}
+                className="boton boton-ch"
               >
                 {f.nombre}
               </button>
@@ -230,7 +231,7 @@ export function PaginaRapido() {
         />
         <label className="dato ml-2 flex items-center gap-2 text-tinta-3">
           ritmo
-          <select className="campo py-1" value={ritmo} onChange={(e) => setRitmo(Number(e.target.value))}>
+          <select className="campo boton-ch" value={ritmo} onChange={(e) => setRitmo(Number(e.target.value))}>
             <option value={200}>rápido</option>
             <option value={320}>charla</option>
             <option value={500}>lento</option>

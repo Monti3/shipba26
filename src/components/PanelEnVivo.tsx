@@ -5,15 +5,17 @@ import type { Brief } from "@/lib/brief";
 import type { Director, Modo } from "@/lib/director";
 import type { EstadoLienzo } from "@/lib/lienzo";
 import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
-import { Grabador, reconocimientoDisponible, Subtitulador, type ReelVivo } from "@/lib/vivo";
+import { ordenDeMotores } from "@/core/dominio/escucha";
+import { Escucha, esMovil, type VistaEscucha } from "@/lib/escucha";
+import { Grabador, reconocimientoDisponible, type ReelVivo } from "@/lib/vivo";
 import { BandejaReels, type Subida } from "./estudio/BandejaReels";
 import { Cierre } from "./estudio/Cierre";
 import { Atras, Isotipo, seg, type Conexion } from "./estudio/comun";
 import { Escenario } from "./estudio/Escenario";
+import { useCompacto, zonaEscenario } from "./estudio/pantalla";
 import { Preparacion, type Permiso } from "./estudio/Preparacion";
 import { PanelPublico } from "./PanelPublico";
 import { CarrilRapido } from "./rapido";
-import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
 
 type Props = {
   director: Director;
@@ -32,10 +34,16 @@ type Props = {
   /** Para emitirle el tablero al público (celulares por QR). */
   lienzo: EstadoLienzo;
   paleta: Brief["paleta"];
+  /** El servidor puede transcribir (hay clave): camino de los celulares y respaldo del navegador. */
+  vozServidor: boolean;
+  /** Último error del motor de slides, o null si la última lectura salió bien. */
+  errorMotor: string | null;
   log: (texto: string, tipo?: "info" | "error") => void;
 };
 
 type Dispositivo = { id: string; nombre: string };
+/** Cuadro pedido a la cámara. Es «ideal»: cada dispositivo entrega lo más parecido que tiene. */
+const CUADRO = { width: { ideal: 1280 }, height: { ideal: 720 } };
 type Fase = "preparacion" | "vivo" | "cierre";
 
 const sinSuscripcion = () => () => {};
@@ -50,7 +58,7 @@ export function PanelEnVivo(p: Props) {
   const { director, registrarCorte, alIniciar, alCambiarVivo, log } = p;
   const stream = useRef<MediaStream | null>(null);
   const videos = useRef(new Set<HTMLVideoElement>());
-  const sub = useRef<Subtitulador | null>(null);
+  const sub = useRef<Escucha | null>(null);
   const grab = useRef<Grabador | null>(null);
   const inicio = useRef(0);
   const analizador = useRef<{ ctx: AudioContext; raf: number } | null>(null);
@@ -90,12 +98,18 @@ export function PanelEnVivo(p: Props) {
   const [verPublico, setVerPublico] = useState(false);
   const [verTablero, setVerTablero] = useState(false);
   const [cortandoUltimo, setCortandoUltimo] = useState(false);
+  const [voz, setVoz] = useState<VistaEscucha | null>(null);
+  /** Cámara frontal o trasera (celulares) y cómo viene el cuadro. */
+  const [frente, setFrente] = useState<"user" | "environment">("user");
+  const [girando, setGirando] = useState(false);
+  const [espejo, setEspejo] = useState(true);
+  const [cuadroRetrato, setCuadroRetrato] = useState(false);
+  const compacto = useCompacto();
+  const movil = useSyncExternalStore(sinSuscripcion, esMovil, () => false);
   // En el servidor no se sabe; en el navegador se lee una vez (sin desfasaje de hidratación).
-  const sinVoz = useSyncExternalStore(
-    sinSuscripcion,
-    () => !reconocimientoDisponible(),
-    () => false,
-  );
+  const conReconocimiento = useSyncExternalStore(sinSuscripcion, reconocimientoDisponible, () => true);
+  /** Por dónde se va a transcribir en este dispositivo (ver src/core/dominio/escucha.ts). */
+  const transcripcion = ordenDeMotores({ movil, reconocimiento: conReconocimiento, servidor: p.vozServidor })[0] ?? null;
   useEffect(() => void (faseRef.current = fase), [fase]);
 
   /* ---------------- cámara y micrófono ---------------- */
@@ -105,7 +119,22 @@ export function PanelEnVivo(p: Props) {
     if (!el) return;
     videos.current.add(el);
     if (stream.current && el.srcObject !== stream.current) el.srcObject = stream.current;
-    return () => void videos.current.delete(el);
+    // El cuadro real manda: en un celular en vertical la cámara entrega 720×1280.
+    const medirCuadro = () => el.videoWidth > 0 && setCuadroRetrato(el.videoHeight > el.videoWidth);
+    el.addEventListener("loadedmetadata", medirCuadro);
+    el.addEventListener("resize", medirCuadro);
+    medirCuadro();
+    return () => {
+      el.removeEventListener("loadedmetadata", medirCuadro);
+      el.removeEventListener("resize", medirCuadro);
+      videos.current.delete(el);
+    };
+  }, []);
+
+  /** Espejo solo si la cámara mira al speaker (la trasera se ve como es). */
+  const leerEspejo = useCallback((s: MediaStream, pedido: "user" | "environment") => {
+    const real = s.getVideoTracks()[0]?.getSettings().facingMode;
+    setEspejo(real ? real === "user" : esMovil() ? pedido === "user" : true);
   }, []);
 
   const medir = useCallback((s: MediaStream) => {
@@ -122,13 +151,19 @@ export function PanelEnVivo(p: Props) {
     let ultimo = 0;
     const ciclo = (t: number) => {
       // En vivo el medidor no se ve: no hace falta re-renderizar 60 veces por segundo.
-      if (faseRef.current === "preparacion" && t - ultimo > 60) {
+      const enVivo = faseRef.current === "vivo";
+      if ((faseRef.current === "preparacion" || enVivo) && t - ultimo > (enVivo ? 100 : 60) && ctx.state === "running") {
         ultimo = t;
         an.getByteTimeDomainData(datos);
         let pico = 0;
         for (const v of datos) pico = Math.max(pico, Math.abs(v - 128));
-        setNivel(Math.min(1, pico / 64));
-        if (pico / 64 > 0.06) setOido(true);
+        const nivel = Math.min(1, pico / 64);
+        // En vivo el medidor alimenta al vigía de la voz, sin re-renderizar nada.
+        if (enVivo) sub.current?.nivel(nivel);
+        else {
+          setNivel(nivel);
+          if (nivel > 0.06) setOido(true);
+        }
       }
       estado.raf = requestAnimationFrame(ciclo);
     };
@@ -142,12 +177,14 @@ export function PanelEnVivo(p: Props) {
       try {
         stream.current?.getTracks().forEach((t) => t.stop());
         const s = await navigator.mediaDevices.getUserMedia({
-          video: cam ? { deviceId: { exact: cam }, width: 1280, height: 720 } : { width: 1280, height: 720 },
+          // En celular el cuadro llega girado solo (720×1280 en vertical): no se fuerza la proporción.
+          video: cam ? { deviceId: { exact: cam }, ...CUADRO } : { facingMode: { ideal: frente }, ...CUADRO },
           audio: m ? { deviceId: { exact: m } } : true,
         });
         stream.current = s;
         videos.current.forEach((v) => (v.srcObject = s));
         setPermiso("concedido");
+        leerEspejo(s, frente);
         medir(s);
         const todos = await navigator.mediaDevices.enumerateDevices();
         const nombre = (d: MediaDeviceInfo, i: number, base: string) => ({ id: d.deviceId, nombre: d.label || `${base} ${i + 1}` });
@@ -164,8 +201,44 @@ export function PanelEnVivo(p: Props) {
         log(`No pude abrir la cámara o el micrófono: ${err.message}`, "error");
       }
     },
-    [camara, mic, medir, log],
+    [camara, mic, frente, medir, leerEspejo, log],
   );
+
+  /**
+   * Frontal ↔ trasera. Solo se cambia el video: el micrófono sigue abierto, así que ni la
+   * transcripción ni el medidor se enteran. En vivo, el reel sigue con la cámara nueva.
+   */
+  const girar = useCallback(async () => {
+    const actual = stream.current;
+    if (!actual || girando) return;
+    const nuevo: "user" | "environment" = frente === "user" ? "environment" : "user";
+    setGirando(true);
+    // Un celular no abre dos cámaras a la vez: primero se suelta la que está.
+    actual.getVideoTracks().forEach((t) => t.stop());
+    const abrir = (lado: "user" | "environment") => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: lado }, ...CUADRO } });
+    try {
+      let lado: "user" | "environment" = nuevo;
+      let video: MediaStream;
+      try {
+        video = await abrir(nuevo);
+      } catch {
+        lado = frente;
+        video = await abrir(frente);
+        log("No pude abrir la otra cámara: sigo con la misma.", "error");
+      }
+      const s = new MediaStream([...video.getVideoTracks(), ...actual.getAudioTracks()]);
+      stream.current = s;
+      videos.current.forEach((v) => (v.srcObject = s));
+      setFrente(lado);
+      setCamara("");
+      leerEspejo(s, lado);
+      grab.current?.cambiarStream(s);
+    } catch (e) {
+      log(`Me quedé sin cámara: ${(e as Error).message}`, "error");
+    } finally {
+      setGirando(false);
+    }
+  }, [frente, girando, leerEspejo, log]);
 
   // Si el permiso ya estaba dado, la cámara se prende sola; si estaba bloqueado, se avisa.
   useEffect(() => {
@@ -275,9 +348,16 @@ export function PanelEnVivo(p: Props) {
     setParcial("");
     setCharla("");
     setRapidoMs(null);
-    const s = new Subtitulador(`vivo-${Date.now()}`, {
+    setVoz(null);
+    // El toque de «Salir en vivo» despierta el audio: en celulares arranca suspendido.
+    void analizador.current?.ctx.resume();
+    const s = new Escucha(
+      `vivo-${Date.now()}`,
+      { stream: () => stream.current, servidor: p.vozServidor },
+      {
       alParcial: (t) => {
         setParcial(t);
+        if (t === "…") return; // tramo en camino al servidor: no es texto todavía
         setMarca(performance.now());
         emisor.current?.subtitulo({ parcial: t, final: ultimaFraseRef.current });
       },
@@ -290,8 +370,10 @@ export function PanelEnVivo(p: Props) {
         grab.current?.anotar(sg.text);
         director.recibir(sg);
       },
-      alError: (m) => log(m, "error"),
-    });
+      alEstado: setVoz,
+      alLog: log,
+      },
+    );
     const g = new Grabador(stream.current, (r) => {
       setReels((rs) => [r, ...rs]);
       if (faseRef.current === "vivo") setAviso(r);
@@ -358,7 +440,7 @@ export function PanelEnVivo(p: Props) {
     if (p.mesaAbierta) {
       // Ensayo: la mesa de pruebas trabaja sobre el tablero, así que la preparación se corre.
       return (
-        <div className="glass-oscuro absolute top-5 left-5 z-30 flex h-11 items-center gap-3 rounded-full pr-2 pl-3">
+        <div className="glass-oscuro absolute top-[calc(env(safe-area-inset-top,0px)+12px)] left-3 z-30 flex h-11 max-w-[calc(100%-24px)] items-center gap-3 rounded-full pr-2 pl-3 md:top-5 md:left-5">
           <Isotipo />
           <span className="text-[15px] font-medium tracking-[-0.02em]">Ensayo del motor</span>
           <button type="button" onClick={p.alHerramientas} className="flex h-8 items-center gap-2 rounded-full bg-white/8 px-3 text-[13px] text-tinta-2 hover:text-tinta">
@@ -372,6 +454,13 @@ export function PanelEnVivo(p: Props) {
       <>
         <Preparacion
           video={adjuntar}
+          compacto={compacto}
+          espejo={espejo}
+          retrato={cuadroRetrato || compacto}
+          alGirar={movil ? () => void girar() : undefined}
+          girando={girando}
+          frente={frente}
+          transcripcion={transcripcion}
           permiso={permiso}
           errorPermiso={errorPermiso}
           alPermitir={() => void conectar()}
@@ -389,7 +478,6 @@ export function PanelEnVivo(p: Props) {
           }}
           nivel={nivel}
           oido={oido}
-          sinVoz={sinVoz}
           modo={p.modo}
           publicoActivo={publicoDisponible}
           codigo={codigo}
@@ -409,10 +497,10 @@ export function PanelEnVivo(p: Props) {
     const temas = p.lienzo.orden.map((id) => ({ id, titulo: p.lienzo.slides[id].titulo, rica: p.lienzo.slides[id].rica.estado === "lista" }));
     if (verTablero) {
       return (
-        <div className="glass-oscuro absolute top-5 left-5 z-30 flex h-11 items-center gap-3 rounded-full pr-2 pl-3">
+        <div className="glass-oscuro absolute top-[calc(env(safe-area-inset-top,0px)+12px)] left-3 z-30 flex h-11 max-w-[calc(100%-24px)] items-center gap-3 rounded-full pr-2 pl-3 md:top-5 md:left-5">
           <Isotipo />
           <span className="dato text-tinta-2">Charla terminada</span>
-          <button type="button" onClick={() => setVerTablero(false)} className="flex h-8 items-center gap-2 rounded-full bg-white/8 px-3 text-[13px] text-tinta hover:text-lima">
+          <button type="button" onClick={() => setVerTablero(false)} className="flex h-8 items-center gap-2 rounded-full bg-white/10 px-3 text-[13px] text-tinta hover:bg-white/15">
             <Atras size={15} />
             Volver al resumen
           </button>
@@ -444,16 +532,19 @@ export function PanelEnVivo(p: Props) {
         className={`pointer-events-none absolute z-[15] overflow-hidden transition-[top,left,width,height,opacity] duration-500 ease-salida ${
           escena ? "" : "opacity-0"
         }`}
-        style={
-          escena
-            ? { left: 0, width: "100%", top: ALTO_FILA, height: `calc(100% - ${ALTO_FILA + ALTO_FRANJA}px)` }
-            : { left: 20, width: 294, top: 74, height: 72 }
-        }
+        style={escena ? { left: 0, right: 0, ...zonaEscenario(compacto) } : { left: 20, width: 294, top: 74, height: 72 }}
       >
         <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} rotulos={false} alMedir={setRapidoMs} />
       </div>
       <Escenario
         video={adjuntar}
+        compacto={compacto}
+        espejo={espejo}
+        retrato={cuadroRetrato || compacto}
+        alGirar={movil ? () => void girar() : undefined}
+        girando={girando}
+        voz={voz}
+        errorMotor={p.errorMotor}
         segundos={segundos}
         parcial={parcial}
         ultimaFrase={ultimaFrase}
@@ -482,6 +573,7 @@ export function PanelEnVivo(p: Props) {
           reels={reels}
           subidas={subidas}
           publicoActivo={publicoDisponible}
+          compacto={compacto}
           alCortar={() => grab.current?.cortar("Corte manual", 2000)}
           alCerrar={() => setBandeja(false)}
         />

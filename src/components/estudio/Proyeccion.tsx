@@ -19,11 +19,14 @@ export function Proyeccion({
   paleta,
   parciales,
   fuenteLista,
+  margen = MARGEN,
 }: {
   estado: EstadoLienzo;
   paleta: Brief["paleta"];
   parciales: Record<string, string>;
   fuenteLista: boolean;
+  /** Aire alrededor de la slide. En celular se achica: cada píxel de ancho cuenta. */
+  margen?: number;
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0);
@@ -32,15 +35,15 @@ export function Proyeccion({
     const el = caja.current;
     if (!el) return;
     const medir = () => {
-      const w = Math.max(0, el.clientWidth - MARGEN * 2);
-      const h = Math.max(0, el.clientHeight - MARGEN * 2);
+      const w = Math.max(0, el.clientWidth - margen * 2);
+      const h = Math.max(0, el.clientHeight - margen * 2);
       setEscala(Math.min(w / SLIDE_W, h / SLIDE_H));
     };
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [margen]);
 
   const id = estado.actual;
   const slide = id ? estado.slides[id] : null;

@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Aura } from "@/design/aura/Aura";
-import { COLOR_CLARO, COLOR_LIMA, COLOR_OSCURO, geometriaQr, medidasIsotipo, origenLocal, urlCharla, urlCorta } from "@/lib/qr/qr";
+import { COLOR_CLARO, COLOR_NUCLEO, COLOR_OSCURO, geometriaQr, medidasIsotipo, origenLocal, urlCharla, urlCorta } from "@/lib/qr/qr";
 import estilos from "./QrCharla.module.css";
 
 /**
@@ -34,8 +33,6 @@ export type PropsQrCharla = {
   variante?: "proyector" | "compacta";
   /** Isotipo en el centro del QR. Apagarlo gana ~5 % de distancia de lectura. Por defecto: sí. */
   isotipo?: boolean;
-  /** Solo proyector: aura de marca detrás del QR. Por defecto: sí. */
-  aura?: boolean;
   /** Solo compacta: botones «Proyectar» (abre /vivo/qr en otra ventana) y «Copiar enlace». Por defecto: sí. */
   acciones?: boolean;
   className?: string;
@@ -73,7 +70,7 @@ function DibujoQr({ url, isotipo, rotulo }: { url: string; isotipo: boolean; rot
         <>
           <circle cx={m.cx} cy={m.cy} r={m.disco} fill={COLOR_OSCURO} />
           <circle cx={m.cx} cy={m.cy} r={m.anillo} fill="none" stroke={COLOR_CLARO} strokeWidth={m.trazo} strokeDasharray={`${paso * 0.45} ${paso * 0.55}`} />
-          <circle cx={m.cx} cy={m.cy} r={m.nucleo} fill={COLOR_LIMA} />
+          <circle cx={m.cx} cy={m.cy} r={m.nucleo} fill={COLOR_NUCLEO} />
         </>
       )}
     </svg>
@@ -84,12 +81,12 @@ function Isotipo() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden>
       <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2.6" />
-      <circle cx="12" cy="12" r="4" fill="var(--color-lima)" />
+      <circle cx="12" cy="12" r="4" fill="currentColor" />
     </svg>
   );
 }
 
-export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true, aura = true, acciones = true, className = "" }: PropsQrCharla) {
+export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true, acciones = true, className = "" }: PropsQrCharla) {
   const base = useOrigen(origen);
   const url = base ? urlCharla(codigo, base) : null;
   const corta = url ? urlCorta(url) : null;
@@ -114,7 +111,6 @@ export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true
       <section className={`${estilos.proyector} ${className}`} aria-label="Entrar a la charla desde el celular">
         <div className={estilos.escena}>
           <div className={estilos.ladoQr}>
-            {aura && <Aura palette="acido" seed={0.7} depth={0.35} speed={0.6} className={estilos.aura} />}
             {placa}
           </div>
           <div className={estilos.texto}>

@@ -3,32 +3,32 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generarRica } from "@/lib/artista";
-import { BRIEF_POR_DEFECTO, BriefSchema, glosarioDesdeTexto, type Brief } from "@/lib/brief";
+import { BRIEF_POR_DEFECTO, BriefSchema, type Brief } from "@/lib/brief";
 import { calentarIA, Director, type MetricaLectura, type Modo } from "@/lib/director";
 import { precargarFuente } from "@/lib/documento";
 import { segmentosDesdeJson } from "@/lib/importar";
 import {
   actualizarRica,
   aplicarLectura,
-  CONFIANZA_MINIMA,
   lienzoVacio,
   VENTANAS_SEGUIDAS,
   type EstadoLienzo,
   type Lectura,
 } from "@/lib/lienzo";
 import { metricas as medir, useMetricas } from "@/lib/metricas";
-import { EXTENSIONES_ACEPTADAS, prepararAudio } from "@/lib/audio";
+import { prepararAudio } from "@/lib/audio";
 import { escuchar } from "@/lib/microfono";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { CharlaYouTube } from "./CharlaYouTube";
 import { Lienzo } from "./Lienzo";
 import { Proyeccion } from "./estudio/Proyeccion";
-import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
+import { useCompacto, zonaEscenario } from "./estudio/pantalla";
+import { MesaPruebas, type LogMesa, type MotorVoz, type ProveedoresIA } from "./mesa/MesaPruebas";
 import { PanelEnVivo } from "./PanelEnVivo";
 
-type Log = { t: number; texto: string; tipo: "info" | "error" };
-type Motor = "whisper-local" | "elevenlabs" | "openai";
+type Log = LogMesa;
+type Motor = MotorVoz;
 
 const MAX_INTENTOS = 2;
 const ESPERA_PRUEBA_MS = 15000;
@@ -103,9 +103,11 @@ export function Prototipo() {
   const [transcribiendo, setTranscribiendo] = useState(false);
 
   const [brief, setBrief] = useState<Brief>(BRIEF_POR_DEFECTO);
-  const [verBrief, setVerBrief] = useState(false);
   const [modo, setModo] = useState<Modo>("claude");
-  const [proveedores, setProveedores] = useState<Record<"gpt" | "claude", { disponible: boolean; director: string }> | null>(null);
+  const [proveedores, setProveedores] = useState<ProveedoresIA | null>(null);
+  /** Último error del motor de slides en vivo: se le muestra al speaker, no queda en un registro escondido. */
+  const [errorMotor, setErrorMotor] = useState<string | null>(null);
+  const compacto = useCompacto();
 
   const [lienzo, setLienzo] = useState<EstadoLienzo>(lienzoVacio);
   const [parciales, setParciales] = useState<Record<string, string>>({});
@@ -313,10 +315,14 @@ export function Prototipo() {
           if (r.pedirRica) void lanzarRica(r.pedirRica);
         },
         alMedir: (m) => {
+          setErrorMotor(null);
           setUltima(m);
           setLatencias((l) => [...l.slice(-19), m.ms]);
         },
-        alLog: log,
+        alLog: (texto, tipo) => {
+          log(texto, tipo);
+          if (tipo === "error" && texto.startsWith("Director: ")) setErrorMotor(texto.slice("Director: ".length));
+        },
       }),
   );
 
@@ -370,6 +376,7 @@ export function Prototipo() {
     setReproduciendo(false);
     setTMs(0);
     setUltima(null);
+    setErrorMotor(null);
     setLatencias([]);
     setInteractiva(null);
     setSeguir(true);
@@ -419,6 +426,16 @@ export function Prototipo() {
   /** Lo último que se oyó del video de YouTube (null: no hay ninguno sonando). */
   const [oidoYoutube, setOidoYoutube] = useState<string | null>(null);
 
+  const alternarMicro = () => {
+    if (micro === "inicio") {
+      sesion.current?.abort();
+      setMicro("inactivo");
+    } else if (micro === "activo") {
+      setMicro("fin");
+      detenerMicro.current();
+    } else void iniciarMicro();
+  };
+
   const alternarPlay = async () => {
     const r = reproductorRef.current;
     if (!r) return;
@@ -460,7 +477,10 @@ export function Prototipo() {
   const alElegirJson = async (f: File | undefined) => {
     if (!f) return;
     try {
-      cargarTranscripcion(segmentosDesdeJson(JSON.parse(await f.text())), f.name);
+      const segs = segmentosDesdeJson(JSON.parse(await f.text()));
+      if (!segs.length) throw new Error("no trae texto para reproducir (esperaba segmentos con «text» o «summary»)");
+      cargarTranscripcion(segs, f.name);
+      log(`JSON cargado: ${segs.length} segmentos · ${Math.round((segs.at(-1)?.endMs ?? 0) / 1000)} s. Tocá «Reproducir».`);
     } catch (e) {
       log(`JSON inválido: ${(e as Error).message}`, "error");
     }
@@ -568,9 +588,9 @@ export function Prototipo() {
         <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
-                <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? { top: ALTO_FILA, bottom: ALTO_FRANJA } : { top: 0, bottom: 0 }}>
+        <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? zonaEscenario(compacto) : { top: 0, bottom: 0 }}>
           {vivo ? (
-            <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} />
+            <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
           ) : (
             <ReactFlowProvider>
               <Lienzo
@@ -602,6 +622,8 @@ export function Prototipo() {
           contexto={brief.contexto}
           alCambiarContexto={(contexto) => setBrief((b) => ({ ...b, contexto }))}
           latenciaMs={ultima?.ms ?? null}
+          vozServidor={proveedores?.voz?.servidor ?? true}
+          errorMotor={errorMotor}
           slides={lienzo.orden.length}
           lienzo={lienzo}
           paleta={brief.paleta}
@@ -617,253 +639,81 @@ export function Prototipo() {
       </main>
 
       {/* Mesa de pruebas del motor (Juan): cajón lateral, nunca encima de la experiencia. */}
-      <aside
-        aria-label="Mesa de pruebas del motor"
-        inert={!paneles}
-        className={`relative z-[70] h-full shrink-0 overflow-hidden bg-noche-2 transition-[width] duration-300 ease-salida ${paneles ? "w-[400px] border-l border-linea" : "w-0"}`}
-      >
-        <div className="flex h-full w-[400px] flex-col text-sm">
-          <header className="flex h-16 shrink-0 items-center gap-3 border-b border-linea pr-3 pl-5">
-            <div className="min-w-0">
-              <p className="text-[15px] font-medium">Mesa de pruebas</p>
-              <p className="dato text-tinta-3">Motor de slides · prototipo</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPaneles(false)}
-              aria-label="Cerrar la mesa de pruebas (H)"
-              className="ml-auto flex items-center gap-2 rounded-full py-2 pr-2 pl-3 text-tinta-2 transition-colors hover:bg-white/5 hover:text-tinta"
-            >
-              <kbd className="grid h-5 min-w-5 place-items-center rounded-md border border-white/15 px-1 font-mono text-[10px] text-tinta-3">H</kbd>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden>
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </header>
-
-          <div className="flex min-h-0 flex-1 flex-col divide-y divide-linea overflow-y-auto">
-            <Seccion titulo="Fuente">
-              <div className="flex flex-wrap gap-2">
-                <button className="boton-primario" onClick={usarDemo}>Charla demo</button>
-                <label className="boton">
-                  Audio
-                  <input type="file" accept={EXTENSIONES_ACEPTADAS} className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
-                </label>
-                <label className="boton">
-                  Cargar JSON
-                  <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => alElegirJson(e.target.files?.[0])} />
-                </label>
-                {segmentos && (
-                  <button className="boton" onClick={descargarTranscripcion} title="Guardar la transcripción para no volver a pagarla">
-                    ↓ JSON
-                  </button>
-                )}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <select className="campo min-w-0 flex-1" value={motor} onChange={(e) => setMotor(e.target.value as Motor)}>
-                  <option value="whisper-local">Whisper local</option>
-                  <option value="elevenlabs">ElevenLabs</option>
-                  <option value="openai">Whisper (API OpenAI)</option>
-                </select>
-                <button className="boton" disabled={!archivoAudio || transcribiendo} onClick={transcribir}>
-                  {transcribiendo ? "Transcribiendo…" : "Transcribir"}
-                </button>
-              </div>
-              {motor !== "elevenlabs" && (
-                <button
-                  className="boton mt-2"
-                  disabled={transcribiendo || reproduciendo || micro === "fin"}
-                  onClick={() => {
-                    if (micro === "inicio") {
-                      sesion.current?.abort();
-                      setMicro("inactivo");
-                    } else if (micro === "activo") {
-                      setMicro("fin");
-                      detenerMicro.current();
-                    } else void iniciarMicro();
-                  }}
-                >
-                  {micro === "inicio" ? "Cancelar" : micro === "activo" ? "● Detener micrófono" : micro === "fin" ? "Terminando…" : "Whisper en vivo"}
-                </button>
-              )}
-              <CharlaYouTube
-                bloqueado={vivo || enVivo || transcribiendo || reproduciendo}
-                log={log}
-                alEmpezar={() => {
-                  reiniciar();
-                  if (audioUrl) URL.revokeObjectURL(audioUrl);
-                  setAudioUrl(null);
-                  setArchivoAudio(null);
-                  setSegmentos(null);
-                  setFuente("youtube");
-                  setOidoYoutube("");
-                }}
-                alParcial={(t) => t && setOidoYoutube(t)}
-                alFrase={(s) => {
-                  director.recibir(s);
-                  setOidoYoutube(s.text);
-                  setTMs(s.endMs);
-                }}
-                alTerminar={(segs) => {
-                  director.terminar();
-                  setOidoYoutube(null);
-                  if (segs.length) setSegmentos(segs);
-                  log(`Video detenido: ${segs.length} frases. Con «↓ JSON» te las guardás para repetir la prueba.`);
-                }}
-              />
-            </Seccion>
-
-            <Seccion titulo="Reproducción" extra={`${(tMs / 1000).toFixed(1)} / ${(duracion / 1000).toFixed(0)} s`}>
-              <div className="flex flex-wrap gap-2">
-                <button className="boton-primario" disabled={!segmentos || oidoYoutube !== null} onClick={alternarPlay}>
-                  {reproduciendo ? "Pausa" : "▶ Reproducir"}
-                </button>
-                <button className="boton" disabled={!segmentos} onClick={reiniciar}>Reiniciar</button>
-                <select
-                  className="campo"
-                  value={velocidad}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setVelocidad(v);
-                    reproductorRef.current?.setVelocidad(v);
-                  }}
-                >
-                  {[1, 1.25, 1.5, 2].map((v) => (
-                    <option key={v} value={v}>{v}×</option>
-                  ))}
-                </select>
-              </div>
-              <div className="mt-3 h-1 w-full overflow-hidden rounded bg-white/10">
-                <div className="h-full bg-lima" style={{ width: `${duracion ? (100 * tMs) / duracion : 0}%` }} />
-              </div>
-              <p className="mt-2 truncate text-white/50">{fuente || "Sin transcripción"}</p>
-            </Seccion>
-
-            <Seccion titulo="Motor">
-              <div className="flex flex-wrap gap-2">
-                <select className="campo" value={modo} onChange={(e) => elegirModo(e.target.value as Modo)} title="Qué IA arma las slides">
-                  <option value="claude">
-                    Claude{proveedores ? ` · ${proveedores.claude.director}` : ""}{proveedores && !proveedores.claude.disponible ? " (sin clave)" : ""}
-                  </option>
-                  <option value="gpt">
-                    GPT{proveedores ? ` · ${proveedores.gpt.director}` : ""}{proveedores && !proveedores.gpt.disponible ? " (sin clave)" : ""}
-                  </option>
-                  <option value="simulado">Simulado (sin IA)</option>
-                </select>
-                <button className={verBrief ? "boton-primario" : "boton"} onClick={() => setVerBrief((v) => !v)}>Brief</button>
-                <button className={seguir ? "boton-primario" : "boton"} onClick={() => { setSeguir(true); setInteractiva(null); }}>
-                  {seguir ? "Siguiendo" : "Seguir al speaker"}
-                </button>
-                <button className="boton" onClick={() => { setSeguir(false); setVerTodo((n) => n + 1); }}>Ver todo</button>
-              </div>
-
-              {/* Brief del speaker (LG-41) */}
-              {verBrief && (
-                <div className="mt-4 space-y-3">
-                  <p className="text-white/50">Se carga antes de la charla y orienta a la IA.</p>
-                  <label className="block space-y-1">
-                    <span className="text-white/70">Contexto</span>
-                    <textarea
-                      className="campo h-24 w-full rounded-2xl"
-                      value={brief.contexto}
-                      placeholder="De qué trata la charla y para quién es"
-                      onChange={(e) => setBrief({ ...brief, contexto: e.target.value })}
-                    />
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="text-white/70">Glosario (separado por comas)</span>
-                    <input
-                      className="campo w-full"
-                      defaultValue={brief.glosario.join(", ")}
-                      placeholder="LiveGuide, Supabase, bypass coronario"
-                      onBlur={(e) => setBrief({ ...brief, glosario: glosarioDesdeTexto(e.target.value) })}
-                    />
-                  </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {(["fondo", "texto", "acento", "acento2"] as const).map((k) => (
-                      <label key={k} className="space-y-1 text-center text-xs text-white/60">
-                        <input
-                          type="color"
-                          className="h-9 w-full cursor-pointer rounded border border-white/10 bg-transparent"
-                          value={brief.paleta[k]}
-                          onChange={(e) => setBrief({ ...brief, paleta: { ...brief.paleta, [k]: e.target.value } })}
-                        />
-                        {k}
-                      </label>
-                    ))}
-                  </div>
-                  <button className="boton" onClick={() => setBrief(BRIEF_POR_DEFECTO)}>Volver a LiveGuide</button>
-                </div>
-              )}
-            </Seccion>
-
-            <Seccion titulo="Métricas">
-              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                <Dato etiqueta="director" valor={ultima ? `${(ultima.ms / 1000).toFixed(1)} s` : "—"} />
-                <Dato etiqueta="promedio" valor={promedio ? `${(promedio / 1000).toFixed(1)} s` : "—"} />
-                <Dato etiqueta="slides" valor={String(lienzo.orden.length)} />
-                <Dato etiqueta="1.er token" valor={seg(metricas.slide?.primerTokenMs)} />
-                <Dato etiqueta="dibujando" valor={seg(metricas.slide?.primerDibujoMs)} />
-                <Dato etiqueta="slide lista" valor={seg(metricas.slide?.listaMs)} />
-              </div>
-              {metricas.slide?.ideaADibujoMs != null && (
-                <p className="mt-2 text-xs text-white/70">
-                  Lectura → dibujando: <b className="text-[var(--lg-lavanda)]">{seg(metricas.slide.ideaADibujoMs)}</b>
-                  {metricas.slide.ideaAListaMs != null && <> · → lista: {seg(metricas.slide.ideaAListaMs)}</>}
-                  {metricas.slide.modelo && <> · {metricas.slide.modelo}{metricas.slide.rapido ? " (rápido)" : ""}</>}
-                  {metricas.slide.cacheLeidos ? " · caché" : ""}
-                </p>
-              )}
-              {ultima && (
-                <p className="mt-2 text-xs text-white/70">
-                  Última lectura: <b className="text-[var(--lg-lavanda)]">{ultima.lectura.accion}</b> · {ultima.lectura.tipo} · confianza{" "}
-                  {ultima.lectura.confianza.toFixed(2)}
-                  {actual && (
-                    <>
-                      {" "}· racha {actual.racha}/{VENTANAS_SEGUIDAS}
-                      {ultima.lectura.visual_rico && ultima.lectura.confianza < CONFIANZA_MINIMA && " (confianza baja)"}
-                    </>
-                  )}
-                </p>
-              )}
-            </Seccion>
-
-            <Seccion titulo="Registro" crece>
-              <div className="min-h-0 flex-1 overflow-y-auto font-mono text-xs leading-relaxed">
-                {logs.length === 0 && <div className="text-white/40">Tocá «Charla demo» o cargá un audio y su transcripción.</div>}
-                {logs.slice(-40).map((l) => (
-                  <div key={l.t + l.texto} className={l.tipo === "error" ? "text-red-300" : "text-white/70"}>
-                    {l.texto}
-                  </div>
-                ))}
-              </div>
-            </Seccion>
-          </div>
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-function Seccion({ titulo, extra, crece = false, children }: { titulo: string; extra?: string; crece?: boolean; children: React.ReactNode }) {
-  return (
-    <section className={`px-5 py-4 ${crece ? "flex min-h-[180px] flex-1 flex-col" : ""}`}>
-      <div className="mb-3 flex items-baseline justify-between">
-        <h3 className="dato text-tinta-3">{titulo}</h3>
-        {extra && <span className="dato text-tinta-3">{extra}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-const seg = (ms: number | null | undefined) => (ms == null ? "—" : `${(ms / 1000).toFixed(1)} s`);
-
-function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return (
-    <div className="rounded-lg bg-white/5 py-1.5">
-      <div className="text-base font-semibold text-[var(--lg-papel)]">{valor}</div>
-      <div className="text-white/50">{etiqueta}</div>
+      <MesaPruebas
+        abierta={paneles}
+        alCerrar={() => setPaneles(false)}
+        fuente={fuente}
+        segmentos={segmentos ? segmentos.length : null}
+        duracionMs={duracion}
+        audio={archivoAudio ? { nombre: archivoAudio.name, mb: archivoAudio.size / 1024 / 1024 } : null}
+        motor={motor}
+        alMotor={setMotor}
+        transcribiendo={transcribiendo}
+        micro={micro}
+        alDemo={usarDemo}
+        alAudio={alElegirAudio}
+        alJson={alElegirJson}
+        alTranscribir={transcribir}
+        alMicro={alternarMicro}
+        oyendoVideo={oidoYoutube !== null}
+        youtube={
+          <CharlaYouTube
+            bloqueado={vivo || enVivo || transcribiendo || reproduciendo}
+            log={log}
+            alEmpezar={() => {
+              reiniciar();
+              if (audioUrl) URL.revokeObjectURL(audioUrl);
+              setAudioUrl(null);
+              setArchivoAudio(null);
+              setSegmentos(null);
+              setFuente("youtube");
+              setOidoYoutube("");
+            }}
+            alParcial={(t) => t && setOidoYoutube(t)}
+            alFrase={(s) => {
+              director.recibir(s);
+              setOidoYoutube(s.text);
+              setTMs(s.endMs);
+            }}
+            alTerminar={(segs) => {
+              director.terminar();
+              setOidoYoutube(null);
+              if (segs.length) setSegmentos(segs);
+              log(`Video detenido: ${segs.length} frases. Descargá el JSON para guardarlas y repetir la prueba.`);
+            }}
+          />
+        }
+        alDescargar={descargarTranscripcion}
+        tMs={tMs}
+        reproduciendo={reproduciendo}
+        velocidad={velocidad}
+        alPlay={alternarPlay}
+        alReiniciar={reiniciar}
+        alVelocidad={(v) => {
+          setVelocidad(v);
+          reproductorRef.current?.setVelocidad(v);
+        }}
+        modo={modo}
+        alModo={elegirModo}
+        proveedores={proveedores}
+        seguir={seguir}
+        alSeguir={() => {
+          setSeguir(true);
+          setInteractiva(null);
+        }}
+        alVerTodo={() => {
+          setSeguir(false);
+          setVerTodo((n) => n + 1);
+        }}
+        brief={brief}
+        alBrief={setBrief}
+        ultima={ultima}
+        promedioMs={promedio}
+        slides={lienzo.orden.length}
+        racha={actual ? actual.racha : null}
+        metricas={metricas}
+        logs={logs}
+      />
     </div>
   );
 }

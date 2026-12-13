@@ -44,3 +44,6 @@ next-env.d.ts
 # three.js copiado en postinstall
 /grabaciones/
 /public/vendor/
+
+# copias de trabajo de los subagentes
+/.claude/worktrees/

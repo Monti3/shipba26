@@ -340,7 +340,7 @@ export function PanelEnVivo(p: Props) {
 
   /* ---------------- render ---------------- */
   const qr = verPublico && (
-    <PanelPublico codigo={codigo} conexion={publicoDisponible ? conexion : "apagado"} enVivo={fase === "vivo"} alCerrar={() => setVerPublico(false)} />
+    <PanelPublico codigo={codigo} conexion={publicoDisponible ? conexion : "apagado"} alCerrar={() => setVerPublico(false)} />
   );
 
   if (fase === "preparacion") {

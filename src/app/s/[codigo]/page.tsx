@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Espera } from "@/components/publico/Espera";
 import { VistaPublico } from "@/components/publico/VistaPublico";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 /** Página del público: entra por QR, sin cuenta. Todo llega en vivo por el navegador. */
 export default function Charla() {
   return (
-    <Suspense fallback={<div className="grid h-dvh place-items-center bg-noche text-tinta-2">Conectando con la charla…</div>}>
+    <Suspense fallback={<Espera codigo="" conexion="conectando" />}>
       <VistaPublico />
     </Suspense>
   );

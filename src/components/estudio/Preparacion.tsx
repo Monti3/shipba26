@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
 import { Microfono } from "@/design/icons";
+import { QrCharla } from "../qr/QrCharla";
 import { Atras, Isotipo, PuntoConexion, Tecla, type Conexion } from "./comun";
 
 export type Permiso = "pendiente" | "pidiendo" | "concedido" | "denegado" | "sin-dispositivo" | "error";
@@ -66,7 +67,7 @@ export function Preparacion({ video, ...p }: Props) {
         </button>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1320px] flex-1 items-center gap-10 px-6 pb-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(380px,1fr)] lg:gap-16 lg:px-10">
+      <main className="mx-auto grid w-full max-w-[1320px] flex-1 items-center gap-10 px-6 pb-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(380px,1fr)] lg:gap-12 lg:px-10 xl:grid-cols-[minmax(0,1.15fr)_minmax(400px,1fr)_232px]">
         {/* Cómo te ve el público */}
         <section aria-label="Vista previa de cámara">
           <div className="relative aspect-video overflow-hidden rounded-[28px] border border-linea bg-noche-2">
@@ -86,7 +87,7 @@ export function Preparacion({ video, ...p }: Props) {
         </section>
 
         {/* Lista de salida */}
-        <section aria-label="Lista para salir en vivo" className="flex flex-col">
+        <section aria-label="Lista para salir en vivo" className="flex min-w-0 flex-col">
           <h1 className="text-[clamp(36px,3.4vw,48px)] leading-[0.98] font-extralight tracking-[-0.04em]">Antes de salir en vivo</h1>
           <p className="mt-3 max-w-[44ch] text-[16px] leading-relaxed text-tinta-2">
             Hablá como siempre. El tablero se arma con tus ideas y cada idea que cerrás se corta como reel.
@@ -121,7 +122,8 @@ export function Preparacion({ video, ...p }: Props) {
                 <button type="button" onClick={p.alProyectar} className="flex items-center gap-2.5 text-tinta-2 transition-colors hover:text-lima">
                   <PuntoConexion conexion={p.conexion} />
                   <span className="font-mono text-[13px] tracking-[0.08em] text-tinta">{p.codigo ?? "·····"}</span>
-                  <span className="text-[14px] underline decoration-white/20 underline-offset-4">Proyectar QR</span>
+                  <span className="text-[14px] underline decoration-white/20 underline-offset-4">Mostrar QR aquí</span>
+                  <Tecla>Q</Tecla>
                 </button>
               ) : (
                 <span className="text-tinta-3">Desactivado: la charla anda solo en esta pantalla</span>
@@ -162,6 +164,16 @@ export function Preparacion({ video, ...p }: Props) {
             </p>
           </div>
         </section>
+
+        {/* El público puede entrar antes de que empieces: el código existe desde ahora. */}
+        <aside aria-label="QR para el público" className="flex flex-col gap-4 lg:col-span-2 xl:col-span-1">
+          <p className="dato text-tinta-3">Que entren antes de empezar</p>
+          {p.publicoActivo && p.codigo ? (
+            <QrCharla codigo={p.codigo} />
+          ) : (
+            <p className="text-[14px] leading-relaxed text-tinta-3">Público desactivado: sin claves de Supabase no hay QR.</p>
+          )}
+        </aside>
       </main>
     </div>
   );

@@ -3,7 +3,7 @@ import { resumenParaIA, type EstadoLienzo, type Lectura } from "./lienzo";
 import type { Segmento } from "./segmento";
 import { leerSimulado } from "./simulado";
 
-export type Modo = "ia" | "simulado";
+export type Modo = "gpt" | "claude" | "simulado";
 
 /** Ventana de charla que lee el director en cada llamada (LG-27: 30–60 s). */
 export const VENTANA_S = 45;
@@ -90,7 +90,7 @@ export class Director {
 
     try {
       const lectura =
-        this.deps.modo() === "ia"
+        this.deps.modo() !== "simulado"
           ? await this.pedirLectura(ventana, nuevo, segundos, tMs)
           : leerSimulado(this.deps.lienzo(), ventana);
       if (generacion !== this.generacion) return;
@@ -120,6 +120,7 @@ export class Director {
         ventana,
         nuevo,
         segundos,
+        proveedor: this.deps.modo(),
       }),
     });
     const datos = await res.json();

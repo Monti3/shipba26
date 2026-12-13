@@ -11,6 +11,7 @@
     "vendor": "node scripts/copiar-vendor.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@xyflow/react": "^13.1.0",
     "motion": "^15.0.2",

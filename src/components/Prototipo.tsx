@@ -98,7 +98,8 @@ export function Prototipo() {
 
   const [brief, setBrief] = useState<Brief>(BRIEF_POR_DEFECTO);
   const [verBrief, setVerBrief] = useState(false);
-  const [modo, setModo] = useState<Modo>("ia");
+  const [modo, setModo] = useState<Modo>("gpt");
+  const [proveedores, setProveedores] = useState<Record<"gpt" | "claude", { disponible: boolean; director: string }> | null>(null);
 
   const [lienzo, setLienzo] = useState<EstadoLienzo>(lienzoVacio);
   const [parciales, setParciales] = useState<Record<string, string>>({});
@@ -130,6 +131,23 @@ export function Prototipo() {
 
   useEffect(() => void (briefRef.current = brief), [brief]);
   useEffect(() => void (modoRef.current = modo), [modo]);
+
+  // Proveedor de IA: el último elegido, o el que tenga clave en este deploy.
+  useEffect(() => {
+    fetch("/api/proveedores")
+      .then((r) => r.json())
+      .then((p) => {
+        setProveedores(p);
+        const guardado = localStorage.getItem("lg-modo") as Modo | null;
+        if (guardado === "simulado" || (guardado && p[guardado]?.disponible)) setModo(guardado);
+        else if (!p.gpt.disponible && p.claude.disponible) setModo("claude");
+      })
+      .catch(() => {});
+  }, []);
+  const elegirModo = (m: Modo) => {
+    setModo(m);
+    localStorage.setItem("lg-modo", m);
+  };
 
   const fijarLienzo = useCallback((siguiente: EstadoLienzo) => {
     lienzoRef.current = siguiente;
@@ -556,8 +574,13 @@ export function Prototipo() {
 
         <span className="mx-1 h-6 w-px bg-white/15" />
 
-        <select className="campo" value={modo} onChange={(e) => setModo(e.target.value as Modo)}>
-          <option value="ia">IA (GPT)</option>
+        <select className="campo" value={modo} onChange={(e) => elegirModo(e.target.value as Modo)} title="Qué IA arma las slides">
+          <option value="gpt">
+            GPT{proveedores ? ` · ${proveedores.gpt.director}` : ""}{proveedores && !proveedores.gpt.disponible ? " (sin clave)" : ""}
+          </option>
+          <option value="claude">
+            Claude{proveedores ? ` · ${proveedores.claude.director}` : ""}{proveedores && !proveedores.claude.disponible ? " (sin clave)" : ""}
+          </option>
           <option value="simulado">Simulado (sin IA)</option>
         </select>
         <button className="boton" onClick={() => setVerBrief((v) => !v)}>Brief</button>
@@ -622,7 +645,7 @@ export function Prototipo() {
       <div className="pointer-events-none absolute bottom-4 left-4 z-10 w-[380px] space-y-2 text-xs">
         <div className="pointer-events-auto rounded-xl border border-white/10 bg-[var(--lg-grafito)]/90 p-3 backdrop-blur">
           <div className="mb-1 flex justify-between text-white/60">
-            <span>{fuente || "Sin transcripción"} · {modo === "ia" ? "IA" : "simulado"}</span>
+            <span>{fuente || "Sin transcripción"} · {modo === "simulado" ? "simulado" : modo === "claude" ? "Claude" : "GPT"}</span>
             <span>{(tMs / 1000).toFixed(1)} / {(duracion / 1000).toFixed(0)} s</span>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">

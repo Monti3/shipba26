@@ -104,6 +104,12 @@ Hoy los manda `Reproductor` (`src/lib/reproductor.ts`) a medida que el audio pas
 | `src/app/api/decidir`, `api/artista`, `api/transcribir` | Rutas del servidor (OpenAI, ElevenLabs, Whisper) |
 | `public/fixtures/` | Charla de ejemplo (audio sintético + transcripción de Whisper) |
 
+## Proveedor de IA: GPT o Claude
+
+El selector de la barra elige quién arma las slides: **GPT** (`OPENAI_API_KEY`), **Claude** (`ANTHROPIC_API_KEY`) o **Simulado**. Muestra el modelo de cada uno y marca «(sin clave)» si falta la clave en ese deploy; la elección se guarda en el navegador.
+
+Con Claude se usa el SDK oficial (`@anthropic-ai/sdk`), modelo `claude-opus-5-5` para los dos roles: el director con esfuerzo `low` y salida JSON con esquema (structured outputs), el artista con esfuerzo `medium` en streaming. Si Claude rechaza una petición por sus filtros de seguridad, la API la reintenta sola con otro modelo (`fallbacks: "default"`). Se cambia con `ANTHROPIC_MODEL`, `ANTHROPIC_MODEL_ARTISTA`, `ANTHROPIC_EFFORT` y `ANTHROPIC_EFFORT_ARTISTA`. La transcripción sigue siendo Whisper o ElevenLabs.
+
 ## Notas
 
 - Modelo por defecto `gpt-5.4-mini`: director sin razonamiento (~1,3 s por lectura) y artista con razonamiento bajo (~7–8 s por slide rica). Se cambia con `OPENAI_MODEL`, `OPENAI_MODEL_ARTISTA` y `OPENAI_REASONING_EFFORT_ARTISTA`.

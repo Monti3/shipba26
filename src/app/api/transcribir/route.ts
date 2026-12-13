@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 
 async function conElevenLabs(audio: File) {
   const clave = process.env.ELEVENLABS_API_KEY;
-  if (!clave) throw new Error("Falta ELEVENLABS_API_KEY en .env.local");
+  if (!clave) throw new Error("Falta ELEVENLABS_API_KEY (en tu compu: .env.local; en Vercel: Environment Variables del entorno de este deploy, y redeploy)");
   const cuerpo = new FormData();
   cuerpo.append("file", audio, audio.name || "audio");
   cuerpo.append("model_id", process.env.ELEVENLABS_STT_MODEL || "scribe_v1");
@@ -60,7 +60,7 @@ async function conElevenLabs(audio: File) {
 
 async function conOpenAI(audio: File) {
   const clave = process.env.OPENAI_API_KEY;
-  if (!clave) throw new Error("Falta OPENAI_API_KEY en .env.local");
+  if (!clave) throw new Error("Falta OPENAI_API_KEY (en tu compu: .env.local; en Vercel: Environment Variables del entorno de este deploy, y redeploy)");
   const cuerpo = new FormData();
   cuerpo.append("file", audio, audio.name || "audio.mp3");
   cuerpo.append("model", "whisper-1");

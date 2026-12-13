@@ -23,7 +23,7 @@ export const ESFUERZO_ARTISTA = process.env.OPENAI_REASONING_EFFORT_ARTISTA || "
 
 function cabeceras() {
   const clave = process.env.OPENAI_API_KEY;
-  if (!clave) throw new ErrorConfig("Falta OPENAI_API_KEY en .env.local");
+  if (!clave) throw new ErrorConfig("Falta OPENAI_API_KEY (en tu compu: .env.local; en Vercel: Environment Variables del entorno de este deploy, y redeploy)");
   return {
     Authorization: `Bearer ${clave}`,
     "Content-Type": "application/json",

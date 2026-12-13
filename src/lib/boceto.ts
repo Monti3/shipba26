@@ -1,0 +1,225 @@
+import type { Slide } from "./lienzo";
+
+/**
+ * Boceto inmediato de la slide: un dibujo de líneas que se arma solo apenas el director
+ * decide la idea, mientras el artista escribe la escena. No usa IA ni three.js: sale del
+ * tipo, los puntos y el dato que ya vinieron en la lectura. Nunca agrega texto propio.
+ *
+ * Ocupa la misma zona que la escena del kit (a la derecha), así el reemplazo no salta.
+ */
+
+const W = 720;
+const H = 560;
+
+type Datos = Pick<Slide, "tipo" | "puntos" | "dato">;
+
+const escapar = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+const corto = (s: string, max = 52) => {
+  const t = s.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const c = t.slice(0, max - 1);
+  const i = c.lastIndexOf(" ");
+  return `${i > max * 0.6 ? c.slice(0, i) : c}…`;
+};
+
+const seg = (n: number) => `${n.toFixed(2)}s`;
+
+/** Trazo que se dibuja solo. */
+const trazo = (forma: string, demora: number, color = "var(--cian)") =>
+  `<${forma} class="bz-t" pathLength="1" stroke="${color}" style="animation-delay:${seg(demora)}"/>`;
+
+const etiqueta = (texto: string, x: number, y: number, demora: number, n?: number) =>
+  `<div class="bz-e" style="left:${x}px;top:${y}px;animation-delay:${seg(demora)}">${
+    n === undefined ? "" : `<b>${String(n).padStart(2, "0")}</b>`
+  }${escapar(corto(texto))}</div>`;
+
+/** Luz que recorre un camino sin parar. */
+const viajera = (camino: string, dura: number, demora: number) =>
+  `<i class="bz-v" style="offset-path:path('${camino}');animation-duration:${seg(dura)};animation-delay:${seg(demora)}"></i>`;
+
+const svg = (contenido: string) =>
+  `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" fill="none" stroke-width="2" stroke-linecap="round">${contenido}</svg>`;
+
+/** Pasos en orden: estaciones unidas por un camino que se recorre. */
+function proceso(puntos: string[]) {
+  const n = Math.max(3, puntos.length);
+  const paso = (W - 160) / (n - 1);
+  const nodos = Array.from({ length: n }, (_, i) => ({ x: 80 + i * paso, y: i % 2 ? 330 : 190 }));
+  const camino = nodos.reduce((d, p, i) => {
+    if (!i) return `M${p.x} ${p.y}`;
+    const a = nodos[i - 1];
+    const m = (a.x + p.x) / 2;
+    return `${d} C${m} ${a.y} ${m} ${p.y} ${p.x} ${p.y}`;
+  }, "");
+  return (
+    svg(
+      trazo(`path d="${camino}"`, 0.1) +
+        nodos
+          .map(
+            (p, i) =>
+              `<circle class="bz-f" cx="${p.x}" cy="${p.y}" r="44"/>` +
+              trazo(`circle cx="${p.x}" cy="${p.y}" r="44"`, 0.25 + i * 0.22, "var(--acento2)") +
+              `<circle class="bz-p" cx="${p.x}" cy="${p.y}" r="11" style="animation-delay:${seg(1 + i * 0.6)};animation-duration:${seg(n * 0.6)}"/>`,
+          )
+          .join(""),
+    ) +
+    viajera(camino, n * 0.9, 1) +
+    puntos.map((t, i) => etiqueta(t, nodos[i].x, nodos[i].y + 62, 0.5 + i * 0.22, i + 1)).join("")
+  );
+}
+
+/** Algo que funciona por dentro: coronas que giran encastradas. */
+function mecanismo(puntos: string[]) {
+  const cx = puntos.length ? 230 : W / 2;
+  const cy = 270;
+  const corona = (r: number, dientes: number, color: string, dura: number, inversa: boolean, demora: number) =>
+    `<g class="bz-g" style="transform-origin:${cx}px ${cy}px;animation-duration:${dura}s${inversa ? ";animation-direction:reverse" : ""}">` +
+    trazo(`circle cx="${cx}" cy="${cy}" r="${r}"`, demora, color) +
+    Array.from({ length: dientes }, (_, i) => {
+      const a = (i / dientes) * Math.PI * 2;
+      const p = (d: number) => `${(cx + Math.cos(a) * d).toFixed(1)} ${(cy + Math.sin(a) * d).toFixed(1)}`;
+      return trazo(`path d="M${p(r)} L${p(r + 14)}"`, demora + 0.3 + i * 0.02, color);
+    }).join("") +
+    "</g>";
+  const y = (i: number) => cy + (i - (puntos.length - 1) / 2) * 104;
+  return (
+    svg(
+      corona(190, 28, "var(--cian)", 40, false, 0.1) +
+        corona(126, 18, "var(--acento2)", 26, true, 0.35) +
+        corona(62, 10, "var(--acento)", 16, false, 0.6) +
+        `<circle class="bz-p" cx="${cx}" cy="${cy}" r="16" style="animation-delay:1s"/>` +
+        puntos.map((_, i) => trazo(`path d="M${cx + 206} ${y(i)} H472"`, 0.8 + i * 0.2, "var(--texto3)")).join(""),
+    ) + puntos.map((t, i) => `${etiqueta(t, 488, y(i), 0.95 + i * 0.2).replace("bz-e", "bz-e bz-l")}`).join("")
+  );
+}
+
+/** Dos cosas en la balanza. Se mece sin decidir: no dice cuál gana, porque todavía no se sabe. */
+function comparacion(puntos: string[]) {
+  const cx = W / 2;
+  return (
+    svg(
+      trazo(`path d="M${cx} 150 V400 M${cx - 70} 400 H${cx + 70}"`, 0.1, "var(--texto3)") +
+        `<g class="bz-b" style="transform-origin:${cx}px 150px">` +
+        trazo(`path d="M${cx - 220} 150 H${cx + 220}"`, 0.3, "var(--texto2)") +
+        trazo(`path d="M${cx - 220} 150 V200 M${cx - 290} 290 H${cx - 150}"`, 0.5, "var(--cian)") +
+        trazo(`circle cx="${cx - 220}" cy="245" r="45"`, 0.6, "var(--cian)") +
+        trazo(`path d="M${cx + 220} 150 V200 M${cx + 150} 290 H${cx + 290}"`, 0.5, "var(--acento)") +
+        trazo(`rect x="${cx + 175}" y="200" width="90" height="90" rx="10"`, 0.6, "var(--acento)") +
+        "</g>" +
+        `<circle class="bz-p" cx="${cx}" cy="150" r="10" style="animation-delay:.9s"/>`,
+    ) + fila(puntos, 440)
+  );
+}
+
+/** La cifra que se dijo, grande. El arco solo mide algo si es un porcentaje. */
+function cifra(dato: NonNullable<Slide["dato"]>) {
+  const cx = W / 2;
+  const cy = 250;
+  const r = 200;
+  const m = dato.valor.trim().match(/^(\d{1,3}(?:[.,]\d+)?)\s*%$/);
+  const parte = m ? Number(m[1].replace(",", ".")) / 100 : null;
+  const valor = corto(dato.valor, 24);
+  const tam = valor.length <= 4 ? 136 : valor.length <= 7 ? 92 : valor.length <= 12 ? 56 : 36;
+  return (
+    svg(
+      `<g class="bz-g" style="transform-origin:${cx}px ${cy}px;animation-duration:30s"><circle cx="${cx}" cy="${cy}" r="${r + 26}" stroke="var(--texto3)" stroke-dasharray="2 12"/></g>` +
+        `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="var(--linea)" stroke-width="10"/>` +
+        (parte !== null && parte <= 1
+          ? `<circle class="bz-a" cx="${cx}" cy="${cy}" r="${r}" pathLength="1" stroke="var(--acento)" stroke-width="10" style="--hasta:${(1 - parte).toFixed(4)};transform-origin:${cx}px ${cy}px"/>`
+          : trazo(`circle cx="${cx}" cy="${cy}" r="${r}"`, 0.1, "var(--acento)")),
+    ) +
+    `<div class="bz-n" style="top:${cy}px;font-size:${tam}px">${escapar(valor)}</div>` +
+    (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, cx, cy + r + 46, 0.6) : "")
+  );
+}
+
+/** Una idea y lo que cuelga de ella. */
+function concepto(puntos: string[]) {
+  const n = Math.max(3, puntos.length);
+  const cx = W / 2;
+  const cy = 250;
+  const sat = Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2;
+    return { x: cx + Math.cos(a) * 250, y: cy + Math.sin(a) * 165 };
+  });
+  return (
+    svg(
+      sat.map((p, i) => trazo(`path d="M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}"`, 0.3 + i * 0.15, "var(--texto3)")).join("") +
+        sat
+          .map(
+            (p, i) =>
+              `<circle class="bz-f" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"/>` +
+              trazo(`circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"`, 0.5 + i * 0.15, i % 2 ? "var(--cian)" : "var(--acento2)"),
+          )
+          .join("") +
+        `<circle class="bz-f" cx="${cx}" cy="${cy}" r="70"/>` +
+        trazo(`circle cx="${cx}" cy="${cy}" r="70"`, 0.1, "var(--acento)") +
+        `<circle class="bz-p" cx="${cx}" cy="${cy}" r="18" style="animation-delay:.8s"/>`,
+    ) +
+    sat.map((p, i) => viajera(`M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`, 2.4, 1 + i * 0.5)).join("") +
+    puntos.map((t, i) => etiqueta(t, sat[i].x, sat[i].y + 48, 0.7 + i * 0.15)).join("")
+  );
+}
+
+/** Anécdota u opinión: una voz, sin diagrama. */
+function relato(puntos: string[]) {
+  const barras = 25;
+  return (
+    svg(
+      Array.from({ length: barras }, (_, i) => {
+        const x = 60 + (i * (W - 120)) / (barras - 1);
+        const alto = 30 + 100 * Math.abs(Math.sin(i * 0.9) * Math.sin((i / (barras - 1)) * Math.PI));
+        return `<path class="bz-o" d="M${x} ${250 - alto} V${250 + alto}" stroke="var(--acento2)" style="transform-origin:${x}px 250px;animation-delay:${seg((i % 9) * 0.13)}"/>`;
+      }).join(""),
+    ) + fila(puntos, 420)
+  );
+}
+
+/** Puntos en una fila, cuando el dibujo no tiene un lugar propio para cada uno. */
+const fila = (puntos: string[], y: number) =>
+  puntos.map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.7 + i * 0.15)).join("");
+
+export function boceto({ tipo, puntos, dato }: Datos): string {
+  const p = puntos.map((t) => t.trim()).filter(Boolean).slice(0, 4);
+  const dibujo =
+    tipo === "dato" && dato?.valor.trim()
+      ? cifra(dato)
+      : tipo === "proceso"
+        ? proceso(p)
+        : tipo === "mecanismo"
+          ? mecanismo(p)
+          : tipo === "comparacion"
+            ? comparacion(p)
+            : tipo === "historia" || tipo === "opinion"
+              ? relato(p)
+              : concepto(p);
+  return `<div class="bz" aria-hidden="true">${dibujo}</div>`;
+}
+
+export const BOCETO_CSS = `
+.bz{position:absolute;left:520px;top:72px;width:${W}px;height:${H}px}
+.bz svg{position:absolute;inset:0;overflow:visible}
+.bz-t{stroke-dasharray:1;stroke-dashoffset:1;animation:bzT .9s cubic-bezier(.4,0,.2,1) forwards}
+.bz-f{fill:var(--fondo)}
+.bz-p{fill:var(--acento);transform-box:fill-box;transform-origin:center;opacity:0;animation:bzP 1.8s ease-in-out infinite}
+.bz-g{animation:bzG linear infinite}
+.bz-b{animation:bzB 5s 1.2s ease-in-out infinite}
+.bz-a{stroke-dasharray:1;stroke-dashoffset:1;transform:rotate(-90deg);animation:bzA 1.4s .1s cubic-bezier(.2,.8,.2,1) forwards}
+.bz-o{animation:bzO 1.5s ease-in-out infinite}
+.bz-v{position:absolute;left:0;top:0;width:12px;height:12px;border-radius:50%;background:var(--acento);opacity:0;animation:bzV linear infinite}
+.bz-e{position:absolute;width:176px;transform:translateX(-50%);text-align:center;font-size:20px;line-height:1.25;color:var(--texto);opacity:0;animation:bzI .6s forwards}
+.bz-e b{display:block;margin-bottom:4px;font:400 13px var(--mono);color:var(--acento)}
+.bz-l{width:232px;text-align:left;transform:translateY(-50%)}
+.bz-n{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;line-height:1;font-weight:200;letter-spacing:-.04em;opacity:0;animation:bzI .6s .2s forwards}
+@keyframes bzT{to{stroke-dashoffset:0}}
+@keyframes bzA{to{stroke-dashoffset:var(--hasta)}}
+@keyframes bzI{to{opacity:1}}
+@keyframes bzP{0%,100%{opacity:.25;transform:scale(.8)}35%{opacity:1;transform:scale(1.15)}}
+@keyframes bzG{to{transform:rotate(360deg)}}
+@keyframes bzB{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes bzO{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
+@keyframes bzV{0%{offset-distance:0%;opacity:0}12%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+@media (prefers-reduced-motion:reduce){.bz *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.bz-p,.bz-v{animation:none!important}.bz-p{opacity:1}}
+`;

@@ -5,7 +5,7 @@ import type { Brief } from "@/lib/brief";
 import { documentoSlide } from "@/lib/documento";
 import { SLIDE_W, type EstadoRica } from "@/lib/lienzo";
 import { metricas } from "@/lib/metricas";
-import { prefijoEjecutable } from "@/lib/progresivo";
+import { dibujaAlgo, prefijoEjecutable } from "@/lib/progresivo";
 
 const ESCALA = SLIDE_W / 1280;
 /** Tiempo mínimo entre dos vistas previas (cada una recarga el iframe). */
@@ -53,7 +53,8 @@ export const VistaPrevia = memo(function VistaPrevia({
     if (ahora - e.lanzada < INTERVALO_MS) return;
     if (e.cargando && ahora - e.lanzada < ESPERA_CARGA_MS) return;
     const p = prefijoEjecutable(parcial);
-    if (!p) return;
+    // Un título suelto taparía el boceto: se espera a que haya dibujo.
+    if (!p || !dibujaAlgo(p.html)) return;
     const crecio =
       p.sentencias > e.sentencias || (p.sentencias === e.sentencias && p.html.length - e.largo >= 240);
     if (!crecio) return;

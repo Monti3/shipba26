@@ -43,6 +43,7 @@ export type SlidePublica = Pick<Slide, "id" | "tema" | "tipo" | "titulo" | "idea
 };
 
 export type LienzoPublico = {
+  visualV1?: import("@/core/dominio/visual").FotoVisual;
   orden: string[];
   actual: string | null;
   paleta: Brief["paleta"];
@@ -57,7 +58,7 @@ export type Subtitulo = { parcial: string; final: string };
 
 export type Instantanea = { estado: EstadoCharla; lienzo: LienzoPublico | null; reels: ReelPublico[]; sub: Subtitulo };
 
-export function lienzoPublico(l: EstadoLienzo, paleta: Brief["paleta"]): LienzoPublico {
+export function lienzoPublico(l: EstadoLienzo, paleta: Brief["paleta"], visualV1?:LienzoPublico["visualV1"]): LienzoPublico {
   const slides: Record<string, SlidePublica> = {};
   for (const id of l.orden) {
     const s = l.slides[id];
@@ -74,7 +75,7 @@ export function lienzoPublico(l: EstadoLienzo, paleta: Brief["paleta"]): LienzoP
       rica: { estado: s.rica.estado, html: s.rica.estado === "lista" ? s.rica.html : null, version: s.rica.version },
     };
   }
-  return { orden: l.orden, actual: l.actual, paleta, slides };
+  return { orden: l.orden, actual: l.actual, paleta, slides, ...(visualV1 && {visualV1}) };
 }
 
 export const canalDe = (codigo: string) => `charla:${codigo}`;

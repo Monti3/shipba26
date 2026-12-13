@@ -1,3 +1,4 @@
+import {FotoVisual} from "./visual";
 import { z } from "zod";
 import { PaletaSchema } from "./brief";
 import { EstadoRicaSchema, SlideSchema, type EstadoLienzo } from "./slide";
@@ -34,6 +35,7 @@ export const SlidePublicaSchema = SlideSchema.pick({
 export type SlidePublica = z.infer<typeof SlidePublicaSchema>;
 
 export const LienzoPublicoSchema = z.object({
+  visualV1:FotoVisual.optional().catch(undefined),
   orden: z.array(z.string()),
   actual: z.string().nullable(),
   paleta: PaletaSchema,

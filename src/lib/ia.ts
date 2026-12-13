@@ -11,7 +11,7 @@ import {
 } from "./claude";
 import { chatJson, chatStream, ErrorConfig, ESFUERZO_ARTISTA, MODELO_ARTISTA, MODELO_DECISOR } from "./openai";
 import {
-  ESQUEMA_LECTURA,
+  ESQUEMA_LECTURA, ESQUEMA_VISUAL, SISTEMA_VISUAL,
   mensajeArtista,
   mensajeDirector,
   SISTEMA_ARTISTA,
@@ -52,15 +52,17 @@ export async function leerDirector(
 ): Promise<{ crudo: unknown; proveedor: Proveedor; modelo: string; uso: UsoClaude | null }> {
   exigirAlgunaClave();
   const usuario = mensajeDirector(entrada);
+  const sistema=entrada.escena?SISTEMA_VISUAL:SISTEMA_DIRECTOR;
+  const esquema=entrada.escena?ESQUEMA_VISUAL:ESQUEMA_LECTURA;
   const conOpenAI = async () => ({
     crudo: await chatJson(
       MODELO_DECISOR,
       [
-        { role: "system", content: SISTEMA_DIRECTOR },
+        { role: "system", content: sistema },
         { role: "user", content: usuario },
       ],
       "lectura_director",
-      ESQUEMA_LECTURA,
+      esquema,
     ),
     proveedor: "openai" as const,
     modelo: MODELO_DECISOR,
@@ -68,7 +70,7 @@ export async function leerDirector(
   });
   if (!hayClaude() || (preferido === "gpt" && hayOpenAI())) return conOpenAI();
   try {
-    const r = await claudeJson(SISTEMA_DIRECTOR, usuario, ESQUEMA_LECTURA);
+    const r = await claudeJson(sistema, usuario, esquema);
     return { ...r, proveedor: "claude" };
   } catch (e) {
     if (!hayOpenAI()) throw e;
@@ -119,13 +121,13 @@ const BRIEF_VACIO: Brief = {
  * Precalienta antes de la charla: escribe en caché el prompt del artista (sin generar)
  * y hace una lectura mínima del director, que además deja compilado el esquema JSON.
  */
-export async function calentar() {
+export async function calentar(visual=false) {
   if (!hayClaude()) return { proveedor: proveedorActivo().proveedor, artista: null, director: null };
   const t0 = Date.now();
   const [artista, director] = await Promise.allSettled([
     calentarArtista(SISTEMA_ARTISTA),
     claudeJson(
-      SISTEMA_DIRECTOR,
+      visual?SISTEMA_VISUAL:SISTEMA_DIRECTOR,
       mensajeDirector({
         brief: BRIEF_VACIO,
         lienzo: { temas: [], slides: [], actual: null },
@@ -133,7 +135,7 @@ export async function calentar() {
         nuevo: "",
         segundos: 2,
       }),
-      ESQUEMA_LECTURA,
+      visual?ESQUEMA_VISUAL:ESQUEMA_LECTURA,
     ).then((r) => r.uso),
   ]);
   const ver = (r: PromiseSettledResult<UsoClaude>) =>

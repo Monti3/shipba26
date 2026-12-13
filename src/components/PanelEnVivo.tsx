@@ -18,6 +18,7 @@ import { PanelPublico } from "./PanelPublico";
 import { CarrilRapido } from "./rapido";
 
 type Props = {
+  foto?:import("@/core/dominio/visual").FotoVisual;
   director: Director;
   /** Registra qué hacer cuando el motor cierra una idea (lectura «nueva»): cortar un reel. */
   registrarCorte: (fn: ((tituloAnterior: string) => void) | null) => void;
@@ -292,8 +293,8 @@ export function PanelEnVivo(p: Props) {
 
   // El tablero viaja al público cada vez que cambia (con freno dentro del emisor).
   useEffect(() => {
-    if (fase === "vivo") emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
-  }, [fase, p.lienzo, p.paleta]);
+    if (fase === "vivo") emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta,p.foto));
+  }, [fase, p.lienzo, p.paleta,p.foto]);
 
   // «Reel listo» se va solo.
   useEffect(() => {
@@ -525,7 +526,7 @@ export function PanelEnVivo(p: Props) {
   // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó, se
   // apaga a la vista (sigue montado para medir «palabra → dibujo»): la proyección es una sola
   // slide encuadrada, sin piezas sueltas alrededor.
-  const escena = p.slides === 0;
+  const escena = p.slides === 0 && !p.foto?.plano;
   return (
     <>
       <div

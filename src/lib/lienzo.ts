@@ -1,3 +1,4 @@
+import {Intencion} from "@/core/dominio/visual";
 import { z } from "zod";
 
 /* ------------------------------------------------------------------ */
@@ -22,6 +23,7 @@ export const CONFIANZA_MINIMA = 0.6;
 export const VENTANAS_SEGUIDAS = 1;
 
 export const LecturaSchema = z.object({
+  visual: Intencion.nullable().optional().catch(null),
   tema: z.string(),
   tipo: z.enum(TIPOS),
   accion: z.enum(["seguir", "ampliar", "nueva"]),

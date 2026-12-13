@@ -1,3 +1,4 @@
+import type {FotoVisual} from "@/core/dominio/visual";
 import type { Brief } from "./brief";
 import { resumenParaIA, type EstadoLienzo, type Lectura } from "./lienzo";
 import { metricas } from "./metricas";
@@ -37,19 +38,21 @@ let ultimoCalentado = 0;
  * Precalienta la IA (caché del prompt del artista + esquema del director) sin bloquear nada.
  * Se puede llamar todas las veces que haga falta: solo pega al servidor cada ~4 min.
  */
+export function escenaActiva(){return typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("escena")==="1"}
 export function calentarIA() {
   if (typeof window === "undefined") return;
   const ahora = Date.now();
   if (ahora - ultimoCalentado < CALENTAR_CADA_MS) return;
   ultimoCalentado = ahora;
-  fetch("/api/calentar", { method: "POST" }).catch(() => {});
+  fetch(escenaActiva()?"/api/calentar?escena=1":"/api/calentar", { method: "POST" }).catch(() => {});
 }
 
 type Dependencias = {
   modo: () => Modo;
   brief: () => Brief;
   lienzo: () => EstadoLienzo;
-  aplicar: (l: Lectura, ventana: string, tMs: number) => void;
+  escena?:()=>FotoVisual|undefined;
+  aplicar: (l: Lectura, ventana: string, tMs: number, nuevo:string, seq:number) => void;
   alMedir: (m: MetricaLectura) => void;
   alLog: (texto: string, tipo?: "info" | "error") => void;
 };
@@ -61,6 +64,11 @@ type Dependencias = {
  * Una sola lectura en vuelo a la vez.
  */
 export class Director {
+  private timer?: ReturnType<typeof setTimeout>;
+  private peticion?: AbortController;
+  private vistos=new Set<string>();
+  private recuperando=false;
+  private recepcion=0;
   private historial: Segmento[] = [];
   private leidos = 0;
   private ultimaLecturaMs = 0;
@@ -74,6 +82,14 @@ export class Director {
   recibir(segmento: Segmento) {
     if (!segmento.final || !segmento.text.trim()) return;
     if (this.deps.modo() !== "simulado") calentarIA();
+    if(this.deps.escena?.()){
+      const k=JSON.stringify([segmento.sessionId,segmento.id,segmento.startMs])
+      if(this.vistos.has(k))return
+      this.vistos.add(k)
+      this.recepcion=performance.now()
+      clearTimeout(this.timer)
+      this.timer=setTimeout(()=>this.intentar(true),650)
+    }
     this.historial.push(segmento);
     this.intentar();
   }
@@ -85,6 +101,10 @@ export class Director {
   }
 
   reiniciar() {
+    clearTimeout(this.timer)
+    this.peticion?.abort()
+    this.vistos.clear()
+    this.recuperando=false
     metricas.reiniciar();
     this.generacion++;
     this.historial = [];
@@ -95,7 +115,7 @@ export class Director {
     this.finalizando = false;
   }
 
-  private intentar() {
+  private intentar(forzar=false) {
     if (this.enVuelo) {
       this.otraPendiente = true;
       return;
@@ -109,7 +129,7 @@ export class Director {
       this.leidos === 0 &&
       (cierra || this.historial.reduce((n, s) => n + s.text.trim().split(/\s+/).length, 0) >= PALABRAS_PRIMERA);
     const toca =
-      this.finalizando || primera || desde >= CADA_MAX_S || (desde >= CADA_MIN_S && cierra);
+      forzar || this.finalizando || primera || desde >= CADA_MAX_S || (desde >= CADA_MIN_S && cierra);
     if (!toca) return;
     void this.leer(ultimo.endMs);
   }
@@ -122,7 +142,9 @@ export class Director {
     const segundos = (tMs - (ventanaSegs[0]?.startMs ?? tMs)) / 1000;
     const esperaHablaMs = Math.max(0, tMs - (this.historial[this.leidos]?.startMs ?? tMs));
     this.enVuelo = true;
-    this.leidos = this.historial.length;
+    const inicio=this.leidos, fin=this.historial.length, recibido=this.recepcion
+    clearTimeout(this.timer)
+    this.leidos = fin;
     this.ultimaLecturaMs = tMs;
     const t0 = performance.now();
 
@@ -132,6 +154,7 @@ export class Director {
           ? await this.pedirLectura(ventana, nuevo, segundos, tMs)
           : { lectura: leerSimulado(this.deps.lienzo(), ventana) };
       if (generacion !== this.generacion) return;
+      this.recuperando=false
       const { lectura } = r;
       const ms = Math.round(performance.now() - t0);
       // La slide que se pida al aplicar esta lectura queda atada a ella en las métricas.
@@ -145,18 +168,26 @@ export class Director {
           cacheLeidos: r.cache?.leidos ?? null,
           esperaHablaMs: Math.round(esperaHablaMs),
         },
-        () => this.deps.aplicar(lectura, ventana, tMs),
+        () => {
+          if(this.deps.escena?.())performance.mark("lg:lectura",{detail:{seq:fin,recibido,enviado:t0,proveedor:r.proveedor}})
+          this.deps.aplicar(lectura, ventana, tMs,nuevo,fin)
+        },
       );
       this.deps.alMedir({ ms, hastaMs: tMs, lectura, servidorMs: r.ms, modelo: r.modelo, proveedor: r.proveedor });
     } catch (e) {
       if (generacion !== this.generacion) return;
+      if(this.deps.escena?.()&&!this.recuperando&&performance.now()-t0<5000){
+        this.leidos=inicio
+        this.recuperando=true
+        this.otraPendiente=true
+      }else this.recuperando=false
       this.deps.alLog(`Director: ${(e as Error).message}`, "error");
     } finally {
       if (generacion === this.generacion) {
         this.enVuelo = false;
         if (this.otraPendiente || this.finalizando) {
           this.otraPendiente = false;
-          this.intentar();
+          this.intentar(Boolean(this.deps.escena?.()));
         }
       }
     }
@@ -174,11 +205,13 @@ export class Director {
     proveedor?: string;
     cache?: { leidos: number; escritos: number } | null;
   }> {
+    this.peticion=new AbortController();
     const res = await fetch("/api/decidir", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(TIMEOUT_LECTURA_MS),
+      signal: AbortSignal.any([this.peticion.signal,AbortSignal.timeout(TIMEOUT_LECTURA_MS)]),
       body: JSON.stringify({
+        escena:this.deps.escena?.(),
         brief: this.deps.brief(),
         lienzo: resumenParaIA(this.deps.lienzo(), tMs),
         ventana,

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {EscenarioVisual} from "../estudio/EscenarioVisual";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -157,7 +158,8 @@ export function VistaPublico() {
   );
 
   // Celular acostado: la slide sola, a pantalla completa.
-  const inmersivoAuto = apaisado && pestana === "vivo" && slide && lienzo;
+  const foto = siguiendo && lienzo?.visualV1?.plano ? lienzo.visualV1 : null;
+  const inmersivoAuto = !foto && apaisado && pestana === "vivo" && slide && lienzo;
 
   return (
     <div className="relative h-dvh overflow-hidden bg-noche">
@@ -206,7 +208,7 @@ export function VistaPublico() {
             }}
           >
             <AnimatePresence initial={false} custom={direccion} mode="popLayout">
-              {slide && lienzo ? (
+              {foto ? <EscenarioVisual key="mundo" foto={foto}/> : slide && lienzo ? (
                 <motion.div
                   key={slide.id}
                   custom={direccion}
@@ -335,7 +337,7 @@ export function VistaPublico() {
 
       {/* -------- Pantalla completa -------- */}
       <AnimatePresence>
-        {(grande || inmersivoAuto) && slide && lienzo && pestana === "vivo" && (
+        {!foto && (grande || inmersivoAuto) && slide && lienzo && pestana === "vivo" && (
           <Inmersivo
             key="inmersivo"
             slide={slide}

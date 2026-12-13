@@ -1,3 +1,4 @@
+import {FotoVisual} from "@/core/dominio/visual";
 import { z } from "zod";
 import { BriefSchema } from "@/lib/brief";
 import { leerDirector } from "@/lib/ia";
@@ -5,6 +6,7 @@ import { LecturaSchema } from "@/lib/lienzo";
 import { ErrorConfig } from "@/lib/openai";
 
 const EntradaSchema = z.object({
+  escena: FotoVisual.optional(),
   brief: BriefSchema,
   lienzo: z.unknown(),
   ventana: z.string().min(1).max(12000),

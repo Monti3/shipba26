@@ -1,5 +1,6 @@
 "use client";
 
+import {FotoVisual} from "@/core/dominio/visual";
 import { useEffect, useRef, useState } from "react";
 import {
   canalDe,
@@ -33,6 +34,14 @@ export function useCharla(codigo: string, alReelNuevo?: (r: ReelPublico) => void
   });
 
   useEffect(() => {
+    function recibir(n:LienzoPublico|null){
+      const visualV1=FotoVisual.safeParse(n?.visualV1).data
+      setLienzo(prev=>{
+        const a=prev?.visualV1
+        if(a && visualV1 && (a.epoch>visualV1.epoch || a.epoch===visualV1.epoch&&a.rev>visualV1.rev))return prev
+        return n?{...n,visualV1}:null
+      })
+    }
     const sb = supabase();
     if (!sb || !codigo) return;
     const canal = sb.channel(canalDe(codigo), { config: { broadcast: { self: false } } });
@@ -41,7 +50,7 @@ export function useCharla(codigo: string, alReelNuevo?: (r: ReelPublico) => void
       .on("broadcast", { event: "instantanea" }, ({ payload }) => {
         const f = payload as Instantanea;
         setEstado(f.estado);
-        setLienzo(f.lienzo);
+        recibir(f.lienzo);
         setReels(f.reels ?? []);
         setSub(f.sub ?? { parcial: "", final: "" });
         vivo();
@@ -51,7 +60,7 @@ export function useCharla(codigo: string, alReelNuevo?: (r: ReelPublico) => void
         vivo();
       })
       .on("broadcast", { event: "lienzo" }, ({ payload }) => {
-        setLienzo(payload as LienzoPublico);
+        recibir(payload as LienzoPublico);
         vivo();
       })
       .on("broadcast", { event: "sub" }, ({ payload }) => {

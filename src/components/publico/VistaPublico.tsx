@@ -1,9 +1,10 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Marca } from "@/components/home/Marca";
 import { EnVivo, Reel } from "@/design/icons";
+import { MePerdi } from "./MePerdi";
 import { documentoSlide, htmlBase, precargarFuente } from "@/lib/documento";
 import type { Slide } from "@/lib/lienzo";
 import {
@@ -87,6 +88,7 @@ export function VistaPublico() {
   const [pestana, setPestana] = useState<"vivo" | "reels">("vivo");
   const [elegida, setElegida] = useState<string | null>(null);
   const [fuente, setFuente] = useState(false);
+  const [mePerdi, setMePerdi] = useState(false);
 
   useEffect(() => {
     precargarFuente().then(() => setFuente(true));
@@ -135,6 +137,12 @@ export function VistaPublico() {
   const idVista = elegida ?? lienzo?.actual ?? lienzo?.orden[lienzo.orden.length - 1] ?? null;
   const slide = idVista && lienzo ? lienzo.slides[idVista] : null;
   const siguiendo = !elegida || elegida === lienzo?.actual;
+  // El estudio corta cada reel con el título de su slide: de ahí sale la idea en una frase.
+  const momentos = useMemo(() => {
+    const slides = Object.values(lienzo?.slides ?? {});
+    return reels.map((r) => ({ ...r, idea: slides.find((s) => s.titulo === r.titulo)?.idea }));
+  }, [reels, lienzo]);
+  const cerrarMePerdi = useCallback(() => setMePerdi(false), []);
 
   if (!publicoDisponible) {
     return (
@@ -145,7 +153,7 @@ export function VistaPublico() {
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-noche">
       {pestana === "vivo" ? (
-        <main className="flex flex-1 flex-col overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),16px)] pb-28">
+        <main className="flex flex-1 flex-col overflow-y-auto px-4 pt-[max(env(safe-area-inset-top),16px)] pb-48">
           <header className="flex items-center justify-between">
             <Marca />
             <span className="dato flex items-center gap-2 text-tinta">
@@ -234,6 +242,18 @@ export function VistaPublico() {
       )}
 
       <nav aria-label="Secciones" className="absolute inset-x-0 bottom-0 z-10 px-4 pb-[max(env(safe-area-inset-bottom),12px)]">
+        {pestana === "vivo" && conexion === "conectado" && reels.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setElegida(null);
+              setMePerdi(true);
+            }}
+            className="mb-3 h-14 w-full rounded-full bg-lima text-[17px] font-medium text-noche"
+          >
+            Me perdí
+          </button>
+        )}
         <div className="glass-oscuro flex h-16 items-center justify-around rounded-full px-2">
           <button
             type="button"
@@ -255,6 +275,8 @@ export function VistaPublico() {
           </button>
         </div>
       </nav>
+
+      {mePerdi && <MePerdi momentos={momentos} sub={sub} alCerrar={cerrarMePerdi} />}
     </div>
   );
 }

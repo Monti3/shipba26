@@ -5,11 +5,7 @@ import { useEffect, useState } from "react";
 import { useCharlas } from "./CharlasContexto";
 import { Marca } from "./Marca";
 
-const SECCIONES = [
-  { href: "#demo", txt: "Demo" },
-  { href: "#como-funciona", txt: "Cómo funciona" },
-  { href: "#para-quien", txt: "Para quién" },
-];
+const SECCIONES = [{ href: "#como-funciona", txt: "Cómo funciona" }];
 
 /** «En vivo»: el punto es coral solo si de verdad hay una charla saliendo ahora. */
 function EnVivo({ onClick }: { onClick?: () => void }) {
@@ -28,7 +24,7 @@ function EnVivo({ onClick }: { onClick?: () => void }) {
   );
 }
 
-/** Barra del inicio: negra y plana. En celular se compacta y los links pasan a un menú. */
+/** Barra del inicio: mínima, negra y sin raya. La marca a un lado; links y entradas al otro. En celular, menú. */
 export function Nav() {
   const [abierto, setAbierto] = useState(false);
   const cerrar = () => setAbierto(false);
@@ -48,11 +44,11 @@ export function Nav() {
   }, [abierto]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 border-b border-linea bg-noche pt-[env(safe-area-inset-top)]">
-      <nav aria-label="Principal" className="mx-auto flex h-14 max-w-[1440px] items-center gap-8 px-4 md:h-16 md:px-10">
+    <header className="fixed inset-x-0 top-0 z-40 bg-noche pt-[env(safe-area-inset-top)]">
+      <nav aria-label="Principal" className="mx-auto flex h-14 max-w-[1440px] items-center gap-7 px-4 md:h-16 md:px-10">
         <Marca />
 
-        <div className="hidden items-center gap-7 text-[14px] font-normal text-tinta-2 md:flex">
+        <div className="ml-auto hidden items-center gap-7 text-[14px] font-normal text-tinta-2 md:flex">
           {SECCIONES.map((s) => (
             <a key={s.href} href={s.href} className="transition-colors hover:text-tinta">
               {s.txt}
@@ -61,7 +57,7 @@ export function Nav() {
           <EnVivo />
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:ml-auto">
           <a href="#entrar" onClick={cerrar} className="boton boton-ch max-md:hidden">
             Entrar con código
           </a>

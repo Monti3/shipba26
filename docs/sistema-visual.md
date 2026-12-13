@@ -8,14 +8,15 @@ los sitios de infraestructura premium, con identidad propia. Todo vive en `src/a
 
 1. **Negro, blanco y gris.** Fondo `#000`, texto `#f4f4f4` / `#a0a0a0` / `#767676`. Nada de aura ni de lima, menta o cian en la interfaz.
 2. **El color es contenido**: vive solo dentro de las slides generadas, y en el punto coral de «en vivo».
-3. **Una sola luz por pantalla**: el motivo. Lo demás se ordena con líneas finas (`border-linea`) y aire.
+3. **Un solo motivo por pantalla.** En el inicio es la línea de voz; en espera y 404, el `Motivo`. Lo demás se ordena con aire y, donde hace falta, líneas finas (`border-linea`).
 
 ## Fondo y motivo
 
 | Qué | Cuándo |
 | --- | --- |
 | `bg-noche` (negro puro) | Siempre. Las secciones se separan con `border-linea`, las grillas con bordes de 1 px. |
-| `<Motivo />` (`src/design/Motivo.tsx`) | El isotipo como objeto: disco negro con luz blanca detrás y el anillo punteado hecho vúmetro. `modo="voz"` (hero del inicio), `"espera"` (respira lento: espera del público), `"quieto"` (404). Uno por pantalla, nunca de adorno repetido. |
+| `<LineaDeVoz />` (`src/components/home/LineaDeVoz.tsx`) | El motivo del inicio: un trazo blanco de 1,25 px que cruza de borde a borde, vibra con la voz y se pliega para hacer el marco de la slide. Vuelve en «Cómo funciona» como recorrido con nodos. El inicio no lleva objeto central iluminado, píldora de anuncio ni banda de logos (se parecía demasiado a vercel.com). |
+| `<Motivo />` (`src/design/Motivo.tsx`) | El isotipo como objeto: disco negro con luz blanca detrás y el anillo punteado hecho vúmetro. `"espera"` (respira lento: espera del público), `"quieto"` (404). Ya no va en el inicio. Uno por pantalla, nunca de adorno repetido. |
 | `Ambiente` / `Aura` (`src/design/aura`) | Ya no se usan en la interfaz. |
 
 Títulos grandes: Geologica 300 con `tracking-[-0.05em]`; títulos de sección: 200. Botones del hero:
@@ -55,7 +56,7 @@ Tamaños: `boton-ch` (36 px), sin sufijo (44 px), `boton-g` (56 px). `boton-icon
 
 ## Datos y estado
 
-- `dato`: Martian Mono 11 px en mayúsculas. Para datos de máquina, nunca para frases.
+- `dato`: Martian Mono 11 px en mayúsculas. Para datos de máquina, nunca para frases. Única excepción: el subtítulo del hero, que es lo que el motor «oye» (mono 13 px, sin mayúsculas).
 - `chip`: etiqueta chica con borde; llena con `aria-pressed`, `aria-current` o `data-activo`.
 - `medidor`: barra de nivel o progreso, blanca: `<div class="medidor" style="--valor: .6">`.
 - `punto-vivo`: el punto coral. Solo si de verdad hay algo en vivo. `data-late` lo hace latir.

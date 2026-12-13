@@ -1,27 +1,21 @@
 import Link from "next/link";
-import { Anuncio } from "@/components/home/Anuncio";
 import { CharlasEnVivo } from "@/components/home/CharlasEnVivo";
 import { CharlasProveedor } from "@/components/home/CharlasContexto";
 import { EntrarConCodigo } from "@/components/home/EntrarConCodigo";
-import { Escenario } from "@/components/home/Escenario";
+import { Hero } from "@/components/home/Hero";
 import { Marca } from "@/components/home/Marca";
 import { Nav } from "@/components/home/Nav";
-import { Motivo } from "@/design/Motivo";
 
 /**
- * Inicio. Negro, blanco y gris; una sola luz: el motivo (el isotipo escuchando una voz).
- * Primera pantalla: qué es y las dos entradas (dar una charla, entrar con código).
- * Después, el producto andando de verdad, la entrada del público y cómo funciona por dentro,
- * contado con los parámetros que usa el código.
+ * Inicio. Negro, blanco y gris, y un solo motivo: la línea de voz. En la primera pantalla
+ * cruza de borde a borde y se pliega en el marco de la slide (el motor andando de verdad);
+ * en «Cómo funciona» vuelve como el recorrido de la señal, con un nodo por paso.
+ * Las secciones se separan con aire, no con rayas.
  */
 
 const COLUMNA = "mx-auto w-full max-w-[1440px] px-4 md:px-10";
 const TITULO = "text-[clamp(30px,3.3vw,48px)] leading-[1.04] font-extralight tracking-[-0.04em] text-balance";
 const ROTULO = "dato mb-5 text-tinta-3";
-
-const PROMESAS = ["Hablás y la slide se escribe sola.", "La sala la toca desde el celular.", "Cada idea queda hecha un reel."];
-
-const HECHO_CON = ["Claude", "Supabase", "Vercel", "Next.js", "three.js", "ElevenLabs"];
 
 const PASOS = [
   ["Voz a texto", "El navegador entrega el texto parcial mientras hablás y la frase final cuando la cerrás.", "Navegador"],
@@ -63,117 +57,62 @@ const ROLES = [
   },
 ];
 
+const HECHO_CON = "Claude · Supabase · Vercel · Next.js · three.js · ElevenLabs";
+
 export default function Inicio() {
   return (
     <CharlasProveedor>
       <Nav />
 
       <main>
-        {/* ---- Primera pantalla ---- */}
-        <section
-          aria-labelledby="t-hero"
-          className="relative flex flex-col overflow-hidden border-b border-linea pt-[calc(env(safe-area-inset-top)+3.5rem)] md:min-h-[max(100svh,720px)] md:pt-[calc(env(safe-area-inset-top)+4rem)]"
-        >
-          <div className={`${COLUMNA} flex flex-1 flex-col`}>
-            <div className="relative z-10 flex justify-center pt-5 md:pt-8">
-              <Anuncio />
-            </div>
-
-            <div className="flex flex-1 items-center justify-center py-9 md:py-6">
-              <Motivo className="w-[min(56vw,232px)] md:w-[clamp(240px,34svh,360px)]" />
-            </div>
-
-            <div className="relative z-10 grid items-end gap-x-16 gap-y-9 pb-9 md:grid-cols-[minmax(0,1fr)_auto] md:pb-12">
-              <div>
-                <h1 id="t-hero" className="text-[clamp(38px,5vw,72px)] leading-[1.02] font-light tracking-[-0.05em]">
-                  La presentación <br className="md:hidden" />
-                  se arma <br className="max-md:hidden" />a la velocidad <br className="md:hidden" />
-                  de tu voz.
-                </h1>
-                <div className="mt-7 flex flex-wrap gap-2.5 md:mt-9">
-                  <Link href="/vivo" className="boton-primario h-12 px-6 text-[16px]">
-                    Dar una charla
-                  </Link>
-                  <a href="#entrar" className="boton h-12 px-6 text-[16px]">
-                    Entrar con código
-                  </a>
-                </div>
-              </div>
-              <ul className="flex flex-col gap-1.5 text-[17px] leading-snug font-normal text-tinta md:pb-1 md:text-[18px]">
-                {PROMESAS.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="relative z-10 border-t border-linea">
-            <div className={`${COLUMNA} grid grid-cols-3 items-center gap-x-6 gap-y-2.5 py-5 md:flex md:justify-between`}>
-              <p className="dato text-tinta-3 max-md:col-span-3">Hecho con</p>
-              {HECHO_CON.map((n) => (
-                <span key={n} className="text-[15px] font-medium tracking-[-0.01em] text-tinta-3 md:text-[17px]">
-                  {n}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ---- El producto andando ---- */}
-        <section id="demo" aria-labelledby="t-demo" className="scroll-mt-16 border-b border-linea">
-          <div className={`${COLUMNA} py-16 md:py-20`}>
-            <div className="mx-auto w-full md:w-[min(100%,max(620px,calc((100svh-23rem)*16/9)))]">
-              <div className="mb-7 flex items-end justify-between gap-x-12 gap-y-4 max-md:flex-col max-md:items-start md:mb-8">
-                <div>
-                  <p className={ROTULO}>Demo</p>
-                  <h2 id="t-demo" className={TITULO}>
-                    No es un video. Es el motor.
-                  </h2>
-                </div>
-                <p className="max-w-[340px] text-[15px] leading-relaxed text-tinta-2">
-                  Cada slide es código real que se escribe y corre en esta página. Solo la voz y el ritmo están guionados.
-                </p>
-              </div>
-              <Escenario />
-            </div>
-          </div>
-        </section>
+        <Hero />
 
         {/* ---- Público: entrar ---- */}
-        <section aria-labelledby="t-entrar" className="border-b border-linea">
-          <div className={`${COLUMNA} grid md:grid-cols-2`}>
-            <div id="entrar" className="flex scroll-mt-16 flex-col gap-6 py-16 md:border-r md:border-linea md:py-24 md:pr-16">
+        <section aria-labelledby="t-entrar">
+          <div className={`${COLUMNA} grid gap-x-20 gap-y-14 py-16 md:py-28 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]`}>
+            <div id="entrar" className="flex scroll-mt-24 flex-col gap-6">
               <div>
                 <p className={ROTULO}>Si estás en la sala</p>
                 <h2 id="t-entrar" className={TITULO}>
                   Entrar a una charla
                 </h2>
               </div>
-              <EntrarConCodigo />
+              <div className="max-w-[560px]">
+                <EntrarConCodigo />
+              </div>
               <p className="max-w-[440px] text-[15px] leading-relaxed text-tinta-3">
                 Sin cuenta y sin instalar nada. Si escaneás el QR de la pantalla, entrás directo.
               </p>
             </div>
-            <div id="en-vivo" className="scroll-mt-16 pb-16 md:py-24 md:pl-16">
+            <div id="en-vivo" className="scroll-mt-24 lg:pt-[2.1rem]">
               <CharlasEnVivo />
             </div>
           </div>
         </section>
 
-        {/* ---- Cómo funciona ---- */}
-        <section id="como-funciona" aria-labelledby="t-como" className="scroll-mt-16 border-b border-linea">
-          <div className={`${COLUMNA} py-16 md:py-24`}>
-            <p className={ROTULO}>Cómo funciona</p>
-            <h2 id="t-como" className={`${TITULO} max-w-[760px]`}>
-              Seis cosas pasan entre que lo decís y que alguien lo toca
-            </h2>
-            <ol className="mt-12 grid border-t border-l border-linea sm:grid-cols-2 lg:grid-cols-3">
+        {/* ---- Cómo funciona: la misma línea, ahora como recorrido de la señal ---- */}
+        <section id="como-funciona" aria-labelledby="t-como" className="scroll-mt-16 overflow-x-clip">
+          <div className={`${COLUMNA} py-16 md:py-28`}>
+            <div className="flex items-end justify-between gap-x-16 gap-y-5 max-lg:flex-col max-lg:items-start">
+              <div>
+                <p className={ROTULO}>Cómo funciona</p>
+                <h2 id="t-como" className={`${TITULO} max-w-[680px]`}>
+                  Seis cosas pasan entre que lo decís y que alguien lo toca
+                </h2>
+              </div>
+              <p className="dato pb-2 text-tinta-3">De la voz a la mano · en ese orden</p>
+            </div>
+            <ol className="relative mt-14 grid max-lg:gap-y-10 max-lg:border-l max-lg:border-linea-2 lg:mt-20 lg:grid-cols-6 lg:gap-x-8">
+              <span aria-hidden className="absolute top-0 left-1/2 h-px w-screen -translate-x-1/2 bg-linea-2 max-lg:hidden" />
               {PASOS.map(([paso, que, donde], i) => (
-                <li key={paso} className="flex min-h-[232px] flex-col border-r border-b border-linea p-6 md:p-8">
-                  <span className="dato text-tinta-3">{String(i + 1).padStart(2, "0")}</span>
-                  <h3 className="mt-5 text-[22px] leading-tight font-normal tracking-[-0.02em] text-tinta">{paso}</h3>
-                  <p className="mt-2.5 mb-6 text-[15px] leading-relaxed text-tinta-2">{que}</p>
-                  <span className="dato mt-auto text-tinta-3">{donde}</span>
+                <li key={paso} className="relative max-lg:pl-7 lg:pt-9">
+                  <span aria-hidden className="absolute size-[7px] rounded-full bg-tinta max-lg:top-[5px] max-lg:-left-[4px] lg:-top-[3px] lg:left-0" />
+                  <p className="dato flex gap-3 text-tinta-3">
+                    <span className="text-tinta">{String(i + 1).padStart(2, "0")}</span>
+                    {donde}
+                  </p>
+                  <h3 className="mt-4 text-[21px] leading-tight font-normal tracking-[-0.02em] text-tinta">{paso}</h3>
+                  <p className="mt-2.5 max-w-[460px] text-[15px] leading-relaxed text-tinta-2">{que}</p>
                 </li>
               ))}
             </ol>
@@ -181,19 +120,21 @@ export default function Inicio() {
         </section>
 
         {/* ---- Para quién ---- */}
-        <section id="para-quien" aria-label="Para quién" className="scroll-mt-16 border-b border-linea">
-          <div className={`${COLUMNA} grid md:grid-cols-2`}>
-            {ROLES.map((r, i) => (
-              <div key={r.quien} className={`py-16 md:py-24 ${i === 0 ? "max-md:border-b max-md:border-linea md:border-r md:border-linea md:pr-16" : "md:pl-16"}`}>
-                <p className={ROTULO}>
-                  {r.quien} · {r.donde}
-                </p>
-                <h2 className={TITULO}>{r.titulo}</h2>
-                <dl className="mt-10 border-t border-linea">
+        <section id="para-quien" aria-label="Para quién" className="scroll-mt-16">
+          <div className={`${COLUMNA} flex flex-col gap-20 py-16 md:gap-28 md:py-28`}>
+            {ROLES.map((r) => (
+              <div key={r.quien} className="grid gap-x-20 gap-y-9 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <div>
+                  <p className={ROTULO}>
+                    {r.quien} · {r.donde}
+                  </p>
+                  <h2 className={TITULO}>{r.titulo}</h2>
+                </div>
+                <dl className="lg:pt-[2.1rem]">
                   {r.filas.map(([que, como]) => (
-                    <div key={que} className="grid gap-x-6 gap-y-1 border-b border-linea py-4 sm:grid-cols-[140px_1fr]">
-                      <dt className="text-[15px] font-normal text-tinta">{que}</dt>
-                      <dd className="text-[15px] leading-relaxed text-tinta-2">{como}</dd>
+                    <div key={que} className="grid gap-x-8 gap-y-1 border-t border-linea py-5 sm:grid-cols-[170px_1fr]">
+                      <dt className="text-[16px] font-normal text-tinta">{que}</dt>
+                      <dd className="text-[16px] leading-relaxed text-tinta-2">{como}</dd>
                     </div>
                   ))}
                 </dl>
@@ -204,12 +145,12 @@ export default function Inicio() {
 
         {/* ---- Cierre ---- */}
         <section aria-labelledby="t-cierre">
-          <div className={`${COLUMNA} flex flex-col gap-8 py-20 md:flex-row md:items-end md:justify-between md:py-28`}>
-            <h2 id="t-cierre" className="text-[clamp(34px,4.4vw,64px)] leading-[1.02] font-light tracking-[-0.05em]">
+          <div className={`${COLUMNA} flex flex-col gap-9 py-20 md:py-32`}>
+            <h2 id="t-cierre" className="text-[clamp(38px,6.4vw,104px)] leading-[1] font-light tracking-[-0.055em]">
               Abrí el micrófono. <br />
               Lo demás se arma solo.
             </h2>
-            <div className="flex flex-col gap-3 md:items-end">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
               <div className="flex flex-wrap gap-2.5">
                 <Link href="/vivo" className="boton-primario h-12 px-6 text-[16px]">
                   Dar una charla
@@ -225,23 +166,12 @@ export default function Inicio() {
       </main>
 
       <footer className="border-t border-linea pb-[env(safe-area-inset-bottom)]">
-        <div className={`${COLUMNA} flex flex-col gap-5 py-8 md:flex-row md:items-center md:justify-between`}>
+        <div className={`${COLUMNA} flex flex-col gap-x-10 gap-y-5 py-8 lg:flex-row lg:items-center`}>
           <Marca />
-          <nav aria-label="Pie" className="flex flex-wrap gap-x-7 gap-y-2 text-[14px] font-normal text-tinta-2">
-            <a href="#demo" className="transition-colors hover:text-tinta">
-              Demo
-            </a>
-            <a href="#como-funciona" className="transition-colors hover:text-tinta">
-              Cómo funciona
-            </a>
-            <a href="#en-vivo" className="transition-colors hover:text-tinta">
-              En vivo
-            </a>
-            <a href="#entrar" className="transition-colors hover:text-tinta">
-              Entrar con código
-            </a>
-          </nav>
-          <p className="dato text-tinta-3">Ship BA 2026 · Buenos Aires</p>
+          <p className="text-[14px] text-tinta-3">
+            <span className="text-tinta-2">Hecho con</span> {HECHO_CON}
+          </p>
+          <p className="dato text-tinta-3 lg:ml-auto">Ship BA 2026 · Buenos Aires</p>
         </div>
       </footer>
     </CharlasProveedor>

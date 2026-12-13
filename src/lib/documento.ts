@@ -181,9 +181,25 @@ ${generando ? ANILLO : ""}`;
 const ANILLO = `<div class="lgb-l"></div>
 <div class="lgb-a"><span class="p">generando</span><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="var(--acento)" stroke-width="1.5" stroke-dasharray="2.5 4" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="var(--acento)"/></svg></div>`;
 
+/**
+ * Saca el texto suelto que a veces escribe el modelo ANTES del código (su plan: «need to build…»).
+ * La slide empieza en el primer tag de verdad; nada de prosa del modelo llega a la pantalla.
+ */
+export function quitarPreambulo(texto: string): string {
+  const m = texto.match(/<(?:style|script|div|section|svg|canvas|main|article|figure|header|!--|!doctype|html|head|body)\b/i);
+  return m && m.index ? texto.slice(m.index) : m ? texto : "";
+}
+
 /** Saca envoltorios que a veces agregan los modelos (```html ... ```, <html>, <body>). */
 export function limpiarFragmento(texto: string): string {
   let t = texto.trim();
+  // Si viene en un bloque ```html, solo vale lo de adentro.
+  const bloque = t.match(/```[a-zA-Z]*\s*\n([\s\S]*?)(?:```|$)/);
+  if (bloque && /</.test(bloque[1])) t = bloque[1];
+  t = quitarPreambulo(t);
+  // Prosa después del último tag (explicaciones finales): afuera.
+  const ultimo = t.lastIndexOf(">");
+  if (ultimo >= 0 && /[a-zA-Z]{3,}/.test(t.slice(ultimo + 1))) t = t.slice(0, ultimo + 1);
   t = t.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "");
   const cuerpo = t.match(/<body[^>]*>([\s\S]*?)(<\/body>|$)/i);
   if (cuerpo) {

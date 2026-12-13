@@ -236,8 +236,12 @@ const fila = (puntos: string[], y: number) =>
 /** Una slide sí y otra no (s1, s2, …), para que dos seguidas del mismo tipo no se vean iguales. */
 const alterna = (id = "") => Number(id.match(/\d+/)?.[0] ?? 1) % 2 === 0;
 
-export function boceto({ tipo, puntos, dato, id }: Datos): string {
-  const p = puntos.map((t) => t.trim()).filter(Boolean).slice(0, 4);
+/**
+ * `v2`: etiquetas de hasta 72 caracteres, mecanismo que alterna con capas y relato con momentos.
+ * Sin `v2` (/vivo?escena=1 y la home), el boceto de siempre.
+ */
+export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
+  const p = puntos.map((t) => (v2 ? t.trim() : corto(t, 52))).filter(Boolean).slice(0, 4);
   // `forma` identifica al dibujo: si la slide crece con la misma forma, solo se mueve lo que cambia.
   const [forma, dibujo] =
     tipo === "dato" && dato?.valor.trim()
@@ -245,12 +249,12 @@ export function boceto({ tipo, puntos, dato, id }: Datos): string {
       : tipo === "proceso"
         ? ["proceso", proceso(p)]
         : tipo === "mecanismo"
-          ? alterna(id)
+          ? v2 && alterna(id)
             ? ["capas", capas(p)]
             : ["mecanismo", mecanismo(p)]
           : tipo === "comparacion"
             ? ["comparacion", comparacion(p)]
-            : tipo === "historia" && p.length > 1
+            : v2 && tipo === "historia" && p.length > 1
               ? ["momentos", momentos(p)]
               : tipo === "historia" || tipo === "opinion"
                 ? ["relato", relato(p)]

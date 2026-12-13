@@ -40,34 +40,39 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
 
   // 1. Inicio
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Las charlas ya no se escuchan.");
-  await page.getByRole("link", { name: "Dar una charla en vivo" }).first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("La presentación se arma a la velocidad de tu voz.");
+  await page.getByRole("link", { name: "Dar una charla" }).first().click();
 
   // 2. Preparación
   await expect(page).toHaveURL(/\/vivo$/);
   await expect(page.getByRole("heading", { name: "Antes de salir en vivo" })).toBeVisible();
-  const iniciar = page.getByRole("button", { name: "Iniciar transmisión" });
-  await expect(iniciar).toBeDisabled();
-  await page.getByRole("button", { name: "Permitir cámara y micrófono" }).click();
+  const iniciar = page.getByRole("button", { name: "Salir en vivo" });
+  // Playwright concede ambos permisos antes de montar y el estudio conecta solo.
   await expect(iniciar).toBeEnabled();
-  await expect(page.getByLabel("Cámara").locator("option")).not.toHaveCount(1);
+  await expect(page.getByLabel("Cámara", { exact: true }).locator("option").first()).toBeAttached();
 
   // 3. En vivo
   await iniciar.click();
-  await expect(page.locator("header").getByText(/En vivo · \d\d:\d\d/)).toBeVisible();
+  await expect(page.getByText(/En vivo · \d\d:\d\d/)).toBeVisible();
   await expect(page.getByText("Empezá a hablar.")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Público · [A-Z]{5}/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Mostrar QR para el público/ })).toBeVisible();
 
-  // El director lee recién a los 5 s de charla si cerró una frase.
+  // Acumular video suficiente para el corte manual.
   await page.waitForTimeout(5500);
   await dictar(page, "Cuando una arteria del corazón se tapa, se le hace un puente con otra arteria.");
   await expect(page.getByText("puente con otra arteria.")).toBeVisible();
 
   // 4. La slide aparece y la interactiva pasa la prueba dentro del iframe aislado
-  await expect(page.getByText("1 slides")).toBeVisible();
+  await expect
+    .poll(() => supabase.enviados.some((e) => e.evento === "lienzo" && (e.payload as { orden: string[] }).orden.length === 1))
+    .toBe(true);
   const base = page.frameLocator('iframe[title="Un puente para la sangre"]');
   await expect(base.getByText("Un puente para la sangre")).toBeVisible();
-  await expect(page.getByText("● interactiva")).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(() => supabase.enviados.some((e) => e.evento === "lienzo" && JSON.stringify(e.payload).includes('"estado":"lista"')), {
+      timeout: 20000,
+    })
+    .toBe(true);
   const rica = page.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]');
   await expect(rica.getByText("Kit cargado")).toBeVisible();
   await expect(rica.getByText(/three r\d+/)).toBeVisible();
@@ -77,17 +82,21 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   expect(pedidos[1].cuerpo).toMatchObject({ titulo: LECTURA.titulo, visualIdea: LECTURA.visual_idea });
 
   // 5. Cortar un reel
+  await page.keyboard.press("r");
   await page.getByRole("button", { name: "Cortar ahora" }).click();
-  await expect(page.getByText("1 reels")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Corte manual/ })).toBeVisible();
-  await page.getByRole("button", { name: /Corte manual/ }).click();
+  await expect(page.locator("aside li")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Reproducir «Corte manual/ })).toBeVisible();
+  await page.getByRole("button", { name: /Reproducir «Corte manual/ }).click();
   await expect(page.locator("aside video[controls]")).toHaveAttribute("src", /^blob:/);
   await expect.poll(() => supabase.subidas.length).toBeGreaterThan(0);
 
   // 6. Terminar
+  await page.keyboard.press("r");
+  await page.mouse.move(80, 40);
   await page.getByRole("button", { name: "Terminar" }).click();
-  await expect(page.getByRole("heading", { name: "Antes de salir en vivo" })).toBeVisible();
-  await expect(page.getByText(/La última charla dejó \d reels\./)).toBeVisible();
+  await page.getByRole("button", { name: "¿Terminar la charla? Sí" }).click();
+  await expect(page.getByRole("heading", { name: /Listo\./ })).toBeVisible();
+  await expect(page.getByText(/de charla · 1 slide · [1-9] reel/)).toBeVisible();
 
   expect(errores).toEqual([]);
 });
@@ -151,7 +160,11 @@ test("el registro del navegador junta latencias y se lee en /diagnostico", async
   await page.evaluate(() => fetch("/api/artista", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
   await page.evaluate(() => void Promise.reject(new Error("falla de prueba e2e")));
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __lg: { registro: () => { nombre: string }[] } }).__lg.registro().map((e) => e.nombre)))
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { __lg: { registro: () => { nombre: string }[] } }).__lg.registro().map((e) => e.nombre),
+      ),
+    )
     .toEqual(expect.arrayContaining(["/api/artista", "promesa"]));
   // Queda guardado y se puede leer después, en otra página.
   await page.waitForTimeout(1000);

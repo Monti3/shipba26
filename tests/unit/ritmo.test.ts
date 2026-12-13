@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { actualizarRica, aplicarLectura, lienzoVacio, type Lectura } from "@/lib/lienzo";
+import { actualizarRica, aplicarLectura as aplicarConPolitica, lienzoVacio, resumenParaIA, type EstadoLienzo, type Lectura } from "@/lib/lienzo";
 import { conRitmo } from "@/lib/ritmo";
+import { POLITICA_ESTUDIO } from "@/core/dominio/politica";
+
+const aplicarLectura = (e: EstadoLienzo, l: Lectura, tMs: number, ventana: string) => aplicarConPolitica(e, l, tMs, ventana, POLITICA_ESTUDIO);
 
 const lectura = (cambios: Partial<Lectura> = {}): Lectura => ({
   tema: "LiveGuide",
@@ -40,5 +43,13 @@ describe("conRitmo", () => {
 
   it("la primera slide sale enseguida", () => {
     expect(conRitmo(lienzoVacio(), otra, 0).accion).toBe("nueva");
+  });
+
+  it("el estudio avisa al director cuándo juntar y cuándo pasar a otra", () => {
+    const resumen = (tMs: number) => resumenParaIA(estado, tMs, POLITICA_ESTUDIO);
+    expect(resumen(5000).indicaciones?.[0]).toContain("recién apareció");
+    expect(resumen(20_000).indicaciones?.[0]).toContain("Juntá");
+    expect(resumen(32_000)).toMatchObject({ actual: { completa: true } });
+    expect(resumen(32_000).indicaciones?.[0]).toContain("COMPLETA");
   });
 });

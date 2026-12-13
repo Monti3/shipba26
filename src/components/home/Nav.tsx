@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MenuCuenta } from "@/components/cuenta/MenuCuenta";
 import { useCharlas } from "./CharlasContexto";
 import { Marca } from "./Marca";
 
@@ -69,6 +70,9 @@ export function Nav() {
           <Link href="/vivo" className="boton-primario boton-ch max-md:hidden">
             Dar una charla
           </Link>
+          <span className="max-md:hidden">
+            <MenuCuenta />
+          </span>
           {/* En el celular la acción es entrar: dar una charla se hace desde la compu. */}
           <a href="#entrar" onClick={cerrar} className="boton-primario boton-ch md:hidden">
             Entrar
@@ -101,6 +105,7 @@ export function Nav() {
             <li className="border-b border-linea py-5">
               <EnVivo onClick={cerrar} />
             </li>
+            <MenuCuenta lista alNavegar={cerrar} />
           </ul>
           <div className="mt-auto flex flex-col gap-2.5">
             <a href="#entrar" onClick={cerrar} className="boton-primario boton-g w-full">

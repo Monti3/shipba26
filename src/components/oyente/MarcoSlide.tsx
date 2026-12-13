@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { documentoSlide, htmlBase, PALETA_ACIDO, precargarFuente } from "@/lib/documento";
 import type { Slide } from "@/lib/lienzo";
-import type { SlidePublicada } from "@/lib/db/tipos";
+import type { SlidePublicada } from "@/lib/db/tipos-lectura";
 
 /** Base de una slide publicada sin `html_base` guardado: la arma el mismo render del motor, ya sin «generando». */
 function baseDe(s: SlidePublicada): string {

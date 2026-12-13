@@ -1,10 +1,10 @@
 import { esElegibleParaRica, sostieneExplicacion, TIPOS_RICOS, VENTANAS_SEGUIDAS, type Lectura } from "./lectura";
 import { puntosNuevos } from "./novedad";
+import { POLITICA_LEGADA, type PoliticaLienzo } from "./politica";
 import type { EstadoLienzo, Rica, Slide } from "./slide";
 
 /** Tope de texto de charla que guarda cada slide (contexto para la capa rica). */
 const MAX_TRANSCRIPCION = 4000;
-const MAX_PUNTOS = 4;
 
 const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
 
@@ -51,8 +51,15 @@ export function unirTranscripcion(previa: string, ventana: string): string {
  * - «nueva» crea slide; «ampliar» hace crecer la actual; «seguir» no cambia nada visible.
  * - La slide rica se pide cuando la explicación se sostiene VENTANAS_SEGUIDAS lecturas.
  * Función pura: mismo estado + misma lectura = mismo resultado.
+ * La política (V1 legada por defecto, V2 en el ensayo) decide cómo crecen los puntos.
  */
-export function aplicarLectura(previo: EstadoLienzo, l: Lectura, tMs: number, ventana: string): ResultadoLectura {
+export function aplicarLectura(
+  previo: EstadoLienzo,
+  l: Lectura,
+  tMs: number,
+  ventana: string,
+  p: PoliticaLienzo = POLITICA_LEGADA,
+): ResultadoLectura {
   const actual = previo.actual ? (previo.slides[previo.actual] ?? null) : null;
 
   if (l.accion === "nueva" || !actual) {
@@ -65,8 +72,11 @@ export function aplicarLectura(previo: EstadoLienzo, l: Lectura, tMs: number, ve
       tipo: l.tipo,
       titulo: l.titulo.trim() || "Idea",
       idea: l.idea.trim(),
-      // La ventana trae los últimos 45 s: lo que ya se vio en las slides anteriores no se repite.
-      puntos: puntosNuevos(l.puntos, previo.orden.slice(-4).flatMap((x) => textosDe(previo.slides[x]))).slice(0, MAX_PUNTOS),
+      // V2: la ventana trae los últimos 45 s; lo que ya se vio en las slides anteriores no se repite.
+      puntos: (p.filtrarRepetidos
+        ? puntosNuevos(l.puntos, previo.orden.slice(-4).flatMap((x) => textosDe(previo.slides[x])))
+        : l.puntos
+      ).slice(0, p.maxPuntos),
       dato: l.dato,
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
@@ -89,20 +99,34 @@ export function aplicarLectura(previo: EstadoLienzo, l: Lectura, tMs: number, ve
   let slide: Slide = {
     ...actual,
     racha: siguienteRacha(actual.racha, l),
-    // El dibujo depende del tipo: no salta de uno a otro, salvo que la idea pase a pedir un visual.
-    tipo: !TIPOS_RICOS.includes(actual.tipo) && TIPOS_RICOS.includes(l.tipo) ? l.tipo : actual.tipo,
+    // V2: el dibujo depende del tipo; no salta de uno a otro, salvo que la idea pase a pedir un visual.
+    tipo: !p.tipoEstable || (!TIPOS_RICOS.includes(actual.tipo) && TIPOS_RICOS.includes(l.tipo)) ? l.tipo : actual.tipo,
     rica: { ...actual.rica, visualIdea: l.visual_idea ?? actual.rica.visualIdea },
     transcripcion: unirTranscripcion(actual.transcripcion, ventana),
   };
   let efecto: ResultadoLectura["efecto"] = "nada";
-  // Crecer es sumar algo: lo que ya está en pantalla no se reescribe con otras palabras.
-  const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, MAX_PUNTOS - actual.puntos.length));
-  const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
-  if (l.accion === "ampliar" && (agregados.length || traeDato)) {
+  if (l.accion === "ampliar" && p.ampliarSoloConNovedad) {
+    // V2: crecer es sumar algo; lo que ya está en pantalla no se reescribe con otras palabras.
+    const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, p.maxPuntos - actual.puntos.length));
+    const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
+    if (agregados.length || traeDato) {
+      slide = {
+        ...slide,
+        puntos: [...actual.puntos, ...agregados],
+        dato: traeDato ? l.dato : actual.dato,
+        versionBase: slide.versionBase + 1,
+        ampliaciones: slide.ampliaciones + 1,
+        actualizadaEnMs: tMs,
+      };
+      efecto = "ampliada";
+    }
+  } else if (l.accion === "ampliar") {
     slide = {
       ...slide,
-      puntos: [...actual.puntos, ...agregados],
-      dato: traeDato ? l.dato : actual.dato,
+      titulo: l.titulo.trim() || slide.titulo,
+      idea: l.idea.trim() || slide.idea,
+      puntos: l.puntos.length ? l.puntos.slice(0, p.maxPuntos) : slide.puntos,
+      dato: l.dato ?? slide.dato,
       versionBase: slide.versionBase + 1,
       ampliaciones: slide.ampliaciones + 1,
       actualizadaEnMs: tMs,

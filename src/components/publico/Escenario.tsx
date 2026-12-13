@@ -5,6 +5,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { useMarcoVivo } from "@/components/useMarcoVivo";
 import type { Paleta } from "@/core/dominio/brief";
 import type { SlideLigera } from "@/core/dominio/enlace";
+import type { FotoVisual } from "@/core/dominio/visual";
+import { EscenarioVisual } from "@/components/estudio/EscenarioVisual";
 import { codigoCompleto } from "@/core/publico/recepcion";
 import { useStore } from "@/core/react";
 import { Generado } from "@/design/icons";
@@ -45,13 +47,13 @@ const Lamina = memo(function Lamina({
   // El código completo se carga oculto mientras el estudio todavía lo prueba: al «lista» ya está dibujado.
   const completo = useStore(store, useCallback((s) => codigoCompleto(s, id), [id]));
   // El documento se arma una sola vez: lo que cambia de la base viaja en `cambios`.
-  const htmlDeBase = useMemo(() => htmlBase(slide as unknown as Slide), [slide]);
+  const htmlDeBase = useMemo(() => htmlBase(slide as unknown as Slide, true), [slide]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const base = useMemo(() => documentoSlide(htmlDeBase, paleta, `${id}:base:0`), [id, paleta, fuente]);
+  const base = useMemo(() => documentoSlide(htmlDeBase, paleta, `${id}:base:0`, false, { kitPublico: true }), [id, paleta, fuente]);
   const marcoBase = useMarcoVivo(useMemo(() => ({ lgBase: htmlDeBase }), [htmlDeBase]));
   const token = `${id}:publico:${slide.rica.version}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rica = useMemo(() => (completo ? documentoSlide(completo, paleta, token) : null), [completo, paleta, token, fuente]);
+  const rica = useMemo(() => (completo ? documentoSlide(completo, paleta, token, false, { kitPublico: true }) : null), [completo, paleta, token, fuente]);
 
   // La interactiva carga oculta y aparece cuando avisa «listo»: nunca un cuadro en blanco.
   const [visto, setVisto] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export function Escena({
   direccion,
   alDeslizar,
   alTocar,
+  mundo = null,
   children,
 }: {
   store: StoreCharla;
@@ -143,6 +146,11 @@ export function Escena({
   direccion: number;
   alDeslizar: (d: 1 | -1) => void;
   alTocar: () => void;
+  /**
+   * Mundo de la escena viva (/vivo?escena=1), si el público sigue el vivo y el speaker lo está
+   * dibujando: reemplaza a la slide en el mismo escenario fijo (3D, o 2D si no hay GPU).
+   */
+  mundo?: FotoVisual | null;
   /** Avisos y controles flotantes sobre la slide. */
   children?: ReactNode;
 }) {
@@ -166,8 +174,13 @@ export function Escena({
         else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && e.timeStamp - t.t < 500 && slide) alTocar();
       }}
     >
+      {mundo ? (
+        <div className="absolute inset-0" data-mundo={mundo.plano ?? ""}>
+          <EscenarioVisual foto={mundo} />
+        </div>
+      ) : null}
       <AnimatePresence initial={false} custom={direccion}>
-        {slide && paleta && esc > 0 ? (
+        {mundo ? null : slide && paleta && esc > 0 ? (
           <motion.div
             key={slide.id}
             custom={direccion}

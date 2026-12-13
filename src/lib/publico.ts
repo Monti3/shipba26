@@ -2,7 +2,8 @@
 
 import { createClient, RealtimeClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { ensobrar, EVENTO_ESTUDIO, EVENTO_PUBLICO, leerMensajePublico, type CuerpoEstudio } from "@/core/dominio/enlace";
-import { atenderPedido, emisionInicial, emitirEstado, emitirReel, emitirSub, emitirTablero, foto, latido, type EstadoEmision, type SlideFuente } from "@/core/publico/emision";
+import { atenderPedido, emisionInicial, emitirEstado, emitirReel, emitirSub, emitirTablero, emitirVisual, foto, latido, type EstadoEmision, type SlideFuente } from "@/core/publico/emision";
+import type { FotoVisual } from "@/core/dominio/visual";
 import type { Brief } from "./brief";
 import type { EstadoLienzo, Slide } from "./lienzo";
 
@@ -25,7 +26,8 @@ export const publicoDisponible = Boolean(URL && CLAVE);
 let cliente: SupabaseClient | null = null;
 export function supabase(): SupabaseClient | null {
   if (!publicoDisponible) return null;
-  cliente ??= createClient(URL!, CLAVE!, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 20 } } });
+  // La sesión de la cuenta (src/lib/db/cuenta.ts) vive en este mismo cliente, guardada en localStorage.
+  cliente ??= createClient(URL!, CLAVE!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } });
   return cliente;
 }
 
@@ -219,6 +221,14 @@ export class Emisor {
   /** Compatibilidad: foto del tablero ya proyectada (el código viaja recién cuando la interactiva está lista). */
   lienzo(l: LienzoPublico) {
     this.tablero(l, l.paleta);
+  }
+
+  /** Mundo de la escena viva (/vivo?escena=1). Sale al instante y solo si cambió; null = sin escena. */
+  visual(f: FotoVisual | null) {
+    this.vaciar();
+    const [emision, mensajes] = emitirVisual(this.emision, f);
+    this.emision = emision;
+    this.enviar(mensajes);
   }
 
   reel(r: ReelPublico) {

@@ -1,4 +1,4 @@
-import type { Charla, Portada } from "./tipos";
+import type { Charla, Portada } from "./tipos-lectura";
 
 /** Portada de una charla: la imagen cargada; si no, el primer cuadro de su primer reel; si no, su primera slide. */
 export function portadaDe(

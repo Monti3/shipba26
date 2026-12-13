@@ -103,7 +103,7 @@ export function CharlaYouTube({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mt-3 flex flex-col gap-2">
       <div className="flex gap-2">
         <input
           className="campo min-w-0 flex-1"

@@ -1,5 +1,5 @@
 import { Generado } from "@/design/icons";
-import type { Portada as TipoPortada } from "@/lib/db/tipos";
+import type { Portada as TipoPortada } from "@/lib/db/tipos-lectura";
 
 /**
  * Portada de una charla en 16:9: la imagen cargada, el primer cuadro de su primer reel

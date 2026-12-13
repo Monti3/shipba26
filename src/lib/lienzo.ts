@@ -1,7 +1,9 @@
+import {Intencion} from "@/core/dominio/visual";
 import { z } from "zod";
 import { puntosNuevos } from "@/core/dominio/novedad";
+import { estaCompleta, POLITICA_LEGADA, type PoliticaLienzo } from "@/core/dominio/politica";
 import { puedeCrecer, type Pieza } from "./piezas";
-import { estaCompleta, puedeAvanzar } from "./ritmo";
+import * as ritmo from "./ritmo";
 
 /* ------------------------------------------------------------------ */
 /* Lectura del director (LG-27)                                         */
@@ -23,9 +25,11 @@ export const TIPOS_RICOS: Tipo[] = ["proceso", "mecanismo", "comparacion", "dato
 export const CONFIANZA_MINIMA = 0.6;
 /** Ventanas seguidas que tiene que sostenerse la explicación antes de generar la slide rica. */
 export const VENTANAS_SEGUIDAS = 1;
-const PUNTOS_MAX = 4;
 
 export const LecturaSchema = z.object({
+  visual: Intencion.nullable().optional().catch(null),
+  /** Solo V2: qué clase de «nueva» es (paginar, otra idea, otro tema). Cualquier otra cosa se ignora. */
+  cambio: z.enum(["pagina", "idea", "tema"]).nullable().optional().catch(null),
   tema: z.string(),
   tipo: z.enum(TIPOS),
   accion: z.enum(["seguir", "ampliar", "nueva"]),
@@ -131,8 +135,8 @@ function siguienteRacha(previa: number, l: Lectura): number {
   return 0;
 }
 
-/** Con un 3D vivo entra más: cada punto nuevo se dibuja dentro de la escena. */
-const maximoDePuntos = (s: Slide) => (puedeCrecer(s) ? PUNTOS_MAX + 2 : PUNTOS_MAX);
+/** Con ritmo y un 3D vivo entra más: cada punto nuevo se dibuja dentro de la escena. */
+const maximoDePuntos = (s: Slide, p: PoliticaLienzo) => p.maxPuntos + (p.ritmo && puedeCrecer(s) ? 2 : 0);
 
 const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
 
@@ -141,12 +145,14 @@ const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
  * - «nueva» crea slide; «ampliar» hace crecer la actual (no la reemplaza); «seguir» no cambia nada visible.
  * - La slide rica solo se pide si la explicación es proceso/mecanismo/comparación con confianza ≥ 0,7
  *   durante VENTANAS_SEGUIDAS lecturas seguidas sobre la misma slide.
+ * - La política (legada por defecto; V2 solo en /vivo?motor=v2) decide cómo crecen los puntos.
  */
 export function aplicarLectura(
   previo: EstadoLienzo,
   l: Lectura,
   tMs: number,
   ventana: string,
+  p: PoliticaLienzo = POLITICA_LEGADA,
 ): ResultadoLectura {
   const actual = previo.actual ? previo.slides[previo.actual] : null;
 
@@ -160,8 +166,11 @@ export function aplicarLectura(
       tipo: l.tipo,
       titulo: l.titulo.trim() || "Idea",
       idea: l.idea.trim(),
-      // La ventana trae los últimos 45 s: lo que ya se vio en las slides anteriores no se repite.
-      puntos: puntosNuevos(l.puntos, previo.orden.slice(-4).flatMap((x) => textosDe(previo.slides[x]))).slice(0, PUNTOS_MAX),
+      // V2: la ventana trae los últimos 45 s; lo que ya se vio en las slides anteriores no se repite.
+      puntos: (p.filtrarRepetidos
+        ? puntosNuevos(l.puntos, previo.orden.slice(-4).flatMap((x) => textosDe(previo.slides[x])))
+        : l.puntos
+      ).slice(0, p.maxPuntos),
       dato: l.dato,
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
@@ -186,20 +195,34 @@ export function aplicarLectura(
   let slide: Slide = {
     ...actual,
     racha,
-    // El dibujo depende del tipo: no salta de uno a otro, salvo que la idea pase a pedir un visual.
-    tipo: !TIPOS_RICOS.includes(actual.tipo) && TIPOS_RICOS.includes(l.tipo) ? l.tipo : actual.tipo,
+    // V2: el dibujo depende del tipo; no salta de uno a otro, salvo que la idea pase a pedir un visual.
+    tipo: !p.tipoEstable || (!TIPOS_RICOS.includes(actual.tipo) && TIPOS_RICOS.includes(l.tipo)) ? l.tipo : actual.tipo,
     rica: { ...actual.rica, visualIdea: l.visual_idea ?? actual.rica.visualIdea },
     transcripcion: unirTranscripcion(actual.transcripcion, ventana),
   };
   let efecto: ResultadoLectura["efecto"] = "nada";
-  // Crecer es sumar algo: lo que ya está en pantalla no se reescribe con otras palabras.
-  const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, maximoDePuntos(actual) - actual.puntos.length));
-  const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
-  if (l.accion === "ampliar" && (agregados.length || traeDato)) {
+  if (l.accion === "ampliar" && p.ampliarSoloConNovedad) {
+    // V2: crecer es sumar algo; lo que ya está en pantalla no se reescribe con otras palabras.
+    const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, maximoDePuntos(actual, p) - actual.puntos.length));
+    const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
+    if (agregados.length || traeDato) {
+      slide = {
+        ...slide,
+        puntos: [...actual.puntos, ...agregados],
+        dato: traeDato ? l.dato : actual.dato,
+        versionBase: slide.versionBase + 1,
+        ampliaciones: slide.ampliaciones + 1,
+        actualizadaEnMs: tMs,
+      };
+      efecto = "ampliada";
+    }
+  } else if (l.accion === "ampliar") {
     slide = {
       ...slide,
-      puntos: [...actual.puntos, ...agregados],
-      dato: traeDato ? l.dato : actual.dato,
+      titulo: l.titulo.trim() || slide.titulo,
+      idea: l.idea.trim() || slide.idea,
+      puntos: l.puntos.length ? l.puntos.slice(0, p.maxPuntos) : slide.puntos,
+      dato: l.dato ?? slide.dato,
       versionBase: slide.versionBase + 1,
       ampliaciones: slide.ampliaciones + 1,
       actualizadaEnMs: tMs,
@@ -259,26 +282,45 @@ export function posiciones(estado: EstadoLienzo): Record<string, { x: number; y:
   return pos;
 }
 
-/** Resumen compacto para el director. */
-export function resumenParaIA(estado: EstadoLienzo, tMs: number) {
-  const actual = estado.actual ? estado.slides[estado.actual] : null;
-  const anteriores = estado.orden.filter((id) => id !== estado.actual).slice(-3);
-  const completa = !!actual && estaCompleta(actual, tMs, maximoDePuntos(actual));
-  const reciente = !!actual && !puedeAvanzar(actual, tMs);
-  return {
-    indicaciones: [
-      completa
-        ? "La slide actual está COMPLETA: «ampliar» no está disponible. Si lo nuevo dice algo con contenido, accion es «nueva» aunque siga el mismo tema o recorrido: la slide es sobre ESO que acaba de decir (un objeto, un hecho, una cifra, una comparación), con título propio y concreto. Solo si es relleno, «seguir»."
-        : actual && puedeCrecer(actual)
-          ? "Hay un modelo 3D en pantalla que crece en vivo. Si el speaker nombra otra parte, paso, causa o efecto de lo mismo, «ampliar»: cada punto nuevo se dibuja como una pieza, así que nombrá UNA cosa concreta que se pueda ver. «nueva» solo si arrancó otra idea con peso propio."
-        : reciente
+/** Indicaciones de V2 (Mateo, 3a0c391) para que la charla avance de slide en slide. */
+function indicacionesV2(completa: boolean) {
+  return [
+    completa
+      ? "La slide actual está COMPLETA: «ampliar» no está disponible. Si lo nuevo dice algo con contenido, accion es «nueva» aunque siga el mismo tema o recorrido: la slide es sobre ESO que acaba de decir (un objeto, un hecho, una cifra, una comparación), con título propio y concreto. Solo si es relleno, «seguir»."
+      : "Si lo nuevo presenta otro objeto, hecho o etapa con peso propio, es «nueva», aunque el recorrido sea el mismo.",
+    "En una slide «nueva», idea y puntos hablan solo de la idea nueva: no repitas nada de ya_mostrado.",
+    "Los puntos son contenido que el público se lleva. No anuncies la charla («vamos a hacer un recorrido», «en seis etapas», «empezamos por»).",
+    "tema es el asunto de lo que se explica AHORA («Motores», «Bacterias»), no el lugar, el año ni la apertura de la charla. Si el de la slide actual ya no describe lo nuevo, cambialo.",
+  ];
+}
+
+/** Con ritmo, lo que es parte de la misma idea se junta en una slide en vez de abrir otra. */
+function indicacionesConRitmo(actual: Slide | null, completa: boolean, tMs: number) {
+  const [, ...comunes] = indicacionesV2(completa);
+  return [
+    completa
+      ? indicacionesV2(true)[0]
+      : actual && puedeCrecer(actual)
+        ? "Hay un modelo 3D en pantalla que crece en vivo. Si el speaker nombra otra parte, paso, causa o efecto de lo mismo, «ampliar»: cada punto nuevo se dibuja como una pieza, así que nombrá UNA cosa concreta que se pueda ver. «nueva» solo si arrancó otra idea con peso propio."
+        : actual && !ritmo.puedeAvanzar(actual, tMs)
           ? "La slide actual recién apareció y el público la está leyendo. Si lo nuevo se relaciona, «ampliar»: sumalo como un punto concreto. «nueva» solo si cambió por completo de tema."
           : "Juntá en la slide actual lo que sea parte de la misma idea (pasos, partes, ventajas de una misma cosa), con «ampliar». «nueva» solo si arrancó otra idea con peso propio.",
-      "En una slide «nueva», idea y puntos hablan solo de la idea nueva: no repitas nada de ya_mostrado.",
-      "Los puntos son contenido que el público se lleva. No anuncies la charla («vamos a hacer un recorrido», «en seis etapas», «empezamos por»).",
-      "tema es el asunto de lo que se explica AHORA («Motores», «Bacterias»), no el lugar, el año ni la apertura de la charla. Si el de la slide actual ya no describe lo nuevo, cambialo.",
-    ],
-    ya_mostrado: anteriores.flatMap((id) => [estado.slides[id].idea, ...estado.slides[id].puntos]),
+    ...comunes,
+  ];
+}
+
+/** Resumen compacto para el director. Con la política legada es exactamente el de siempre. */
+export function resumenParaIA(estado: EstadoLienzo, tMs: number, p: PoliticaLienzo = POLITICA_LEGADA) {
+  const actual = estado.actual ? estado.slides[estado.actual] : null;
+  const anteriores = estado.orden.filter((id) => id !== estado.actual).slice(-3);
+  const completa = !!actual && (p.ritmo ? ritmo.estaCompleta(actual, tMs, maximoDePuntos(actual, p)) : estaCompleta(actual, tMs, p));
+  return {
+    ...(p.indicaciones
+      ? {
+          indicaciones: p.ritmo ? indicacionesConRitmo(actual, completa, tMs) : indicacionesV2(completa),
+          ya_mostrado: anteriores.flatMap((id) => [estado.slides[id].idea, ...estado.slides[id].puntos]),
+        }
+      : {}),
     temas: estado.temas,
     slides: estado.orden.slice(-12).map((id) => {
       const s = estado.slides[id];
@@ -297,7 +339,7 @@ export function resumenParaIA(estado: EstadoLienzo, tMs: number) {
           ya_pidio_visual_rico: actual.racha > 0,
           segundos_en_pantalla: Math.round((tMs - actual.creadaEnMs) / 1000),
           veces_ampliada: actual.ampliaciones,
-          completa,
+          ...(p.indicaciones ? { completa } : {}),
         }
       : null,
   };

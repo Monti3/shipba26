@@ -2,12 +2,13 @@
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
-import { memo, useEffect, useMemo } from "react";
+import { memo, useContext, useEffect, useMemo } from "react";
 import type { Brief } from "@/lib/brief";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import { SLIDE_H, SLIDE_W, type Slide } from "@/lib/lienzo";
 import { metricas } from "@/lib/metricas";
 import { cambiosDeRica } from "@/lib/piezas";
+import { PoliticaVisual } from "./estudio/politicaVisual";
 import { useMarcoVivo } from "./useMarcoVivo";
 
 export type DatosSlide = {
@@ -105,18 +106,20 @@ export function SlideVista({
   proyeccion = false,
 }: DatosSlide & { proyeccion?: boolean }) {
   const { rica } = slide;
+  const { v2 } = useContext(PoliticaVisual);
 
   // El documento se arma una sola vez; después la slide crece con `cambios`, sin recargarse.
-  const base = useMemo(() => htmlBase(slide), [slide]);
+  const base = useMemo(() => htmlBase(slide, v2), [slide, v2]);
+  const token = `${slide.id}:base:${slide.versionBase}`;
   const docBase = useMemo(
-    () => documentoSlide(base, paleta, `${slide.id}:base:0`),
+    () => documentoSlide(base, paleta, token, false, { kitPublico: v2 }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slide.id, paleta, fuenteLista],
+    [slide.id, paleta, fuenteLista, v2],
   );
-  const cambiosBase = useMemo(() => ({ lgBase: base }), [base]);
+  const cambiosBase = useMemo(() => ({ lgBase: base, lgToken: token }), [base, token]);
   const docRica = useMemo(
-    () => (rica.html ? documentoSlide(rica.html, paleta, `${slide.id}:rica:${rica.version}`) : null),
-    [rica.html, rica.version, slide.id, paleta],
+    () => (rica.html ? documentoSlide(rica.html, paleta, `${slide.id}:rica:${rica.version}`, false, { kitPublico: v2 }) : null),
+    [rica.html, rica.version, slide.id, paleta, v2],
   );
   const ricaVisible = rica.estado === "lista";
   useEffect(() => {

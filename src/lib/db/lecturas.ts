@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { clienteLectura } from "./cliente";
+import { clienteLectura } from "./cliente-lectura";
 import { charlaDemo, charlasDemo, esIdDemo, modoDemo, reelDemo, reelsDemo, type ModoDemo } from "./demo";
 import { portadaDe } from "./portada";
 import {
@@ -16,7 +16,7 @@ import {
   type Perfil,
   type ReelDelFeed,
   type ReelPublicado,
-} from "./tipos";
+} from "./tipos-lectura";
 
 /**
  * Lecturas de lo publicado para la app del oyente (feed de reels, charlas, una charla).

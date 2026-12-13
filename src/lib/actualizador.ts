@@ -2,6 +2,7 @@
  * Corre dentro del iframe de la slide. Recibe cambios del padre sin recargar el documento:
  * - `lgBase`: el HTML nuevo de la slide base. Lo que ya estaba se queda (y se desliza a su
  *   lugar nuevo con las transiciones CSS); solo entra animado lo que se agregó.
+ *   Con `lgToken`, avisa «listo» de esa versión (el laboratorio mide así cuánto tarda en verse).
  * - `lgSuma`: frases que la charla sumó después de pedir la slide interactiva.
  * - `lgPiezas`: lo mismo, dibujado: cada pieza se agrega una sola vez a la escena 3D viva.
  * Va como texto porque el iframe está aislado y no puede importar nada de la app.
@@ -35,7 +36,8 @@ var crecer=function(p){if(puestas[p.id])return;puestas[p.id]=1;var s=document.cr
 s.textContent='import{crecer}from"lg-kit";crecer('+JSON.stringify(p.id)+',async function(LG,esc,THREE,caja){\\n'+p.codigo+'\\n});\\n//# sourceURL=lg-pieza-'+p.id+'.js';
 document.body.appendChild(s)};
 addEventListener("message",function(e){if(e.source!==parent||!e.data)return;
-if(typeof e.data.lgBase==="string"){var t=document.createElement("template");t.innerHTML=e.data.lgBase;hijos(document.getElementById("slide"),t.content)}
+if(typeof e.data.lgBase==="string"){var t=document.createElement("template");t.innerHTML=e.data.lgBase;hijos(document.getElementById("slide"),t.content);
+var k=e.data.lgToken;if(k&&k!==window.__lgToken){window.__lgToken=k;requestAnimationFrame(function(){requestAnimationFrame(function(){__lgAvisar("listo")})})}}
 if(Array.isArray(e.data.lgSuma))sumar(e.data.lgSuma);
 if(Array.isArray(e.data.lgPiezas))e.data.lgPiezas.forEach(crecer)});
 })();`;

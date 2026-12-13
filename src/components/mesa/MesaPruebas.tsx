@@ -45,9 +45,6 @@ type Props = {
   alJson: (f: File | undefined) => void;
   alTranscribir: () => void;
   alMicro: () => void;
-  /** Una charla de YouTube que suena en esta pestaña y se escucha en vivo. */
-  youtube: ReactNode;
-  oyendoVideo: boolean;
   alDescargar: () => void;
 
   /* Reproducción */
@@ -70,6 +67,16 @@ type Props = {
   brief: Brief;
   alBrief: (b: Brief) => void;
 
+  /* Solo el ensayo V2 (/vivo?motor=v2): fuente YouTube y micrófono del navegador. El estudio no los pasa. */
+  ensayo?: {
+    /** Formulario de YouTube (el iframe vive en el escenario: plegar la mesa no lo desmonta). */
+    youtube: ReactNode;
+    /** Hay una fuente en uso: las demás quedan deshabilitadas. */
+    ocupada: boolean;
+    /** El micrófono del ensayo usa el reconocimiento de Chrome, no Whisper. */
+    microNavegador: boolean;
+  };
+
   /* Métricas y registro */
   ultima: MetricaLectura | null;
   promedioMs: number;
@@ -79,7 +86,7 @@ type Props = {
   logs: LogMesa[];
 };
 
-type Origen = "demo" | "audio" | "json" | "micro" | "youtube";
+type Origen = "youtube" | "demo" | "audio" | "json" | "micro";
 
 /* ---------------- formato ---------------- */
 
@@ -243,12 +250,12 @@ const MOTORES_MICRO: { valor: MotorVoz; texto: string; titulo: string }[] = [
 /* ---------------- la mesa ---------------- */
 
 export function MesaPruebas(p: Props) {
-  const [origenElegido, setOrigen] = useState<Origen>("demo");
+  const [origenElegido, setOrigen] = useState<Origen>(p.ensayo ? "youtube" : "demo");
   const enMicro = p.micro !== "inactivo";
   const origen: Origen = enMicro ? "micro" : origenElegido;
   const hay = p.segmentos != null;
   const formato = useFormatoReel();
-  const ocupada = p.transcribiendo || enMicro || p.oyendoVideo;
+  const ocupada = p.transcribiendo || enMicro || Boolean(p.ensayo?.ocupada);
   // Una sola acción blanca: cargar la fuente mientras no hay transcripción; después manda el play.
   const tonoFuente: Tono = hay ? "secundario" : "primario";
 
@@ -293,15 +300,17 @@ export function MesaPruebas(p: Props) {
               deshabilitado={ocupada}
               alCambiar={setOrigen}
               opciones={[
+                ...(p.ensayo ? [{ valor: "youtube" as const, texto: "YouTube" }] : []),
                 { valor: "demo", texto: "Demo" },
                 { valor: "audio", texto: "Audio" },
                 { valor: "json", texto: "JSON" },
                 { valor: "micro", texto: "Micrófono" },
-                { valor: "youtube", texto: "YouTube" },
               ]}
             />
 
             <div className="mt-3 space-y-2.5">
+              {origen === "youtube" && p.ensayo?.youtube}
+
               {origen === "demo" && (
                 <div className="flex items-center gap-3">
                   <Ayuda>Charla grabada con audio, transcripción y brief. No gasta transcripción.</Ayuda>
@@ -357,9 +366,22 @@ export function MesaPruebas(p: Props) {
                 </div>
               )}
 
-              {origen === "youtube" && p.youtube}
+              {origen === "micro" && p.ensayo?.microNavegador && (
+                <>
+                  <button
+                    type="button"
+                    className={boton(enMicro ? "secundario" : tonoFuente, "w-full")}
+                    disabled={(p.ensayo.ocupada && !enMicro) || p.micro === "fin"}
+                    onClick={p.alMicro}
+                  >
+                    {p.micro === "activo" ? <span className="punto-vivo" data-late /> : <Microfono size={15} />}
+                    {p.micro === "activo" ? "Detener micrófono" : p.micro === "fin" ? "Terminando…" : "Escuchar el micrófono"}
+                  </button>
+                  <Ayuda>Reconocimiento de Chrome. Se pide permiso recién al tocar. Nada se transmite.</Ayuda>
+                </>
+              )}
 
-              {origen === "micro" && (
+              {origen === "micro" && !p.ensayo?.microNavegador && (
                 <>
                   <Segmentado<MotorVoz>
                     etiqueta="Motor de transcripción"

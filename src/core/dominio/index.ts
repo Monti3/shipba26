@@ -1,4 +1,5 @@
 /** Dominio de LiveGuide: contratos (Zod) y reglas puras. Sin React, sin red, sin DOM. */
+export * from "./archivo";
 export * from "./brief";
 export * from "./cadencia";
 export * from "./escucha";

@@ -1,5 +1,5 @@
 import { RICA_2D, RICA_CAUSA, RICA_COMPARACION, RICA_METAFORA, RICA_PROCESO, RICA_PROPORCION } from "@/lib/ejemplos-ricas";
-import type { Charla, CharlaCompleta, CharlaResumen, Perfil, ReelDelFeed, ReelPublicado, SlidePublicada } from "./tipos";
+import type { Charla, CharlaCompleta, CharlaResumen, Perfil, ReelDelFeed, ReelPublicado, SlidePublicada } from "./tipos-lectura";
 import { portadaDe } from "./portada";
 
 /**

@@ -53,6 +53,7 @@ Cuatro capas. Las dependencias van **siempre hacia abajo**; ESLint lo hace cumpl
 | `dominio/cadencia` | cuándo le toca leer al director y qué ventana manda | hacer el pedido |
 | `dominio/reel` | `Reel` (datos, sin el video) | tocar `Blob` |
 | `dominio/sesion` | `Sesion`, código de sala, `Charla` (documento publicable, versionado) | — |
+| `dominio/presentacion` | modo presentación: mensajes estudio ↔ ventana de proyección, qué slide se proyecta (←/→), qué pantalla proponer | conocer ventanas ni pantallas reales |
 | `dominio/protocolo` | eventos al público, versión, `aCable` / `deCable`, qué sale del estudio | conocer Supabase |
 | `dominio/metricas` | latencias por etapa y su resumen | — |
 | `store.ts` | cola de eventos, suscripción, efectos | conocer el dominio |
@@ -147,6 +148,7 @@ sesion.destruir();                         // al desmontar
 - *ElevenLabs Scribe*: `adaptadores/voz-scribe.ts` que implemente `ReconocedorDeVoz`. Nada más.
 - *Publicar la charla (LG-29)*: `charlaDe(estado)` ya arma el documento `Charla`. Falta el puerto `AlmacenDeCharlas { guardar(charla), leer(codigo) }` y su adaptador de Supabase; con eso el que entra tarde deja de depender de la pestaña del speaker.
 - *reCamera (LG-33)*: otra implementación de `GrabadorDeReels`.
+- *Modo presentación*: `P` en el estudio abre «¿Dónde presentamos?». Con Chrome o Edge (Windows y macOS) lista las pantallas (`adaptadores/pantallas.ts`, Window Management API) y abre `/vivo/presentacion` ya ubicada en la elegida; sin la API (Safari, Firefox) abre una ventana aparte y explica el atajo de cada sistema. Estudio y proyección se hablan por `BroadcastChannel` (`adaptadores/canal-presentacion.ts`) con los mensajes de `dominio/presentacion`, validados al llegar. La slide elegida con ←/→ es estado visual del estudio (`usePresentacion`), no entra al store.
 
 ## 6. Plan de migración
 

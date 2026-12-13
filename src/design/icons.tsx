@@ -69,6 +69,13 @@ export const Slide = (p: IconProps) => (
     <path d="M8 21h8M12 17v4" />
   </Base>
 );
+/** Modo presentación: una pantalla con la slide en marcha. */
+export const Presentar = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="3" y="4.5" width="18" height="12" rx="2" />
+    <path d="M10.5 8.25v4.5l3.75-2.25zM9 20.5h6M12 16.5v4" />
+  </Base>
+);
 export const Reel = (p: IconProps) => (
   <Base {...p}>
     <rect x="7" y="3" width="10" height="18" rx="2" />

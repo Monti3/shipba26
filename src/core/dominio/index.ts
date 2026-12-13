@@ -5,6 +5,7 @@ export * from "./escucha";
 export * from "./lectura";
 export * from "./lienzo";
 export * from "./metricas";
+export * from "./presentacion";
 export * from "./protocolo";
 export * from "./reel";
 export * from "./segmento";

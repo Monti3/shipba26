@@ -89,7 +89,8 @@ export function SlideVista({
   parcial,
   fuenteLista,
   proyeccion = false,
-}: DatosSlide & { proyeccion?: boolean }) {
+  aSangre = false,
+}: DatosSlide & { proyeccion?: boolean; aSangre?: boolean }) {
   const { rica } = slide;
 
   const docBase = useMemo(
@@ -113,12 +114,14 @@ export function SlideVista({
         initial={{ opacity: 0, scale: 0.94, y: 24 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className={`absolute inset-0 overflow-hidden rounded-[18px] bg-[var(--lg-tinta)] ${
+        className={`absolute inset-0 overflow-hidden bg-[var(--lg-tinta)] ${aSangre ? "" : "rounded-[18px]"} ${
           interactiva ? "nodrag nopan nowheel" : ""
         }`}
         style={{
-          boxShadow: proyeccion
-            ? "0 0 0 1px rgba(245,244,242,.10)"
+          boxShadow: aSangre
+            ? "none"
+            : proyeccion
+              ? "0 0 0 1px rgba(245,244,242,.10)"
             : actual
               ? "0 0 0 1px rgb(212 255 58 / .45), 0 30px 80px -30px rgb(0 0 0 / .7)"
               : "0 0 0 1px rgba(245,244,242,.12)",

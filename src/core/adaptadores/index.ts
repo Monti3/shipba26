@@ -8,10 +8,12 @@ import { crearMotorHttp, crearMotorSimulado } from "./motor-http";
 import { azarDelSistema, relojDelSistema } from "./reloj";
 import { crearVozNavegador } from "./voz-navegador";
 
+export * from "./canal-presentacion";
 export * from "./canal-supabase";
 export * from "./clips-supabase";
 export * from "./grabador-navegador";
 export * from "./motor-http";
+export * from "./pantallas";
 export * from "./reloj";
 export * from "./voz-navegador";
 

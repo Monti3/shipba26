@@ -466,7 +466,10 @@ export function Prototipo() {
   const alElegirJson = async (f: File | undefined) => {
     if (!f) return;
     try {
-      cargarTranscripcion(segmentosDesdeJson(JSON.parse(await f.text())), f.name);
+      const segs = segmentosDesdeJson(JSON.parse(await f.text()));
+      if (!segs.length) throw new Error("no trae texto para reproducir (esperaba segmentos con «text» o «summary»)");
+      cargarTranscripcion(segs, f.name);
+      log(`JSON cargado: ${segs.length} segmentos · ${Math.round((segs.at(-1)?.endMs ?? 0) / 1000)} s. Tocá «Reproducir».`);
     } catch (e) {
       log(`JSON inválido: ${(e as Error).message}`, "error");
     }

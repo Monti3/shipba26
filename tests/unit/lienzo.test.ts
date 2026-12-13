@@ -247,8 +247,8 @@ describe("resumenParaIA", () => {
   it("avisa que la slide está completa para que la charla avance", () => {
     const { estado } = aplicar([lectura()]);
     expect(resumenParaIA(estado, 10_000).actual?.completa).toBe(false);
-    expect(resumenParaIA(estado, 27_000).actual?.completa).toBe(true);
-    expect(resumenParaIA(estado, 27_000).indicaciones[0]).toContain("COMPLETA");
+    expect(resumenParaIA(estado, 32_000).actual?.completa).toBe(true);
+    expect(resumenParaIA(estado, 32_000).indicaciones[0]).toContain("COMPLETA");
   });
 
   it("manda solo las últimas 12 slides y el detalle de la actual", () => {

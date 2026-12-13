@@ -1,3 +1,4 @@
+import { ACTUALIZADOR } from "./actualizador";
 import type { Brief } from "./brief";
 import { boceto, BOCETO_CSS } from "./boceto";
 import type { Slide } from "./lienzo";
@@ -101,6 +102,7 @@ function __lgAvisar(t,d){try{parent.postMessage({lg:true,token:window.__lgToken,
 addEventListener("error",function(e){var m=e.message||(e.target&&e.target.src?"no cargó "+e.target.src:"error");if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}},true);
 addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
 addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},${previa ? 150 : 400})});
+${ACTUALIZADOR}
 </script>
 <script type="importmap">${importmap}</script>
 <style>${fuente}

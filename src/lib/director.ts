@@ -1,6 +1,7 @@
 import type { Brief } from "./brief";
 import { resumenParaIA, type EstadoLienzo, type Lectura } from "./lienzo";
 import { metricas } from "./metricas";
+import { conRitmo } from "./ritmo";
 import type { Segmento } from "./segmento";
 import { leerSimulado } from "./simulado";
 
@@ -145,7 +146,7 @@ export class Director {
           cacheLeidos: r.cache?.leidos ?? null,
           esperaHablaMs: Math.round(esperaHablaMs),
         },
-        () => this.deps.aplicar(lectura, ventana, tMs),
+        () => this.deps.aplicar(conRitmo(this.deps.lienzo(), lectura, tMs), ventana, tMs),
       );
       this.deps.alMedir({ ms, hastaMs: tMs, lectura, servidorMs: r.ms, modelo: r.modelo, proveedor: r.proveedor });
     } catch (e) {

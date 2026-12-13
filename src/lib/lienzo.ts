@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { puntosNuevos } from "@/core/dominio/novedad";
+import { estaCompleta, puedeAvanzar } from "./ritmo";
 
 /* ------------------------------------------------------------------ */
 /* Lectura del director (LG-27)                                         */
@@ -21,10 +22,6 @@ export const TIPOS_RICOS: Tipo[] = ["proceso", "mecanismo", "comparacion", "dato
 export const CONFIANZA_MINIMA = 0.6;
 /** Ventanas seguidas que tiene que sostenerse la explicación antes de generar la slide rica. */
 export const VENTANAS_SEGUIDAS = 1;
-/** Una slide está completa a los 25 s, o antes si ya creció dos veces: lo que sigue pide otra. */
-const COMPLETA_S = 25;
-const COMPLETA_CRECIDA_S = 14;
-const AMPLIACIONES_MAX = 2;
 const PUNTOS_MAX = 4;
 
 export const LecturaSchema = z.object({
@@ -131,11 +128,6 @@ function siguienteRacha(previa: number, l: Lectura): number {
 }
 
 const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
-
-function estaCompleta(s: Slide, tMs: number): boolean {
-  const segundos = (tMs - s.creadaEnMs) / 1000;
-  return segundos >= COMPLETA_S || (s.ampliaciones >= AMPLIACIONES_MAX && segundos >= COMPLETA_CRECIDA_S);
-}
 
 /**
  * Aplica una lectura del director. Reglas de LG-27:
@@ -264,12 +256,15 @@ export function posiciones(estado: EstadoLienzo): Record<string, { x: number; y:
 export function resumenParaIA(estado: EstadoLienzo, tMs: number) {
   const actual = estado.actual ? estado.slides[estado.actual] : null;
   const anteriores = estado.orden.filter((id) => id !== estado.actual).slice(-3);
-  const completa = !!actual && estaCompleta(actual, tMs);
+  const completa = !!actual && estaCompleta(actual, tMs, PUNTOS_MAX);
+  const reciente = !!actual && !puedeAvanzar(actual, tMs);
   return {
     indicaciones: [
       completa
         ? "La slide actual está COMPLETA: «ampliar» no está disponible. Si lo nuevo dice algo con contenido, accion es «nueva» aunque siga el mismo tema o recorrido: la slide es sobre ESO que acaba de decir (un objeto, un hecho, una cifra, una comparación), con título propio y concreto. Solo si es relleno, «seguir»."
-        : "Si lo nuevo presenta otro objeto, hecho o etapa con peso propio, es «nueva», aunque el recorrido sea el mismo.",
+        : reciente
+          ? "La slide actual recién apareció y el público la está leyendo. Si lo nuevo se relaciona, «ampliar»: sumalo como un punto concreto. «nueva» solo si cambió por completo de tema."
+          : "Juntá en la slide actual lo que sea parte de la misma idea (pasos, partes, ventajas de una misma cosa), con «ampliar». «nueva» solo si arrancó otra idea con peso propio.",
       "En una slide «nueva», idea y puntos hablan solo de la idea nueva: no repitas nada de ya_mostrado.",
       "Los puntos son contenido que el público se lleva. No anuncies la charla («vamos a hacer un recorrido», «en seis etapas», «empezamos por»).",
       "tema es el asunto de lo que se explica AHORA («Motores», «Bacterias»), no el lugar, el año ni la apertura de la charla. Si el de la slide actual ya no describe lo nuevo, cambialo.",

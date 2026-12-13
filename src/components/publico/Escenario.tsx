@@ -6,6 +6,7 @@ import { Generado } from "@/design/icons";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import type { Slide } from "@/lib/lienzo";
 import type { LienzoPublico, SlidePublica, Subtitulo } from "@/lib/publico";
+import { useMarcoVivo } from "../useMarcoVivo";
 import { Cerrar, Expandir, Girar } from "./iconos";
 
 type Paleta = LienzoPublico["paleta"];
@@ -16,19 +17,23 @@ const armandoRica = (s: SlidePublica) => s.rica.estado === "generando" || s.rica
 /** Documento aislado de la slide (el mismo que ve el estudio): la rica si está lista, si no la base. */
 function useDocumento(slide: SlidePublica, paleta: Paleta, fuente: boolean, forzarBase = false) {
   const rica = !forzarBase && ricaLista(slide);
+  const base = useMemo(() => (rica ? "" : htmlBase(slide as unknown as Slide)), [rica, slide]);
+  // La base crece sin recargarse: lo nuevo viaja en `cambios`.
+  const cambios = useMemo(() => (rica ? null : { lgBase: base }), [rica, base]);
   const doc = useMemo(
     () =>
       rica
         ? documentoSlide(slide.rica.html!, paleta, `${slide.id}:rica:${slide.rica.version}`)
-        : documentoSlide(htmlBase(slide as unknown as Slide), paleta, `${slide.id}:base:${slide.versionBase}`),
+        : documentoSlide(base, paleta, `${slide.id}:base:0`),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slide.id, slide.versionBase, slide.rica.version, rica, paleta, fuente],
+    [slide.id, slide.rica.version, rica, paleta, fuente],
   );
-  return { doc, clave: `${slide.id}-${rica ? `r${slide.rica.version}` : `b${slide.versionBase}`}` };
+  return { doc, cambios, clave: `${slide.id}-${rica ? `r${slide.rica.version}` : "b"}` };
 }
 
 /** iframe de 1280×720 que entra entero en su caja (contain), centrado. Tocable. */
-const Marco = memo(function Marco({ doc, clave, titulo }: { doc: string; clave: string; titulo: string }) {
+const Marco = memo(function Marco({ doc, clave, titulo, cambios }: { doc: string; clave: string; titulo: string; cambios: object | null }) {
+  const { marco, alCargar } = useMarcoVivo(cambios);
   const caja = useRef<HTMLDivElement>(null);
   const [esc, setEsc] = useState(0);
   const [cargado, setCargado] = useState(false);
@@ -47,7 +52,11 @@ const Marco = memo(function Marco({ doc, clave, titulo }: { doc: string; clave: 
           title={titulo}
           srcDoc={doc}
           sandbox="allow-scripts"
-          onLoad={() => setCargado(true)}
+          ref={marco}
+          onLoad={() => {
+            setCargado(true);
+            alCargar();
+          }}
           className="absolute top-1/2 left-1/2 border-0 transition-opacity duration-500"
           style={{
             width: 1280,
@@ -84,7 +93,7 @@ export function SlideVertical({
   alExpandir: () => void;
 }) {
   const rica = ricaLista(slide);
-  const { doc, clave } = useDocumento(slide, paleta, fuente);
+  const { doc, clave, cambios } = useDocumento(slide, paleta, fuente);
   const tituloLargo = slide.titulo.length > 42;
   return (
     <div
@@ -120,7 +129,7 @@ export function SlideVertical({
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
             className="relative -mx-6 mt-5 aspect-video shrink-0"
           >
-            <Marco doc={doc} clave={clave} titulo={`${slide.titulo} (interactiva)`} />
+            <Marco doc={doc} clave={clave} cambios={cambios} titulo={`${slide.titulo} (interactiva)`} />
             <button
               type="button"
               onClick={alExpandir}
@@ -229,7 +238,7 @@ export function Inmersivo({
   alCerrar?: () => void;
 }) {
   const { w, h } = useTamano();
-  const { doc, clave } = useDocumento(slide, paleta, fuente);
+  const { doc, clave, cambios } = useDocumento(slide, paleta, fuente);
   const girar = h > w;
   const ancho = girar ? h : w;
   const alto = girar ? w : h;
@@ -248,7 +257,7 @@ export function Inmersivo({
         className="absolute top-1/2 left-1/2"
         style={{ width: ancho, height: alto, transform: `translate(-50%, -50%) rotate(${girar ? 90 : 0}deg)` }}
       >
-        <Marco doc={doc} clave={clave} titulo={slide.titulo} />
+        <Marco doc={doc} clave={clave} cambios={cambios} titulo={slide.titulo} />
 
         <div className="pointer-events-none absolute top-4 right-4 flex items-center gap-2">
           <div className="pointer-events-auto">{arriba}</div>

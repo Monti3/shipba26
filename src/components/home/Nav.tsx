@@ -104,7 +104,7 @@ export function Nav() {
             <Link href="/vivo" className="boton boton-g w-full">
               Dar una charla
             </Link>
-            <p className="dato pt-2 text-center text-tinta-3">Dar una charla: desde la compu, con Chrome</p>
+            <p className="dato pt-2 text-center text-tinta-3">Dar una charla: desde la compu o el celular</p>
           </div>
         </div>
       )}

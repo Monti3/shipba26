@@ -46,6 +46,7 @@ export const colores = {
 export function color(c) {
   if (c instanceof THREE.Color) return c;
   if (typeof c === "string" && c in colores) return colores[c];
+  if (typeof c === "string" && c.toLowerCase() in REALES) return new THREE.Color(REALES[c.toLowerCase()]);
   try { return new THREE.Color(c ?? colores.acento); } catch { return colores.acento; }
 }
 const css = (c) => "#" + color(c).getHexString();
@@ -394,14 +395,14 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
   const camera = new THREE.PerspectiveCamera(38, ancho / alto, 0.05, 200);
   camera.position.set(...camara);
 
-  scene.add(new THREE.HemisphereLight(0xe8f4ff, colores.hondo, 0.9));
+  scene.add(new THREE.HemisphereLight(0xf4f7ff, 0x1a1c22, 0.85));
   const llave = new THREE.DirectionalLight(0xffffff, 2.4);
   llave.position.set(4, 7, 5);
   scene.add(llave);
-  const contra = new THREE.DirectionalLight(colores.cian, 2.2);
+  const contra = new THREE.DirectionalLight(0xdfe8ff, 1.6);
   contra.position.set(-5, 2, -5);
   scene.add(contra);
-  const relleno = new THREE.PointLight(colores.menta, 14, 30);
+  const relleno = new THREE.PointLight(0xfff4e6, 10, 30);
   relleno.position.set(-4, -2, 4);
   scene.add(relleno);
 
@@ -1041,7 +1042,232 @@ export function onda(esc, pos = [0, 0, 0], { color: c = "acento", radio = 1.6, p
   return { disparar: () => { t0 = ahora; } };
 }
 
+/* ---------------- el mundo con sus colores reales ---------------- */
+
+/**
+ * Colores de las cosas como son. LG.color('marte'), LG.material('oro'), LG.pieza('esfera', { color: 'sangre' }).
+ * La paleta Ácido es de la interfaz; lo que existe en el mundo se pinta con su color.
+ */
+export const REALES = {
+  sol: "#FFB22E", fuego: "#FF6A1A", llama: "#FFC247", lava: "#FF3D00", brasa: "#C2280C",
+  mercurio: "#9C9690", venus: "#E8C98A", tierra: "#2F6FB5", marte: "#C1440E", jupiter: "#C9A27A", saturno: "#E3CF9B",
+  urano: "#9FDCE0", neptuno: "#3B5BDB", luna: "#CFCCC4", pluton: "#C8B49A", estrella: "#FFF4D6",
+  oceano: "#1F5FA8", agua: "#3AA0E0", hielo: "#D6F1FF", nieve: "#F7FBFF", nube: "#F2F4F7", cielo: "#8EC9FF", noche: "#0B1530",
+  hoja: "#3FA34D", pasto: "#5BAA3A", bosque: "#1F6B3A", madera: "#8B5A2B", corteza: "#5C3B1E", suelo: "#7A5230", arena: "#E2C58F", roca: "#7D7A75", barro: "#5E4128",
+  sangre: "#A4161A", piel: "#E0AC8A", hueso: "#EDE6D6", musculo: "#B23A3A", neurona: "#F2C14E", celula: "#F28BA8", adn: "#5DADE2",
+  oro: "#D4AF37", plata: "#C0C0C8", cobre: "#B87333", hierro: "#6E6E73", acero: "#A7ADB5", silicio: "#4A5568", vidrio_real: "#CFE8F0",
+  electricidad: "#7FD4FF", luz: "#FFF6CC", oxigeno: "#E74C3C", hidrogeno: "#F5F5F5", carbono: "#2D2D2D", nitrogeno: "#3D7BD9",
+  dinero: "#2E8B57", alerta: "#FF4D6D", ok: "#2ECC71",
+};
+
+const _texturas = new Map();
+/** Ruido suave (value noise fractal) en [0,1], determinístico. */
+function _ruido(x, y, sem = 1) {
+  const h = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7 + sem * 74.7) * 43758.5453; return n - Math.floor(n); };
+  let v = 0, a = 0.5, f = 1;
+  for (let o = 0; o < 5; o++) {
+    const xi = Math.floor(x * f), yi = Math.floor(y * f), xf = x * f - xi, yf = y * f - yi;
+    const u = xf * xf * (3 - 2 * xf), w = yf * yf * (3 - 2 * yf);
+    const a1 = h(xi, yi), b1 = h(xi + 1, yi), c1 = h(xi, yi + 1), d1 = h(xi + 1, yi + 1);
+    v += a * (a1 + (b1 - a1) * u + (c1 - a1) * w + (a1 - b1 - c1 + d1) * u * w);
+    a *= 0.5; f *= 2;
+  }
+  return v;
+}
+const _mezcla = (c1, c2, t) => c1.map((v, i) => v + (c2[i] - v) * Math.min(1, Math.max(0, t)));
+const _rgb = (hex) => { const c = new THREE.Color(hex); return [c.r * 255, c.g * 255, c.b * 255]; };
+
+/**
+ * Textura generada (sin red): 'sol' | 'marte' | 'luna' | 'tierra' | 'jupiter' | 'venus' | 'madera' | 'roca' | 'agua' | 'lava' | 'nube'.
+ * LG.textura('marte') → THREE.Texture para usar como map de un material.
+ */
+export function textura(nombre = "roca", { tam = 256 } = {}) {
+  const clave = nombre + tam;
+  if (_texturas.has(clave)) return _texturas.get(clave);
+  const W = tam * 2, H = tam;
+  const lienzo = document.createElement("canvas");
+  lienzo.width = W; lienzo.height = H;
+  const g = lienzo.getContext("2d");
+  const img = g.createImageData(W, H);
+  const P = {
+    marte: (u, v, n, m) => _mezcla(_mezcla(_rgb("#8E2F0B"), _rgb("#D2622B"), n * 1.4 - 0.2), _rgb("#F3D6C2"), Math.abs(v - 0.5) > 0.44 ? 0.9 : m > 0.78 ? 0.25 : 0),
+    luna: (u, v, n, m) => _mezcla(_rgb("#6F6C68"), _rgb("#E4E1DA"), n * 1.3 - 0.15 - (m > 0.72 ? 0.35 : 0)),
+    tierra: (u, v, n, m) => {
+      const polo = Math.abs(v - 0.5) > 0.42;
+      const base = n > 0.52 ? _mezcla(_rgb("#2F7D32"), _rgb("#B59B6A"), (n - 0.52) * 4) : _mezcla(_rgb("#0B3D7A"), _rgb("#2F6FB5"), n * 1.6);
+      const conNube = _mezcla(base, _rgb("#FFFFFF"), m > 0.62 ? (m - 0.62) * 2.6 : 0);
+      return polo ? _rgb("#F4F8FB") : conNube;
+    },
+    sol: (u, v, n, m) => _mezcla(_mezcla(_rgb("#F07A12"), _rgb("#FFC83D"), n * 1.5 - 0.15), _rgb("#FFF6C2"), m > 0.66 ? (m - 0.66) * 3 : 0),
+    lava: (u, v, n, m) => _mezcla(_rgb("#2A0A05"), _rgb("#FF5A0A"), Math.pow(m, 3) * 3),
+    jupiter: (u, v, n) => { const b = Math.sin(v * 38 + n * 3) * 0.5 + 0.5; return _mezcla(_mezcla(_rgb("#A86F45"), _rgb("#EBDCC0"), b), _rgb("#C24E2E"), Math.hypot(u - 0.7, (v - 0.62) * 2) < 0.04 ? 0.8 : 0); },
+    venus: (u, v, n) => _mezcla(_rgb("#B98A4C"), _rgb("#F1DDA8"), Math.sin(v * 12 + n * 6) * 0.25 + n),
+    madera: (u, v, n) => _mezcla(_rgb("#5C3B1E"), _rgb("#A9733E"), Math.sin((v * 30 + n * 6) * 2) * 0.5 + 0.5),
+    roca: (u, v, n, m) => _mezcla(_rgb("#4D4A46"), _rgb("#9C978F"), n * 1.2 + (m - 0.5) * 0.3),
+    agua: (u, v, n, m) => _mezcla(_rgb("#0E4C8A"), _rgb("#5FC3F0"), n * 0.9 + Math.sin(u * 60 + n * 8) * 0.08),
+    nube: (u, v, n, m) => _mezcla(_rgb("#C9D2DD"), _rgb("#FFFFFF"), n * 1.4 - 0.1),
+  };
+  const pintar = P[nombre] ?? P.roca;
+  const sem = [...nombre].reduce((a, c) => a + c.charCodeAt(0), 0);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = x / W, v = y / H;
+    // Ruido envuelto en el cilindro: la costura del meridiano no se nota.
+    const ang = u * Math.PI * 2;
+    const n = _ruido(Math.cos(ang) * 1.6 + 4, Math.sin(ang) * 1.6 + v * 3.2, sem);
+    const m = _ruido(Math.cos(ang) * 4 + 9, Math.sin(ang) * 4 + v * 8, sem + 3);
+    const [r, gg, b] = pintar(u, v, n, m);
+    const i = (y * W + x) * 4;
+    img.data[i] = r; img.data[i + 1] = gg; img.data[i + 2] = b; img.data[i + 3] = 255;
+  }
+  // Cráteres de la luna: aros claros con centro oscuro.
+  g.putImageData(img, 0, 0);
+  if (nombre === "luna" || nombre === "marte") {
+    for (let k = 0; k < (nombre === "luna" ? 46 : 14); k++) {
+      const x = (Math.sin(k * 12.9898) * 0.5 + 0.5) * W, y = (Math.sin(k * 78.233) * 0.5 + 0.5) * H * 0.8 + H * 0.1, r = 3 + (Math.sin(k * 3.7) * 0.5 + 0.5) * (nombre === "luna" ? 14 : 8);
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = "rgba(40,38,36,0.28)"; g.fill();
+      g.lineWidth = 1.2; g.strokeStyle = "rgba(255,255,250,0.22)"; g.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(lienzo);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  _texturas.set(clave, t);
+  return t;
+}
+
+/** Halo radial (luz que se derrama), como sprite aditivo. */
+function _halo(c, escala) {
+  const l = document.createElement("canvas");
+  l.width = l.height = 128;
+  const g = l.getContext("2d");
+  const col = new THREE.Color(color(c));
+  const rgb = `${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)}`;
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(0.25, `rgba(${rgb},0.45)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(l);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  sp.scale.setScalar(escala);
+  return sp;
+}
+
+/**
+ * Fuego vivo sobre un objeto: halo que respira, brillo que titila y brasas que suben.
+ * LG.fuego(esc, objeto, { color: 'fuego', intensidad: 1 }) — sirve para el sol, una vela, una explosión, calor.
+ */
+export function fuego(esc, objeto, { color: c = "fuego", intensidad = 1, brasas = true } = {}) {
+  const caja = new THREE.Box3().setFromObject(objeto);
+  const r = Math.max(0.2, caja.getSize(new THREE.Vector3()).length() / 2);
+  const halo = _halo(c, r * 3.2);
+  const halo2 = _halo("llama", r * 2.2);
+  objeto.add(halo, halo2);
+  const luz = new THREE.PointLight(color(c), 18 * intensidad, r * 14, 1.6);
+  objeto.add(luz);
+  let pts = null;
+  if (brasas) {
+    const N = 90;
+    const pos = new Float32Array(N * 3), vida = new Float32Array(N);
+    for (let i = 0; i < N; i++) vida[i] = Math.random();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: color("llama"), size: r * 0.07, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    objeto.add(pts);
+    pts.userData = { vida, N, lgDecorado: true };
+  }
+  esc.cada((t, dt) => {
+    const f = 1 + Math.sin(t * 7.3) * 0.04 * intensidad + Math.sin(t * 13.1 + 1) * 0.03 * intensidad;
+    halo.scale.setScalar(r * 3.2 * f);
+    halo2.scale.setScalar(r * 2.2 * (2 - f));
+    halo.material.opacity = 0.75 + Math.sin(t * 5.1) * 0.15;
+    luz.intensity = 18 * intensidad * f;
+    if (pts) {
+      const { vida, N } = pts.userData;
+      const a = pts.geometry.attributes.position.array;
+      for (let i = 0; i < N; i++) {
+        vida[i] += dt * (0.35 + (i % 7) * 0.05);
+        if (vida[i] > 1) vida[i] = 0;
+        const ang = i * 2.399 + t * 0.3, rad = r * (0.95 + vida[i] * 0.6);
+        a[i * 3] = Math.cos(ang) * rad * (1 - vida[i] * 0.3);
+        a[i * 3 + 1] = Math.sin(i * 1.7) * r * 0.9 + vida[i] * r * 1.2;
+        a[i * 3 + 2] = Math.sin(ang) * rad * (1 - vida[i] * 0.3);
+      }
+      pts.geometry.attributes.position.needsUpdate = true;
+    }
+  });
+  return { halo, luz };
+}
+
+/**
+ * Un astro con su aspecto real: LG.astro(esc, 'marte', { radio: 0.4, pos: [2, 0, 0] }).
+ * 'sol' arde (fuego + luz propia); 'tierra' trae nubes; 'saturno' trae anillos. Gira sobre su eje.
+ */
+export function astro(esc, nombre = "luna", { radio = 0.5, pos = [0, 0, 0], giro = 0.15 } = {}) {
+  const n = String(nombre).toLowerCase();
+  const tex = { sol: "sol", marte: "marte", luna: "luna", tierra: "tierra", jupiter: "jupiter", saturno: "jupiter", venus: "venus", mercurio: "luna", pluton: "luna" }[n];
+  const geo = new THREE.SphereGeometry(radio, 64, 40);
+  const mat = n === "sol"
+    ? new THREE.MeshBasicMaterial({ map: textura("sol"), toneMapped: false })
+    : new THREE.MeshStandardMaterial({ map: tex ? textura(tex) : null, color: tex ? 0xffffff : color(n), roughness: 0.92, metalness: 0 });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(...pos);
+  if (n === "sol") fuego(esc, m, { color: "sol", intensidad: 1.2, brasas: false });
+  if (n === "tierra") {
+    const nubes = new THREE.Mesh(new THREE.SphereGeometry(radio * 1.02, 48, 32), new THREE.MeshStandardMaterial({ map: textura("nube"), transparent: true, opacity: 0.35, depthWrite: false }));
+    m.add(nubes);
+    m.add(_halo("cielo", radio * 3).translateZ(-0.01));
+  }
+  if (n === "saturno") {
+    const anillo = new THREE.Mesh(new THREE.RingGeometry(radio * 1.35, radio * 2.2, 96), new THREE.MeshBasicMaterial({ color: color("saturno"), side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
+    anillo.rotation.x = Math.PI / 2.3;
+    m.add(anillo);
+  }
+  esc.cada((t, dt) => { m.rotation.y += dt * giro; });
+  return m;
+}
+
+/**
+ * Órbita: línea fina (blanca por defecto) y, si se pasa un objeto, lo hace girar sobre ella.
+ * LG.orbita(esc, 2.4, { objeto: tierra, periodo: 12, inclinacion: 0.05 }) → { linea, angulo }
+ */
+export function orbita(esc, radio = 2, { objeto = null, periodo = 10, inclinacion = 0, color: c = "#FFFFFF", opacidad = 0.35, centro = [0, 0, 0], fase = 0 } = {}) {
+  const pts = [];
+  for (let i = 0; i <= 160; i++) { const a = (i / 160) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * radio, 0, Math.sin(a) * radio)); }
+  const linea = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: color(c), transparent: true, opacity: opacidad }));
+  const grupo = new THREE.Group();
+  grupo.position.set(...centro);
+  grupo.rotation.x = inclinacion;
+  grupo.add(linea);
+  esc.agregar(grupo);
+  const estado = { linea, grupo, angulo: fase };
+  if (objeto) {
+    grupo.add(objeto);
+    esc.cada((t, dt) => {
+      estado.angulo += (dt / periodo) * Math.PI * 2;
+      objeto.position.set(Math.cos(estado.angulo) * radio, 0, Math.sin(estado.angulo) * radio);
+    });
+  }
+  return estado;
+}
+
+/** Fondo de estrellas sutil (espacio). LG.cielo(esc, { cantidad: 900 }) */
+export function cielo(esc, { cantidad = 900, radio = 40 } = {}) {
+  const pos = new Float32Array(cantidad * 3);
+  for (let i = 0; i < cantidad; i++) {
+    const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+    pos.set([Math.cos(a) * s * radio, u * radio, Math.sin(a) * s * radio], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.06, transparent: true, opacity: 0.7, depthWrite: false }));
+  // Es fondo: el encuadre automático no lo cuenta.
+  pts.userData.lgDecorado = true;
+  esc.agregar(pts);
+  return pts;
+}
+
+
 /** Lo que recibe el código de cada pieza que se suma (ver `crecer`). */
-const KIT = { color, pieza, material, vidrio, brillo, contorno, etiqueta, capas, explotar, cortar, flujo, curva, tubo, pasos, barras, onda, particulas, tween, espera, colores };
+const KIT = { color, pieza, material, vidrio, brillo, contorno, etiqueta, capas, explotar, cortar, flujo, curva, tubo, pasos, barras, onda, particulas, tween, espera, colores, REALES, textura, fuego, astro, orbita, cielo };
 
 export { THREE };

@@ -19,6 +19,12 @@
 
 Next.js · TypeScript · Tailwind · Motion · three.js (en el kit del iframe) · Supabase · Zod · ElevenLabs Scribe v2 Realtime · GPT · Vercel.
 
-## Identidad visual
+## Identidad visual (dirección E · Cristal, paleta Ácido, 13/12)
 
-Space Grotesk · Tinta #101014 · Papel #F5F4F2 · Violeta #8455FF · Violeta profundo #4B28BE · Lavanda #BEACFF · Grafito #1B1B22. Precisión tipo Apple + diseño editorial; el contenido es protagonista.
+- Fondo noche #05060A · texto #F3F6F8 / #A3ACBA / #6B7484.
+- Aura de marca «Ácido»: lima #D4FF3A · menta #2EFFB0 · cian #00B2FF · hondo #062A4F. Es un degradado vivo en WebGL (`src/design/aura`), no manchas sobre negro.
+- Lima = acción principal. Coral #FF4D6D = en vivo. Anillo punteado = «generado por IA» (nunca el destello ✨).
+- Tipografía: Geologica (200 títulos, 500 énfasis) + Martian Mono chica para datos.
+- Cristal solo sobre algo vivo (aura, video, slide); nunca cristal sobre cristal. Texto sobre aura clara: `glass-oscuro`.
+- Íconos: `src/design/icons.tsx` (grilla 24, trazo 1,5).
+- Anti-slop: nada de degradados decorativos, palabras sueltas pintadas en títulos, filas de métricas de relleno ni tarjetas dentro de tarjetas.

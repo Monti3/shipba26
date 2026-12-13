@@ -1,107 +1,80 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  canalDe,
-  supabase,
-  type EstadoCharla,
-  type Instantanea,
-  type LienzoPublico,
-  type ReelPublico,
-  type Subtitulo,
-} from "@/lib/publico";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { abrirEnlace, type TransporteEspectador } from "@/core/adaptadores/enlace-supabase";
+import type { ReelPublico } from "@/core/dominio/protocolo";
+import { recepcionInicial, reducirRecepcion, type EfectoRecepcion, type EstadoRecepcion, type EventoRecepcion } from "@/core/publico/recepcion";
+import { crearStore, type Store } from "@/core/store";
+
+export type StoreCharla = Store<EstadoRecepcion, EventoRecepcion, EfectoRecepcion>;
+
+function nuevoStore(codigo: string): StoreCharla {
+  const id = Math.random().toString(36).slice(2, 10);
+  return crearStore(reducirRecepcion, recepcionInicial(`${codigo}-${id}`, typeof navigator === "undefined" ? true : navigator.onLine));
+}
 
 /**
- * - conectando: abriendo el canal.
- * - esperando: el canal anda pero nadie contesta (la charla no empezó, o el código no existe).
- * - conectado: llegó algo del estudio.
- * - error: no hay canal (sin red, o Supabase caído).
+ * Enlace del celular con la charla `charla:<codigo>`. Toda la lógica (secuencia, foto, pedidos de lo
+ * que falta, reconexión, latencia) es el reductor puro de `src/core/publico/recepcion.ts`; acá solo
+ * se lo conecta con el mundo: el canal, un pulso por segundo y los avisos del navegador
+ * (red, pestaña visible). Leé el estado con `useStore(store, selector)`: cada parte de la pantalla
+ * se redibuja solo con lo suyo (los subtítulos y el código llegan varias veces por segundo).
  */
-export type Conexion = "conectando" | "esperando" | "conectado" | "error";
-
-/** Escucha el canal `charla:<codigo>` con el protocolo de src/lib/publico.ts. */
 export function useCharla(codigo: string, alReelNuevo?: (r: ReelPublico) => void) {
-  const [conexion, setConexion] = useState<Conexion>("conectando");
-  const [estado, setEstado] = useState<EstadoCharla>({ vivo: false, inicio: null });
-  const [lienzo, setLienzo] = useState<LienzoPublico | null>(null);
-  const [reels, setReels] = useState<ReelPublico[]>([]);
-  const [sub, setSub] = useState<Subtitulo>({ parcial: "", final: "" });
-  const [intento, setIntento] = useState(0);
+  // Un store por charla: otra charla arranca con el estado limpio.
+  const store = useMemo(() => nuevoStore(codigo), [codigo]);
   const avisar = useRef(alReelNuevo);
   useEffect(() => {
     avisar.current = alReelNuevo;
   });
 
   useEffect(() => {
-    const sb = supabase();
-    if (!sb || !codigo) return;
-    const canal = sb.channel(canalDe(codigo), { config: { broadcast: { self: false } } });
-    const vivo = () => setConexion("conectado");
-    canal
-      .on("broadcast", { event: "instantanea" }, ({ payload }) => {
-        const f = payload as Instantanea;
-        setEstado(f.estado);
-        setLienzo(f.lienzo);
-        setReels(f.reels ?? []);
-        setSub(f.sub ?? { parcial: "", final: "" });
-        vivo();
-      })
-      .on("broadcast", { event: "estado" }, ({ payload }) => {
-        setEstado(payload as EstadoCharla);
-        vivo();
-      })
-      .on("broadcast", { event: "lienzo" }, ({ payload }) => {
-        setLienzo(payload as LienzoPublico);
-        vivo();
-      })
-      .on("broadcast", { event: "sub" }, ({ payload }) => {
-        setSub(payload as Subtitulo);
-        vivo();
-      })
-      .on("broadcast", { event: "reel" }, ({ payload }) => {
-        const r = payload as ReelPublico;
-        setReels((rs) => [r, ...rs.filter((x) => x.id !== r.id)]);
-        avisar.current?.(r);
-        vivo();
-      });
-
-    let espera: ReturnType<typeof setTimeout> | undefined;
-    let insistir: ReturnType<typeof setInterval> | undefined;
-    const hola = () => void canal.send({ type: "broadcast", event: "hola", payload: {} });
-    canal.subscribe((s) => {
-      if (s === "SUBSCRIBED") {
-        hola();
-        clearTimeout(espera);
-        // Si nadie contesta, la charla todavía no empezó.
-        espera = setTimeout(() => setConexion((c) => (c === "conectado" ? c : "esperando")), 2500);
-        // Mientras tanto se vuelve a preguntar: el estudio contesta apenas abre el canal.
-        clearInterval(insistir);
-        insistir = setInterval(hola, 6000);
-      } else if (s === "CHANNEL_ERROR" || s === "TIMED_OUT") setConexion((c) => (c === "conectado" ? c : "error"));
+    if (!codigo) return;
+    let transporte: TransporteEspectador | null = null;
+    const dejarEfectos = store.alEfecto((e) => {
+      switch (e.tipo) {
+        case "abrir":
+          transporte?.cerrar();
+          transporte = abrirEnlace(codigo, {
+            alMensaje: (mensaje) => store.despachar({ tipo: "mensaje", mensaje }),
+            alEstado: (estado) => store.despachar({ tipo: "transporte", estado }),
+            alIncompatible: () => store.despachar({ tipo: "incompatible" }),
+          });
+          return;
+        case "cerrar":
+          transporte?.cerrar();
+          transporte = null;
+          return;
+        case "enviar":
+          return transporte?.enviar(e.mensaje);
+        case "reel-nuevo":
+          return avisar.current?.(e.reel);
+      }
     });
-
-    // Al volver de la pantalla bloqueada el socket puede haber quedado viejo: pedir la foto de nuevo.
-    const alVolver = () => document.visibilityState === "visible" && hola();
-    document.addEventListener("visibilitychange", alVolver);
+    const pulso = setInterval(() => store.despachar({ tipo: "tic" }), 1000);
+    const red = () => store.despachar({ tipo: "red", enLinea: navigator.onLine });
+    const visible = () => store.despachar({ tipo: "visibilidad", visible: document.visibilityState === "visible" });
+    // `pageshow` cubre volver con el gesto de atrás (la página sale de la caché congelada).
+    const mostrar = (e: PageTransitionEvent) => e.persisted && store.despachar({ tipo: "visibilidad", visible: true });
+    window.addEventListener("online", red);
+    window.addEventListener("offline", red);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", mostrar);
+    // Diagnóstico a mano y pruebas: `__lgEnlace()` devuelve el estado del enlace.
+    (window as unknown as { __lgEnlace?: () => EstadoRecepcion }).__lgEnlace = store.obtener;
+    store.despachar({ tipo: "reintentar" });
     return () => {
-      clearTimeout(espera);
-      clearInterval(insistir);
-      document.removeEventListener("visibilitychange", alVolver);
-      void sb.removeChannel(canal);
+      dejarEfectos();
+      clearInterval(pulso);
+      window.removeEventListener("online", red);
+      window.removeEventListener("offline", red);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", mostrar);
+      transporte?.cerrar();
     };
-  }, [codigo, intento]);
+  }, [codigo, store]);
 
-  return {
-    conexion,
-    estado,
-    lienzo,
-    reels,
-    sub,
-    reintentar: () => {
-      setConexion("conectando");
-      setIntento((n) => n + 1);
-    },
-  };
+  return store;
 }
 
 /** Reloj de la charla (mm:ss desde que arrancó). */

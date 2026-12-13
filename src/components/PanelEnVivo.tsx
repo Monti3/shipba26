@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { Brief } from "@/lib/brief";
 import type { Director, Modo } from "@/lib/director";
 import type { EstadoLienzo } from "@/lib/lienzo";
-import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
+import { anunciarCharla, Emisor, nuevoCodigo, publicoDisponible } from "@/lib/publico";
 import { ordenDeMotores } from "@/core/dominio/escucha";
 import { Escucha, esMovil, type VistaEscucha } from "@/lib/escucha";
 import { Grabador, reconocimientoDisponible, type ReelVivo } from "@/lib/vivo";
@@ -33,6 +33,8 @@ type Props = {
   slides: number;
   /** Para emitirle el tablero al público (celulares por QR). */
   lienzo: EstadoLienzo;
+  /** Código que el artista va escribiendo, por slide: viaja al público por deltas para el dibujo progresivo. */
+  parciales?: Record<string, string>;
   paleta: Brief["paleta"];
   /** El servidor puede transcribir (hay clave): camino de los celulares y respaldo del navegador. */
   vozServidor: boolean;
@@ -292,8 +294,8 @@ export function PanelEnVivo(p: Props) {
 
   // El tablero viaja al público cada vez que cambia (con freno dentro del emisor).
   useEffect(() => {
-    if (fase === "vivo") emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
-  }, [fase, p.lienzo, p.paleta]);
+    if (fase === "vivo") emisor.current?.tablero(p.lienzo, p.paleta, p.parciales);
+  }, [fase, p.lienzo, p.paleta, p.parciales]);
 
   // «Reel listo» se va solo.
   useEffect(() => {

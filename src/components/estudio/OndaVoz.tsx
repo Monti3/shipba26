@@ -80,7 +80,7 @@ export function OndaVoz({
       <motion.div
         animate={{ opacity: apagado ? 0 : 1, y: apagado ? -24 : 0, filter: apagado ? "blur(10px)" : "blur(0px)" }}
         transition={{ duration: 0.6, ease: SALIDA }}
-        className="flex min-h-[2.3em] max-w-[1100px] flex-wrap content-end justify-center gap-x-[0.26em] text-center leading-[1.08] font-extralight tracking-[-0.035em] text-tinta"
+        className="flex min-h-[2.3em] max-w-[1100px] flex-wrap content-end justify-center text-center leading-[1.08] font-extralight tracking-[-0.035em] text-tinta"
         style={{ fontSize: compacto ? "clamp(26px,7.5vw,38px)" : "clamp(34px,3.6vw,64px)" }}
       >
         <AnimatePresence mode="popLayout" initial={false}>
@@ -104,7 +104,7 @@ export function OndaVoz({
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 exit={{ opacity: 0, y: -14, filter: "blur(8px)" }}
                 transition={{ duration: 0.65, ease: SALIDA, layout: { duration: 0.5, ease: SALIDA } }}
-                className="inline-block"
+                className="mx-[0.13em] inline-block"
               >
                 {p.w}
               </motion.span>
@@ -128,7 +128,7 @@ export function OndaVoz({
       </div>
 
       {/* Lo que se está diciendo ahora, corriendo debajo de la onda. */}
-      <div className="mt-6 flex h-[1.4em] max-w-[900px] flex-wrap justify-center gap-x-[0.3em] overflow-hidden text-tinta-2" style={{ fontSize: compacto ? 16 : 20 }}>
+      <div className="mt-6 flex h-[1.4em] max-w-[900px] flex-wrap justify-center overflow-hidden text-tinta-2" style={{ fontSize: compacto ? 16 : 20 }}>
         <AnimatePresence mode="popLayout" initial={false}>
           {enCurso.map((w, i) => (
             <motion.span
@@ -138,7 +138,7 @@ export function OndaVoz({
               animate={{ opacity: 1, filter: "blur(0px)" }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.35 }}
-              className="inline-block"
+              className="mx-[0.15em] inline-block"
             >
               {w}
             </motion.span>

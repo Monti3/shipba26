@@ -328,20 +328,23 @@ function barras(dato: NonNullable<Slide["dato"]>) {
     svg(
       Array.from({ length: 9 }, (_, i) => {
         const x = 70 + i * 66;
-        const alto = 60 + Math.abs(Math.sin(i * 1.3 + 0.4)) * 220 + (i === 6 ? 90 : 0);
+        const alto = 40 + Math.abs(Math.sin(i * 1.3 + 0.4)) * 150 + (i === 6 ? 70 : 0);
         return `<rect class="bz-h" x="${x}" y="${480 - alto}" width="40" height="${alto}" rx="6" fill="${i === 6 ? "var(--acento)" : "color-mix(in srgb,var(--texto) 14%,transparent)"}" style="transform-origin:${x}px 480px;animation-delay:${seg(i * 0.07)}"/>`;
       }).join("") + trazo(`path d="M40 480 H${W - 40}"`, 0.1, "var(--texto3)"),
     ) +
-    `<div class="bz-n" style="top:110px;font-size:${valor.length <= 6 ? 110 : 64}px">${escapar(valor)}</div>` +
+    `<div class="bz-n" style="top:90px;font-size:${valor.length <= 6 ? 110 : 64}px">${escapar(valor)}</div>` +
     (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, W / 2, 510, 0.6) : "")
   );
 }
 
 /** Semilla estable por slide: dos slides seguidas casi nunca eligen el mismo dibujo. */
 const semilla = (id = "") => {
+  // Slides consecutivas (s1, s2, s3…) rotan el catálogo: dos seguidas nunca repiten dibujo.
+  const n = Number(id.match(/\d+/)?.[0]);
+  if (Number.isFinite(n)) return n;
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h + Number(id.match(/\d+/)?.[0] ?? 0);
+  return h;
 };
 const elegir = <T,>(opciones: T[], id?: string) => opciones[semilla(id) % opciones.length];
 

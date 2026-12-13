@@ -19,6 +19,9 @@ type HandState = {
   pending: (number | null)[];
   knuckle: Point;
   /** Recent positions, used for the select position. */
+  /** Slow average of `palm`, and the area of the image that maps to the whole screen. */
+  reachPalm: number;
+  area: { x: number; y: number; size: number };
   cursor: { t: number; x: number; y: number; shown: boolean }[];
 };
 
@@ -44,6 +47,7 @@ export class GestureDetector {
   private cfg: GestureConfig;
   private states = new Map<number, HandState>();
   private pointerId: number | null = null;
+  private lastCursor = { x: 0.5, y: 0.5 };
   private palmSince: number | null = null;
   private noPalmSince: number | null = null;
   /** The palm has to be released before it can fire (again). */
@@ -108,6 +112,8 @@ export class GestureDetector {
         fastAt: -Infinity,
         pending: [null, null, null, null, null],
         knuckle: p[INDEX_MCP],
+        reachPalm: 0,
+        area: { x: 0, y: 0, size: 0 },
         cursor: [],
       };
       this.states.set(hand.id, s);
@@ -141,15 +147,34 @@ export class GestureDetector {
     }
 
     const tip = hand.points[INDEX_TIP];
-    const m = cfg.cursorMargin;
+    this.updateArea(s, tip, elapsed, aspect);
     s.cursor = s.cursor.filter((k) => t - k.t <= HISTORY_MS);
     s.cursor.push({
       t,
       shown: false,
-      x: clamp01((tip.x - m) / (1 - 2 * m)),
-      y: clamp01((tip.y - m) / (1 - 2 * m)),
+      x: clamp01((tip.x - s.area.x) / s.area.size),
+      y: clamp01((tip.y - s.area.y) / s.area.size),
     });
     return s;
+  }
+
+  private updateArea(s: HandState, tip: Point, elapsed: number, aspect: number) {
+    const { cursorMargin, reachPalms } = this.cfg;
+    const isNew = s.reachPalm === 0;
+    s.reachPalm = isNew ? s.palm : s.reachPalm + (s.palm - s.reachPalm) * (1 - Math.exp(-elapsed / 1000));
+
+    const max = 1 - 2 * cursorMargin;
+    const size = Math.min(max, (reachPalms * s.reachPalm) / aspect);
+    const place = (start: number, v: number, cursor: number) => {
+      // Near the camera the area is fixed.
+      if (size === max) return cursorMargin;
+      // A new hand takes the cursor from where it was, like lifting and dropping a mouse.
+      let next = isNew ? v - cursor * size : start + (s.area.size - size) * cursor;
+      if (this.isPointPose(s)) next = Math.min(v, Math.max(v - size, next));
+      return Math.min(1 - size, Math.max(0, next));
+    };
+    const at = isNew ? this.lastCursor : s.cursor.at(-1)!;
+    s.area = { x: place(s.area.x, tip.x, at.x), y: place(s.area.y, tip.y, at.y), size };
   }
 
   private updatePinch(s: HandState, t: number, busy: boolean) {
@@ -225,6 +250,7 @@ export class GestureDetector {
     const sample = s.cursor.at(-1)!;
     sample.shown = true;
     const { x, y } = sample;
+    this.lastCursor = { x, y };
     this.emit({ type: "point", hand: s.side, x, y });
   }
 

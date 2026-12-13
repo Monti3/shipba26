@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultFilterConfig } from "./config.ts";
+import { CropWindow } from "./cropWindow.ts";
 import { GestureDetector } from "./gestureDetector.ts";
 import { HandTracker } from "./handTracker.ts";
 import { OneEuroFilter } from "./oneEuro.ts";
@@ -230,4 +231,51 @@ test("select lands on the last visible cursor, even if the hand shifts while pin
   const select = events.find((e) => e.type === "select")!;
   const points = events.flatMap((e) => (e.type === "point" ? [e.x] : []));
   assert.ok(Math.abs(select.x - points[10]) < 0.02, `${select.x} vs ${points[10]}`);
+});
+
+/** Feeds the crop window only with the hands that are inside it and look big enough. */
+function follow(poses: Pose[], frames: number, window = new CropWindow()) {
+  let found: RawHand[] = [];
+  for (let i = 0; i < frames; i++) {
+    const { x, y, size } = window.current;
+    const inside = (v: number, start: number) => v > start && v < start + size;
+    found = poses
+      .filter((p) => (PALM * p.size!) / size > 0.05)
+      .map(hand)
+      .filter((h) => h.points.every((p) => inside(p.x, x) && inside(p.y, y)));
+    window.update(found, ASPECT);
+  }
+  return { window, found };
+}
+
+test("a far hand is found by scanning, anywhere in the frame, and then followed closely", () => {
+  for (const x of [0.15, 0.5, 0.85]) {
+    for (const y of [0.2, 0.5, 0.8]) {
+      const { window, found } = follow([{ ...POINT, x, y, size: 0.15 }], 60);
+      assert.equal(found.length, 1, `hand at ${x}, ${y}`);
+      assert.ok(window.current.size < 0.7);
+    }
+  }
+});
+
+test("both hands of a far person fit in the crop", () => {
+  const { found } = follow(
+    [{ ...POINT, x: 0.4, size: 0.15 }, { ...POINT, x: 0.55, size: 0.15 }],
+    60,
+  );
+  assert.equal(found.length, 2);
+});
+
+test("a near hand uses the whole frame", () => {
+  assert.equal(follow([{ ...POINT, size: 1 }], 30).window.current.size, 1);
+});
+
+test("from afar, the same hand movement still crosses the screen", () => {
+  const steps = (size: number, travel: number) => [
+    { ms: 500, from: [{ ...POINT, size, x: 0.5 }] },
+    { ms: 900, from: [{ ...POINT, size, x: 0.5 }], to: [{ ...POINT, size, x: 0.5 + travel }] },
+    { ms: 900, from: [{ ...POINT, size, x: 0.5 + travel }], to: [{ ...POINT, size, x: 0.5 - travel }] },
+  ];
+  const xs = play(steps(0.2, 0.11), 0.0003).flatMap((e) => (e.type === "point" ? [e.x] : []));
+  assert.ok(Math.max(...xs) > 0.95 && Math.min(...xs) < 0.05, `${Math.min(...xs)}..${Math.max(...xs)}`);
 });

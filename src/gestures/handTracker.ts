@@ -6,6 +6,8 @@ type Track = { id: number; x: number; y: number; seen: number; filters: OneEuroF
 
 /** Generous, because a fast hand can cross half the image while it is not detected. */
 const MAX_JUMP = 0.6;
+/** Palm length in the image at which the filter was tuned. */
+const NEAR_PALM = 0.2;
 
 /** MediaPipe sometimes detects a fast hand twice: same side, almost on top of each other. */
 function isDuplicate(a: RawHand, b: RawHand): boolean {
@@ -69,11 +71,14 @@ export class HandTracker {
       track.y = hand.points[0].y;
       track.seen = t;
       const { filters } = track;
+      const [wrist, knuckle] = [hand.points[0], hand.points[9]];
+      const palm = Math.hypot(wrist.x - knuckle.x, wrist.y - knuckle.y);
+      const gain = Math.min(5, Math.max(1, NEAR_PALM / palm));
       // Always feed the filters, so toggling `smooth` does not cause a jump.
       const smoothed = hand.points.map((p, i) => ({
-        x: filters[i * 3].filter(p.x, t),
-        y: filters[i * 3 + 1].filter(p.y, t),
-        z: filters[i * 3 + 2].filter(p.z, t),
+        x: filters[i * 3].filter(p.x, t, gain),
+        y: filters[i * 3 + 1].filter(p.y, t, gain),
+        z: filters[i * 3 + 2].filter(p.z, t, gain),
       }));
       return { id: track.id, side: hand.side, points: smooth ? smoothed : hand.points };
     });

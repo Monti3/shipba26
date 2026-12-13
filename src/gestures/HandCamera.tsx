@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
+import { CropWindow, type Crop } from "./cropWindow.ts";
 import { GestureDetector } from "./gestureDetector.ts";
 import { HandTracker } from "./handTracker.ts";
 import type { GestureEvent, HandDebug, RawHand, Side, TrackedHand } from "./types.ts";
@@ -50,15 +51,24 @@ const BONES = [
 ];
 const COLORS = ["#22d3ee", "#fb923c"];
 
-function draw(canvas: HTMLCanvasElement, hands: TrackedHand[], debug: HandDebug[]) {
+function draw(canvas: HTMLCanvasElement, hands: TrackedHand[], debug: HandDebug[], crop: Crop) {
   const ctx = canvas.getContext("2d")!;
   const { width: w, height: h } = canvas;
   ctx.clearRect(0, 0, w, h);
-  ctx.lineWidth = 2;
-  ctx.font = "14px monospace";
+  const unit = w / 640;
+  if (crop.size < 1) {
+    ctx.strokeStyle = "#fff8";
+    ctx.lineWidth = unit;
+    ctx.strokeRect((1 - crop.x - crop.size) * w, crop.y * h, crop.size * w, crop.size * h);
+  }
+  ctx.font = `${14 * unit}px monospace`;
   hands.forEach((hand, i) => {
     const color = COLORS[hand.id % 2];
     ctx.strokeStyle = ctx.fillStyle = color;
+    const [wrist, knuckle] = [hand.points[0], hand.points[9]];
+    const palm = Math.hypot((wrist.x - knuckle.x) * w, (wrist.y - knuckle.y) * h);
+    const radius = Math.min(4 * unit, palm * 0.06);
+    ctx.lineWidth = radius / 2;
     for (const bone of BONES) {
       ctx.beginPath();
       for (const j of bone) ctx.lineTo(hand.points[j].x * w, hand.points[j].y * h);
@@ -66,17 +76,17 @@ function draw(canvas: HTMLCanvasElement, hands: TrackedHand[], debug: HandDebug[
     }
     for (const p of hand.points) {
       ctx.beginPath();
-      ctx.arc(p.x * w, p.y * h, 4, 0, 2 * Math.PI);
+      ctx.arc(p.x * w, p.y * h, radius, 0, 2 * Math.PI);
       ctx.fill();
     }
     const { mode, pinch, fingers } = debug[i];
     const open = fingers.map((on) => (on ? "|" : ".")).join("");
     const text = `${hand.side} ${mode} pinch ${pinch.toFixed(2)} ${open}`;
-    const y = 20 + i * 20;
+    const y = (20 + i * 20) * unit;
     ctx.fillStyle = "#000a";
-    ctx.fillRect(4, y - 15, ctx.measureText(text).width + 8, 20);
+    ctx.fillRect(4 * unit, y - 15 * unit, ctx.measureText(text).width + 8 * unit, 20 * unit);
     ctx.fillStyle = color;
-    ctx.fillText(text, 8, y);
+    ctx.fillText(text, 8 * unit, y);
   });
 }
 
@@ -112,6 +122,7 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
     const video = videoRef.current!;
     const canvas = canvasRef.current!;
     const tracker = new HandTracker();
+    const cropWindow = new CropWindow();
     const detector = new GestureDetector((event) => latest.current.onGesture?.(event));
     let cancelled = false;
     let raf = 0;
@@ -133,12 +144,22 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
       const deviceId = chosenId || localStorage.getItem(CAMERA_KEY);
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          width: 640,
-          height: 480,
-          frameRate: { ideal: 60 },
+          width: 1280,
+          height: 720,
+          frameRate: 30,
           ...(deviceId ? { deviceId } : { facingMode: "user" }),
         },
       });
+      if (cancelled) return cleanup();
+      // More pixels are what makes the fingers readable from afar, but not at a low frame rate.
+      await stream
+        .getVideoTracks()[0]
+        .applyConstraints({
+          width: { exact: 1920 },
+          height: { exact: 1080 },
+          frameRate: { min: 24, ideal: 30 },
+        })
+        .catch(() => {});
       if (cancelled) return cleanup();
       setActiveId(stream.getVideoTracks()[0].getSettings().deviceId ?? "");
       video.srcObject = stream;
@@ -151,6 +172,13 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
       landmarker = created.landmarker;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
+      const { videoWidth: w, videoHeight: h } = video;
+      const aspect = w / h;
+      const input = document.createElement("canvas");
+      input.width = Math.min(w, 960);
+      input.height = Math.round(input.width / aspect);
+      const inputCtx = input.getContext("2d")!;
+      inputCtx.imageSmoothingQuality = "high";
 
       let lastFrame = -1;
       let frames = 0;
@@ -164,21 +192,42 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
         lastFrame = video.currentTime;
 
         const t = performance.now();
-        const result = created.landmarker.detectForVideo(video, t);
+        const crop = cropWindow.current;
+        inputCtx.drawImage(
+          video,
+          crop.x * w,
+          crop.y * h,
+          crop.size * w,
+          crop.size * h,
+          0,
+          0,
+          input.width,
+          input.height,
+        );
+        const result = created.landmarker.detectForVideo(input, t);
         inferenceMs += performance.now() - t;
-        const raw: RawHand[] = result.landmarks.map((points, i) => ({
+        const found: RawHand[] = result.landmarks.map((points, i) => ({
           side: result.handedness[i][0].categoryName as Side,
-          points: points.map(({ x, y, z }) => ({ x: 1 - x, y, z })),
+          points: points.map(({ x, y, z }) => ({
+            x: crop.x + x * crop.size,
+            y: crop.y + y * crop.size,
+            z: z * crop.size,
+          })),
+        }));
+        cropWindow.update(found, aspect);
+        const raw = found.map((hand) => ({
+          ...hand,
+          points: hand.points.map((p) => ({ ...p, x: 1 - p.x })),
         }));
         const hands = tracker.update(raw, t, latest.current.smooth);
-        draw(canvas, hands, detector.update(hands, t, video.videoWidth / video.videoHeight));
+        draw(canvas, hands, detector.update(hands, t, aspect), crop);
 
         frames++;
         if (t - windowStart >= 500) {
           const fps = (frames * 1000) / (t - windowStart);
           setStatus(
             `${fps.toFixed(0)} FPS · ${(inferenceMs / frames).toFixed(1)} ms por cuadro · ` +
-              `${created.delegate} · manos: ${hands.length}`,
+              `${created.delegate} · manos: ${hands.length} · zoom x${(1 / crop.size).toFixed(1)} · ${w}x${h}`,
           );
           frames = inferenceMs = 0;
           windowStart = t;
@@ -219,11 +268,17 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
           ref={videoRef}
           muted
           playsInline
-          style={{ display: "block", width: "100%", aspectRatio: "4 / 3", transform: "scaleX(-1)" }}
+          style={{ display: "block", width: "100%", aspectRatio: "16 / 9", transform: "scaleX(-1)" }}
         />
         <canvas
           ref={canvasRef}
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+          }}
         />
       </div>
       <button onClick={toggle}>{running ? "Detener" : "Iniciar cámara"}</button>{" "}

@@ -29,11 +29,16 @@ export const defaultGestureConfig = {
   compareWindowMs: 1200,
   /** How much the hands must approach, and how close they must end up. */
   compareTravel: 1.5,
-  compareGap: 2.2,
+  compareGap: 2.8,
   compareCooldownMs: 1200,
 
   /** Camera border ignored by the cursor, so the screen edges are reachable. */
   cursorMargin: 0.15,
+  /**
+   * Hand travel that crosses the screen, in palms (~9 cm each). From afar this is smaller than
+   * the camera view, so the area the cursor covers shrinks and moves along with the hand.
+   */
+  reachPalms: 7,
   /** The cursor drifts while the fingers close: select where it was this long before. */
   selectLookbackMs: 150,
 

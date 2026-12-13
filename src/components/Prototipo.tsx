@@ -37,6 +37,9 @@ import { Proyeccion } from "./estudio/Proyeccion";
 import { useCompacto, zonaEscenario } from "./estudio/pantalla";
 import { MesaPruebas, type LogMesa, type MotorVoz, type ProveedoresIA } from "./mesa/MesaPruebas";
 import { PanelEnVivo } from "./PanelEnVivo";
+import { ElegirPantalla } from "./presentacion/ElegirPantalla";
+import { Proyectada } from "./presentacion/Proyectada";
+import { usePresentacion } from "./presentacion/usePresentacion";
 
 type Log = LogMesa;
 type Motor = MotorVoz;
@@ -89,6 +92,9 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
   const [latencias, setLatencias] = useState<number[]>([]);
   /** Métricas del tiempo real (director, primer token, primer dibujo, slide lista): ver src/lib/metricas.ts. */
   const metricas = useMetricas();
+
+  /** Modo presentación: las slides en la pantalla que elija el speaker (P). */
+  const [publico, setPublico] = useState<{ codigo: string | null; qr: boolean }>({ codigo: null, qr: false });
 
   /* ---------------- refs (fuente de verdad para callbacks) ---------------- */
   const lienzoRef = useRef(lienzo);
@@ -363,6 +369,17 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
   /* ---------------- director ---------------- */
   const [visual] = useState(crearVisual);
   const foto = useStore(visual, e=>e.foto);
+  // El proyector ve lo mismo que el escenario del estudio: la escena del motor V2 si la hay, si no la slide.
+  const presentacion = usePresentacion({
+    lienzo,
+    paleta: brief.paleta,
+    parciales,
+    vivo,
+    codigo: publico.codigo,
+    qr: publico.qr,
+    baseV2: politica.baseV2,
+    visual: foto.plano ? foto : null,
+  });
   const [director] = useState(
     () =>
       new Director({
@@ -745,10 +762,11 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
         <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? zonaEscenario(compacto) : { top: 0, bottom: 0 }}>
           <PoliticaVisual.Provider value={comoSeDibuja}>
-            {foto.plano && (vivo || paneles) ? (
+            {/* Una slide fijada también tiene prioridad sobre la escena en vivo del motor V2. */}
+            {foto.plano && (vivo || paneles) && !presentacion.fijada ? (
               <EscenarioVisual foto={foto} pausa={!vivo && !enVivo && !reproduciendo && Boolean(segmentos)}/>
             ) : vivo ? (
-              <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
+              <Proyeccion estado={presentacion.lienzoProyectado} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
             ) : (
               <ReactFlowProvider>
                 <Lienzo
@@ -791,6 +809,8 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           parciales={parciales}
           paleta={brief.paleta}
           log={log}
+          presentacion={presentacion}
+          alPublico={setPublico}
         />
 
         {/* Subtítulos del audio de prueba (en vivo los muestra el estudio). */}
@@ -800,6 +820,24 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {
           </div>
         )}
       </main>
+
+      {presentacion.eligiendo && <ElegirPantalla presentacion={presentacion} />}
+      {/* Presentando en esta pantalla: la proyección tapa el estudio, que sigue escuchando debajo. Esc sale. */}
+      {presentacion.destino?.tipo === "aqui" && (
+        <div className="fixed inset-0 z-[90]">
+          <Proyectada
+            lienzo={presentacion.lienzoProyectado}
+            paleta={brief.paleta}
+            parciales={parciales}
+            fuenteLista={fuenteLista}
+            codigo={publico.codigo}
+            qr={publico.qr}
+            vivo={vivo}
+            baseV2={politica.baseV2}
+            visual={presentacion.fijada ? null : foto.plano ? foto : null}
+          />
+        </div>
+      )}
 
       {/* Mesa de pruebas del motor (Juan): cajón lateral, nunca encima de la experiencia. */}
       <MesaPruebas

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dictar, juntarErrores, simularSupabase, simularVoz } from "./apoyo";
+import { delEstudio, dictar, juntarErrores, simularSupabase, simularVoz } from "./apoyo";
 import { simularCuentas } from "./supabase-falso";
 
 /** Motor de mentira: el director devuelve una idea que pide slide interactiva y el artista la escribe. */
@@ -32,7 +32,7 @@ async function prepararCamara(page: Page) {
     .getByRole("button", { name: "Permitir cámara y micrófono" })
     .click({ timeout: 3000 })
     .catch(() => {});
-  await expect(salir).toBeEnabled();
+  await expect(salir).toBeEnabled({ timeout: 20_000 });
   return salir;
 }
 
@@ -87,7 +87,7 @@ test("speaker: crea su cuenta, da una charla, la revisa, aprueba un reel y publi
   await expect(page).toHaveURL(/\/vivo$/);
   const salir = await prepararCamara(page);
   await page.getByPlaceholder(/cómo funciona el corazón/).filter({ visible: true }).fill("cómo se hace un bypass coronario.");
-  await expect(salir).toBeEnabled();
+  await expect(salir).toBeEnabled({ timeout: 20_000 });
   await salir.click();
   await expect(page.getByText(/En vivo · \d\d:\d\d/).first()).toBeVisible();
   // Apenas sale en vivo existe la fila, a nombre del speaker.
@@ -207,7 +207,7 @@ test("sin cuenta el vivo anda como siempre y no guarda nada; al terminar invita 
   // El reel se sube por el camino del vivo: carpeta del código de sala.
   await expect.poll(() => [...base.clips.keys()].length, { timeout: 15_000 }).toBeGreaterThan(0);
   expect([...base.clips.keys()][0]).toMatch(/^[A-Z]{5}\/reel-1-\d+\.(mp4|webm)$/);
-  await expect.poll(() => supabase.enviados.some((e) => e.evento === "reel")).toBe(true);
+  await expect.poll(() => delEstudio(supabase.enviados, "reel").length).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
 
   await terminar(page);

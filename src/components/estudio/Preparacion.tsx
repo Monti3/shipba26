@@ -1,11 +1,11 @@
 "use client";
 
-import { modoMotorDesde } from "@/core/dominio/motor";
+import { modoMotorDesde, V2_VISIBLE } from "@/core/dominio/motor";
 
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
 import type { MotorVoz } from "@/core/dominio/escucha";
-import { Microfono } from "@/design/icons";
+import { Microfono, Presentar } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
 import { CamaraFlotante } from "./CamaraFlotante";
 import { Ajustes, Atras, Celular, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, Tecla, type BotonCelular, type Conexion } from "./comun";
@@ -43,11 +43,18 @@ type Props = {
   oido: boolean;
   /** Por dónde se va a transcribir, o null si no hay cómo. */
   transcripcion: MotorVoz | null;
+  /** Qué falta para tener subtítulos (null si hay motor de voz). */
+  faltaVoz: string | null;
+  /** Con cámara y micrófono siempre se puede salir, haya o no motor de voz (ver vozEnPreparacion). */
+  puedeSalir: boolean;
   modo: "gpt" | "claude" | "simulado";
   publicoActivo: boolean;
   codigo: string | null;
   conexion: Conexion;
   alProyectar: () => void;
+  /** Modo presentación: dónde se proyectan las slides (null = todavía no) y cómo elegirlo. */
+  presentando: string | null;
+  alPresentar: () => void;
   contexto: string;
   alCambiarContexto: (t: string) => void;
   alIniciar: () => void;
@@ -82,7 +89,7 @@ const TEXTOS: Record<Exclude<Permiso, "concedido">, { titulo: string; cuerpo: st
 export function Preparacion({ video, ...p }: Props) {
   const conCamara = p.permiso === "concedido";
   const oye = conCamara && p.nivel > 0.06;
-  const puede = conCamara && p.transcripcion !== null;
+  const puede = conCamara && p.puedeSalir;
   const aviso = conCamara ? null : { ...TEXTOS[p.permiso as Exclude<Permiso, "concedido">], cuerpo: (p.permiso === "error" && p.errorPermiso) || TEXTOS[p.permiso as Exclude<Permiso, "concedido">].cuerpo };
 
   const estadoCamara: Estado = conCamara ? "ok" : p.permiso === "pendiente" || p.permiso === "pidiendo" ? "espera" : "falla";
@@ -95,7 +102,7 @@ export function Preparacion({ video, ...p }: Props) {
           Español · {VIA[p.transcripcion]} · {p.modo !== "simulado" ? "motor con IA" : "motor simulado"}
         </span>
       ) : (
-        <span className="text-tinta">No hay cómo transcribir acá. Abrí en Chrome.</span>
+        <span className="text-tinta" data-testid="falta-voz">{p.faltaVoz ?? "Sin subtítulos en este equipo."}</span>
       )}
     </Fila>
   );
@@ -115,6 +122,19 @@ export function Preparacion({ video, ...p }: Props) {
       ) : (
         <span className="text-tinta-3">Desactivado: la charla anda solo en esta pantalla</span>
       )}
+    </Fila>
+  );
+
+  // Proyector: se deja listo antes de salir. Mientras no hay slides, muestra el QR para entrar.
+  const filaProyector = (
+    <Fila estado={p.presentando ? "ok" : "espera"} titulo="Proyector">
+      <button type="button" onClick={p.alPresentar} className="flex min-h-11 items-center gap-2.5 text-tinta-2 transition-colors hover:text-tinta">
+        <span className="flex items-center gap-1.5 text-[14px] whitespace-nowrap text-tinta underline decoration-white/25 underline-offset-4">
+          <Presentar size={16} />
+          {p.presentando ? `En «${p.presentando}»` : "Presentar en otra pantalla"}
+        </span>
+        <Tecla>P</Tecla>
+      </button>
     </Fila>
   );
 
@@ -210,9 +230,11 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
-            <Fila estado="ok" titulo="Motor" compacto>
-              <SelectorMotor />
-            </Fila>
+            {V2_VISIBLE && (
+              <Fila estado="ok" titulo="Motor" compacto>
+                <SelectorMotor />
+              </Fila>
+            )}
           </ul>
 
           <div className="plano rounded-[26px] p-4">{contexto}</div>
@@ -237,7 +259,7 @@ export function Preparacion({ video, ...p }: Props) {
         >
           <div className="pointer-events-auto">{botonPrincipal("h-14 w-full text-[17px]")}</div>
           <p className="mt-2.5 text-center text-[12px] leading-snug text-tinta-2">
-            {!conCamara ? "El navegador te va a pedir permiso una sola vez." : puede ? "Podés mover la cámara, cambiarla o minimizarla." : "Este navegador no puede transcribir en vivo."}
+            {!conCamara ? "El navegador te va a pedir permiso una sola vez." : p.transcripcion ? "Podés mover la cámara, cambiarla o minimizarla." : "Salís sin subtítulos: la cámara, los reels y el público andan igual."}
           </p>
         </div>
       </div>
@@ -325,9 +347,12 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
-            <Fila estado="ok" titulo="Motor">
-              <SelectorMotor />
-            </Fila>
+            {V2_VISIBLE && (
+              <Fila estado="ok" titulo="Motor">
+                <SelectorMotor />
+              </Fila>
+            )}
+            {filaProyector}
           </ul>
 
           <div className="mt-6">{contexto}</div>
@@ -342,7 +367,7 @@ export function Preparacion({ video, ...p }: Props) {
               </button>
             )}
             <p className="text-[13px] leading-snug text-tinta-2">
-              {!conCamara ? "Primero permití cámara y micrófono." : !puede ? "Este navegador no puede transcribir en vivo." : "En vivo: Q muestra el QR · R abre los reels."}
+              {!conCamara ? "Primero permití cámara y micrófono." : !p.transcripcion ? "Salís sin subtítulos: la cámara, los reels y el público andan igual." : "En vivo: Q muestra el QR · R abre los reels · P presenta en otra pantalla."}
             </p>
           </div>
         </section>
@@ -368,7 +393,7 @@ export function Preparacion({ video, ...p }: Props) {
  * (ni lg-modo ni el brief). «Ensayar con YouTube» abre el laboratorio V2, que nunca transmite.
  */
 function SelectorMotor() {
-  // Se lee de la URL sin useSearchParams: este componente también se prerenderiza (respaldo V1 de /vivo).
+  // Se lee de la URL sin useSearchParams (sin otro límite de Suspense); en el servidor, V1.
   const modo = useSyncExternalStore(
     () => () => {},
     () => modoMotorDesde(window.location.search),

@@ -45,6 +45,7 @@ Reglas que valen para todas:
   - Vacío: video negro con el botón de permiso al centro.
   - Carga: pidiendo permiso (el navegador muestra su diálogo).
   - Listo: vista previa espejada + medidor de nivel («Te escucho» / «Hablá para probar»).
+  - Sin motor de voz (navegador sin reconocimiento y servidor sin clave): «Salir en vivo» sigue habilitado; la fila «Subtítulos y motor» dice qué falta y la charla sale sin subtítulos (cámara, reels y público andan). Regla: `vozEnPreparacion` en `src/core/dominio/escucha.ts`.
   - Error: permiso denegado o sin dispositivo → mensaje en una línea + cómo reintentar (candado del navegador). ⬜ hoy solo va al log.
   - Error de red Supabase: se puede dar la charla igual; avisar «El público no va a poder seguirla» ⬜.
 - **Lleva a:** En vivo.

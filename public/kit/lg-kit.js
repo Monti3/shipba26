@@ -64,7 +64,7 @@ estilo.textContent = `
 .lg-titulo .lg-k i{width:12px;height:12px;border-radius:50%;border:1.5px dashed var(--acento);animation:lgGira 6s linear infinite}
 .lg-titulo h1{font-size:54px;line-height:1.02;font-weight:200;letter-spacing:-.035em;opacity:0;transform:translateY(16px);animation:lgIn .8s .08s var(--lg-ease) forwards;overflow-wrap:break-word}
 .lg-titulo p{margin-top:20px;font-size:23px;line-height:1.35;font-weight:300;color:var(--lg-t2);opacity:0;transform:translateY(16px);animation:lgIn .7s .25s var(--lg-ease) forwards}
-.lg-titulo .lg-cifra{margin-top:28px;font-size:96px;line-height:.9;font-weight:200;letter-spacing:-.05em;color:var(--texto)}
+.lg-titulo .lg-cifra{margin-top:28px;font-size:96px;max-width:100%;white-space:nowrap;overflow:hidden;line-height:.9;font-weight:200;letter-spacing:-.05em;color:var(--texto)}
 .lg-titulo .lg-cifra-e{margin-top:10px;font:400 13px/1.4 var(--lg-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lg-t3)}
 .lg-etiqueta{display:flex;align-items:center;gap:8px;font:500 19px/1.1 var(--fuente);color:var(--texto);background:rgba(5,6,10,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(243,246,248,.14);padding:7px 13px 7px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:border-color .3s,transform .3s}
 .lg-etiqueta::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lg-c,var(--acento));box-shadow:0 0 10px var(--lg-c,var(--acento))}
@@ -159,6 +159,22 @@ export function cifra(valor, etiquetaTexto = "", { duracion = 1.6 } = {}) {
   e.className = "lg-cifra-e";
   e.textContent = etiquetaTexto;
   bloqueTitulo.append(el, e);
+  // Un número crudo de JS (58.71932773109244) nunca llega a pantalla: se redondea a lo legible.
+  const legible = (v) => {
+    const t = typeof v === "number" ? String(v) : String(v ?? "");
+    return t.replace(/-?\d+\.\d{3,}/g, (x) => {
+      const n = Number(x);
+      const d = Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2;
+      return n.toLocaleString("es-AR", { maximumFractionDigits: d });
+    });
+  };
+  // La cifra entra siempre en su columna: si el texto es largo, la letra se achica.
+  const ajustar = () => {
+    el.style.fontSize = "";
+    const ancho = bloqueTitulo?.clientWidth || 480;
+    let tam = parseFloat(getComputedStyle(el).fontSize) || 96;
+    while (el.scrollWidth > ancho && tam > 28) { tam -= 6; el.style.fontSize = tam + "px"; }
+  };
   const partir = (v) => {
     const m = String(v).match(/^(\D*?)(-?\d[\d.,]*)(.*)$/);
     if (!m) return null;
@@ -168,16 +184,19 @@ export function cifra(valor, etiquetaTexto = "", { duracion = 1.6 } = {}) {
     return { pre: m[1], num, suf: m[3], dec, agrupa: /\d[.,]\d{3}/.test(n) };
   };
   let actual = 0;
-  const ir = (v) => {
+  const ir = (v0) => {
+    const v = legible(v0);
     const p = partir(v);
-    if (!p || !isFinite(p.num)) { el.textContent = v; return Promise.resolve(); }
+    if (!p || !isFinite(p.num)) { el.textContent = v; ajustar(); return Promise.resolve(); }
     const desde = actual;
     return tween(duracion, (t) => {
       actual = desde + (p.num - desde) * t;
       el.textContent = p.pre + actual.toLocaleString("es-AR", { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec, useGrouping: p.agrupa }) + p.suf;
+      if (t === 0 || t === 1) ajustar();
     }, (t) => 1 - Math.pow(1 - t, 4));
   };
-  el.textContent = String(valor);
+  el.textContent = legible(valor);
+  requestAnimationFrame(ajustar);
   setTimeout(() => ir(valor), 350);
   return { el, ir };
 }

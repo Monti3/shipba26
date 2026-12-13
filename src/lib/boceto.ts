@@ -162,34 +162,6 @@ function cifra(dato: NonNullable<Slide["dato"]>, puntos: string[]) {
   );
 }
 
-/** Una idea y lo que cuelga de ella. */
-function concepto(puntos: string[]) {
-  const n = Math.max(3, puntos.length);
-  const cx = W / 2;
-  const cy = 250;
-  const sat = Array.from({ length: n }, (_, i) => {
-    const a = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2;
-    return { x: cx + Math.cos(a) * 250, y: cy + Math.sin(a) * 165 };
-  });
-  return (
-    svg(
-      sat.map((p, i) => trazo(`path d="M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}"`, 0.3 + i * 0.15, "var(--texto3)")).join("") +
-        sat
-          .map(
-            (p, i) =>
-              `<circle class="bz-f" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"/>` +
-              trazo(`circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"`, 0.5 + i * 0.15, i % 2 ? "var(--cian)" : "var(--acento2)"),
-          )
-          .join("") +
-        `<circle data-k="cf" class="bz-f" cx="${cx}" cy="${cy}" r="70"/>` +
-        trazo(`circle cx="${cx}" cy="${cy}" r="70"`, 0.1, "var(--acento)", "ct") +
-        `<circle class="bz-p" cx="${cx}" cy="${cy}" r="18" style="animation-delay:.8s"/>`,
-    ) +
-    sat.map((p, i) => viajera(`M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`, 2.4, 1 + i * 0.5)).join("") +
-    puntos.map((t, i) => etiqueta(t, sat[i].x, sat[i].y + 48, 0.7 + i * 0.15)).join("")
-  );
-}
-
 /** Anécdota u opinión: una voz, sin diagrama. */
 function relato(puntos: string[]) {
   const barras = 25;
@@ -394,13 +366,14 @@ const FORMAS: Record<Dibujo, (puntos: string[]) => string> = {
 
 /** Si el director no eligió: formas que no afirman de más, y dos slides seguidas nunca salen iguales. */
 const POR_TIPO: Record<Slide["tipo"], Dibujo[]> = {
-  concepto: ["nucleo", "red", "ondas"],
-  proceso: ["camino"],
-  mecanismo: ["engranajes", "capas"],
+  // «red» (núcleo con satélites) solo si el director lo pide: por defecto se veía siempre igual.
+  concepto: ["ondas", "orbita", "nucleo", "convergencia"],
+  proceso: ["camino", "ciclo", "crecimiento"],
+  mecanismo: ["engranajes", "capas", "convergencia"],
   comparacion: ["balanza"],
-  dato: ["crecimiento"],
-  historia: ["momentos"],
-  opinion: ["voz"],
+  dato: ["crecimiento", "ondas"],
+  historia: ["momentos", "crecimiento"],
+  opinion: ["voz", "ondas"],
 };
 
 function elegir({ tipo, dibujo, id }: Datos): Dibujo {
@@ -419,24 +392,13 @@ const fila = (puntos: string[], y: number) =>
 export function boceto(datos: Datos, v2 = false): string {
   const { tipo, puntos, dato } = datos;
   const p = puntos.map((t) => (v2 ? t.trim() : corto(t, 52))).filter(Boolean).slice(0, 4);
-  if (v2 && !(tipo === "dato" && dato?.valor.trim())) {
+  // Un solo catálogo para todo (estudio, celular, cierre, home): el dibujo sale de la forma de la idea.
+  if (!(tipo === "dato" && dato?.valor.trim())) {
     const forma = elegir(datos);
     return `<div class="bz" data-k="${forma}" aria-hidden="true">${FORMAS[forma](p)}</div>`;
   }
-  // `forma` identifica al dibujo: si la slide crece con la misma forma, solo se mueve lo que cambia.
-  const [forma, dibujo] =
-    tipo === "dato" && dato?.valor.trim()
-      ? ["cifra", cifra(dato, p)]
-      : tipo === "proceso"
-        ? ["proceso", proceso(p)]
-        : tipo === "mecanismo"
-          ? ["mecanismo", mecanismo(p)]
-          : tipo === "comparacion"
-            ? ["comparacion", comparacion(p)]
-            : tipo === "historia" || tipo === "opinion"
-              ? ["relato", relato(p)]
-              : ["concepto", concepto(p)];
-  return `<div class="bz" data-k="${forma}" aria-hidden="true">${dibujo}</div>`;
+  // La cifra que se dijo, grande (con los puntos debajo).
+  return `<div class="bz" data-k="cifra" aria-hidden="true">${cifra(dato!, p)}</div>`;
 }
 
 export const BOCETO_CSS = `

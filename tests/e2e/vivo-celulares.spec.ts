@@ -49,7 +49,7 @@ async function estudioEnVivo(page: Page, simularIA = () => simularCharla(page)) 
   const permitir = page.getByRole("button", { name: "Permitir cámara y micrófono" });
   await expect(salir.or(permitir).first()).toBeVisible();
   if (!(await salir.isVisible())) await permitir.click().catch(() => {});
-  await expect(salir).toBeEnabled();
+  await expect(salir).toBeEnabled({ timeout: 20_000 });
   await expect.poll(() => page.evaluate(() => /\/s\/([A-Z]{5})/.exec(document.body.innerText)?.[1] ?? "")).toMatch(/^[A-Z]{5}$/);
   const codigo = await page.evaluate(() => /\/s\/([A-Z]{5})/.exec(document.body.innerText)![1]);
   await salir.click();

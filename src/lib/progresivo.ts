@@ -115,7 +115,10 @@ function marcadoCompleto(html: string): string {
 
 /** Devuelve la parte del código parcial que ya se puede ejecutar, o null si todavía no hay nada que dibujar. */
 export function prefijoEjecutable(parcial: string): Prefijo | null {
-  const texto = parcial.replace(/^\s*```[a-zA-Z]*\s*/, "");
+  // Lo que el modelo escribe antes del primer tag (su plan) nunca se dibuja.
+  const m = parcial.match(/<(?:style|script|div|section|svg|canvas|main|article|figure|header)\b/i);
+  if (!m) return null;
+  const texto = parcial.slice(m.index);
   let html = "";
   let sentencias = 0;
   let pos = 0;

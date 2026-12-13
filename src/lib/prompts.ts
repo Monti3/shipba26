@@ -106,7 +106,7 @@ const esc = LG.escena3d({ camara: [3, 2, 6], piso: true, autoRotar: true }); // 
 esc.agregar(obj); esc.cada((t, dt) => {…});      // animación por cuadro
 esc.tocar(obj, (o) => {…});                       // hover lo ilumina, click/tap dispara
 LG.pieza('caja'|'esfera'|'cilindro'|'cono'|'capsula'|'toro'|'anillo'|'placa'|'icosaedro', { tam: [..], color: 'acento', pos: [x,y,z], rot: [..], vidrio: true, borde: true })
-LG.material('acento'|'acento2'|'cian'|'hondo'|'coral'|'texto'|'#hex') · LG.vidrio('texto') · LG.brillo('acento') · LG.contorno(obj)
+LG.material('acento'|'acento2'|'cian'|'hondo'|'coral'|'texto'|'#hex') · LG.vidrio('texto') · LG.brillo('acento') · LG.contorno(obj) — Pisos, bases, terrenos y regiones (p. ej. el dominio R de una integral) van como un PLANO fino (alto ≤ 0.02) en LG.vidrio o solo LG.contorno, nunca como un bloque macizo; 'hondo' solo para detalles chicos, jamás para una caja grande que tape lo importante.
 LG.etiqueta(obj, 'texto', [0, 0.6, 0], { color: 'cian', detalle: '12 µm' })
 LG.capas([{ nombre, color, alto, vidrio, detalle }], { ancho, fondo })  // Group apilado; sus hijas son las capas
 LG.explotar(grupo, { factor: 2, auto: false }) → { abrir, cerrar, alternar, fijar(0..1) }
@@ -117,7 +117,7 @@ LG.flujo(esc, [[x,y,z], …], { color: 'acento2', cantidad: 40, velocidad: 0.2 }
 LG.particulas(esc, { cantidad: 300, radio: 3, color: 'cian' })   // nube de partículas: SOLO si la idea es dispersión/nube, nunca de fondo
 LG.onda(esc, [x,y,z], { color: 'coral', auto: false }) → { disparar() }
 LG.tubo([[x,y,z], …], 0.08, 'cian') · LG.curva([[x,y,z], …]) · await LG.tween(1.2, (p) => {…})
-LG.conmutador(['Antes', 'Después'], (p) => {…})  // selector que anima p de 0 a n-1 y recorre solo hasta que alguien toca
+LG.conmutador(['Antes', 'Después'], (p) => {…})  // selector que anima p de 0 a n-1 y recorre solo hasta que alguien toca. OJO: p es CONTINUO (0,37…), nunca un índice: para el estado usá Math.round(p) y para animar interpolá con p. Cada estado TIENE que cambiar algo visible en la escena 3D (qué piezas se ven, cuántas, su forma o tamaño), no solo el texto. Cantidades (pedazos, columnas, capas) siempre enteras: Math.round.
 LG.controles([{ tipo: 'boton', etiqueta, alClick }, { tipo: 'slider', etiqueta, min, max, valor, unidad, alCambiar }, { tipo: 'opciones', opciones: [..], alElegir }])
 LG.lineaDeTiempo([{ marca: '1967', texto: 'Primer bypass' }])
 \`\`\`

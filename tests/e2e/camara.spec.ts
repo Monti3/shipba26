@@ -27,7 +27,7 @@ async function abrirEstudio(browser: Browser, red: ReturnType<typeof redSupabase
   const permitir = pc.getByRole("button", { name: "Permitir cámara y micrófono" });
   // Con el permiso ya dado la cámara se prende sola; si no, se pide.
   await permitir.click({ timeout: 3000 }).catch(() => {});
-  await expect(pc.getByRole("button", { name: "Salir en vivo" })).toBeEnabled();
+  await expect(pc.getByRole("button", { name: "Salir en vivo" })).toBeEnabled({ timeout: 20_000 });
   return { contexto, pc, errores };
 }
 

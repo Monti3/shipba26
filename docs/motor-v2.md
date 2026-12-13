@@ -1,10 +1,12 @@
-# Motor V2 · Ensayo (`/vivo?motor=v2`)
+# Motor V2 · En vivo (`/vivo?motor=v2`) y ensayo (`/vivo?motor=v2&ensayo=1`)
 
 Rama local `claude/motor-v2-lab`, construida sobre `codex/escena-viva` (f2c658c), con los aportes de Mateo portados como política explícita. El estudio normal (`/vivo` sin parámetros) no cambia.
 
+**Desde 955f0cd:** `/vivo?motor=v2` es el **estudio en vivo** con el motor V2 (selector V1 · V2 en la preparación): transmite, graba y publica; paginar no corta reels (e2e `tests/e2e/motor-v2-vivo.spec.ts`). El laboratorio de ensayo de abajo pasó a **`/vivo?motor=v2&ensayo=1`** («Ensayar con YouTube»).
+
 ## Probarlo en tres pasos
 
-1. `pnpm install --frozen-lockfile && pnpm dev` y abrí **`/vivo?motor=v2`** en Chrome de escritorio. Aparece «Motor V2 · Ensayo»: escenario grande, selector de fuente y nada encendido (ni cámara, ni micrófono, ni sala).
+1. `pnpm install --frozen-lockfile && pnpm dev` y abrí **`/vivo?motor=v2&ensayo=1`** en Chrome de escritorio. Aparece «Motor V2 · Ensayo»: escenario grande, selector de fuente y nada encendido (ni cámara, ni micrófono, ni sala).
 2. Pegá `https://youtu.be/HX1Sxg4avKI?t=72` y en «fin» `04:52` (220 s del original). Se precarga el reproductor oficial (`youtube-nocookie.com`). Tocá **«Escuchar esta pestaña»**, elegí **Esta pestaña** y dejá prendido **Compartir audio de la pestaña**.
 3. Mirá cómo se arma el escenario. Con «Detener» queda la última escena; «↓ JSON» guarda lo escuchado (LG-26); **«Comparar con V1»** repite ese mismo registro con V1 y después con V2 (avisa antes: una corrida real consume IA); «Diagnóstico» muestra p50/p95/máx y exporta.
 
@@ -20,7 +22,7 @@ YouTube (audio de pestaña) | micrófono | archivo | replay LG-26
   → stores → EscenarioVisual (Three persistente) | MapaVivo (SVG) | slide base / artista aislado
 ```
 
-- **Una sola decisión de modo** (`core/dominio/motor.ts`): `v1 | escena | v2`, leída una vez de la URL en `components/estudio/ElegirMotor.tsx` (frontera cliente con `useSearchParams` dentro de `<Suspense>`; el respaldo prerenderizado sigue siendo el estudio V1, `/vivo` queda `○ static`). Viaja como dato al Director, a `/api/calentar` (`?motor=v2`) y a `/api/decidir` (campo `motor`). V1 no manda capacidad visual ni cambia prompts, esquema ni reglas de avance (tests en `ensayo.test.ts` y e2e «/vivo sin flag»).
+- **Una sola decisión de modo** (`core/dominio/motor.ts`): `v1 | escena | v2`, leída una vez de la URL en `components/estudio/ElegirMotor.tsx` (frontera cliente con `useSearchParams` dentro de `<Suspense>`; el respaldo es un cascarón quieto, `EsperaEstudio`, nunca un estudio: el V1 de respaldo se montaba de verdad en la navegación del cliente y se tragaba el «Salir en vivo»; `/vivo` queda `○ static`). Viaja como dato al Director, a `/api/calentar` (`?motor=v2`) y a `/api/decidir` (campo `motor`). V1 no manda capacidad visual ni cambia prompts, esquema ni reglas de avance (tests en `ensayo.test.ts` y e2e «/vivo sin flag»).
 - **El flag no da permisos.** `src/proxy.ts` no cambió: el redirect que limpia `llave` conserva `motor=v2`; sin llave el rol sigue siendo público (`tests/unit/proxy-motor.test.ts`). Guardias, tasa, CSP y sandbox intactos.
 - **Ensayo sin vivo:** el laboratorio no monta `PanelEnVivo` (ni cámara, emisor, sala, QR, grabación ni reels). No escribe `lg-modo` ni `lg-brief` (los lee). El micrófono se pide solo si se elige.
 - **Tres decisiones separadas** (`core/dominio/transicion.ts`): cambio de plano (intención visual), **paginar** una slide llena (25 s, o 14 s con dos ampliaciones: conserva objeto, fase y cámara; nunca cierra la idea), **otra idea** y **otro tema** (libera el mundo previo: el host 3D se vuelve a montar). El director V2 lo declara en `cambio`; si no, se deduce. Cortes de reel: solo idea/tema, nunca por paginar ni por tiempo (en el ensayo se cuentan, no se graban).

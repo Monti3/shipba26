@@ -35,6 +35,14 @@ export async function simularVoz(page: Page) {
   });
 }
 
+/**
+ * Lo que el estudio emitió al público por el enlace v2 (evento `lg`), ya sin el sobre de broadcast.
+ * Cada mensaje tiene `k`: foto, estado, slide, tablero, rica, reel, visual, codigo, sub, latido…
+ */
+export type MensajeLg = { k: string; orden?: string[]; estado?: unknown; reel?: unknown; visual?: { plano?: string; rev?: number } | null; [x: string]: unknown };
+export const delEstudio = (enviados: { evento: string; payload: unknown }[], k?: string): MensajeLg[] =>
+  enviados.filter((e) => e.evento === "lg").map((e) => e.payload as MensajeLg).filter((m) => !k || m.k === k);
+
 export const dictar = (page: Page, texto: string) =>
   page.evaluate((t) => (window as unknown as { __dictar: (t: string) => void }).__dictar(t), texto);
 

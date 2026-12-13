@@ -15,6 +15,12 @@ export const MODOS_MOTOR = ["v1", "escena", "v2"] as const;
 export const ModoMotorSchema = z.enum(MODOS_MOTOR);
 export type ModoMotor = z.infer<typeof ModoMotorSchema>;
 
+/**
+ * El motor V2 queda apagado para la demo: ni `?motor=v2` ni el ensayo se abren y la preparación
+ * no muestra el selector. Para volver a prenderlo, pasar a `true`.
+ */
+export const V2_VISIBLE = false;
+
 export function modoMotorDesde(busqueda: string | URLSearchParams | null | undefined): ModoMotor {
   const q = typeof busqueda === "string" || !busqueda ? new URLSearchParams(busqueda ?? "") : busqueda;
   if (q.get("motor") === "v2") return "v2";

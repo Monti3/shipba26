@@ -10,6 +10,7 @@ import {
   SILENCIO_SIN_VOZ_MS,
   textoLatencia,
   vistaEscucha,
+  vozEnPreparacion,
   type EstadoEscucha,
   type MotorVoz,
 } from "./escucha";
@@ -214,5 +215,31 @@ describe("ElevenLabs en vivo como primer motor", () => {
     const caido = reducirEscucha(e1, { tipo: "falla", motor: "elevenlabs", motivo: "x", ahora: 300 }).estado;
     expect(caido.latencia).toBeNull();
     expect(textoLatencia(null)).toBeNull();
+  });
+});
+
+describe("preparación: salir en vivo no depende del motor de voz", () => {
+  const sinNada = { movil: false, reconocimiento: false, servidor: false, tiempoReal: false };
+  it("con cámara y sin ningún motor de voz se puede salir igual y dice qué falta", () => {
+    const v = vozEnPreparacion({ conCamara: true, ...sinNada });
+    expect(v).toMatchObject({ motor: null, puedeSalir: true });
+    expect(v.falta).toMatch(/Sin subtítulos/);
+    expect(vozEnPreparacion({ conCamara: true, ...sinNada, movil: true }).falta).toMatch(/clave de transcripción/);
+  });
+  it("sin clave de ElevenLabs ni token, con reconocimiento del navegador: sale con el navegador", () => {
+    expect(vozEnPreparacion({ conCamara: true, movil: false, reconocimiento: true, servidor: false, tiempoReal: false })).toEqual({
+      motor: "navegador",
+      puedeSalir: true,
+      falta: null,
+    });
+  });
+  it("si /api/proveedores no contestó todavía (tiempoReal indefinido) no bloquea", () => {
+    expect(vozEnPreparacion({ conCamara: true, movil: true, reconocimiento: false, servidor: true }).motor).toBe("servidor");
+  });
+  it("con ElevenLabs en vivo, ese es el motor que se muestra", () => {
+    expect(vozEnPreparacion({ conCamara: true, movil: false, reconocimiento: true, servidor: true, tiempoReal: true }).motor).toBe("elevenlabs");
+  });
+  it("sin cámara no se sale, haya o no motor", () => {
+    expect(vozEnPreparacion({ conCamara: false, movil: false, reconocimiento: true, servidor: true, tiempoReal: true }).puedeSalir).toBe(false);
   });
 });

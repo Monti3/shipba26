@@ -10,7 +10,7 @@ type Props = {
   celular: CamaraCelular;
   enVivo: boolean;
   /** Por dónde se transcribe: el reconocimiento del navegador siempre usa el micrófono de la PC. */
-  transcripcion: "navegador" | "servidor" | null;
+  transcripcion: "navegador" | "servidor" | "elevenlabs" | null;
 };
 
 const sinCambios = () => () => {};

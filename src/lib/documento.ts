@@ -158,11 +158,24 @@ export function htmlBase(s: Slide, v2 = false): string {
       : titulo.length > 32
         ? 80
         : 104;
+  const inv = s.investigacion;
+  const bloqueInv = inv?.nota
+    ? `<div class="lgb-inv"><div class="lgb-inv-h"><span>VERIFICADO</span><i>· ${escapar(abreviar(inv.fuente, 32))}</i></div>${
+        inv.dato?.valor ? `<div class="lgb-inv-d"><b>${escapar(abreviar(inv.dato.valor, 22))}</b><span>${escapar(abreviar(inv.dato.etiqueta, 48))}</span></div>` : ""
+      }<p>${escapar(abreviar(inv.nota, 130))}</p></div>`
+    : "";
   return `<style>
 .lgb{position:absolute;inset:0;padding:0 96px;display:flex;flex-direction:column;justify-content:center}
 .lgb-k{font:400 14px/1.6 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--texto3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:860px;opacity:0;animation:lgbIn .6s .05s forwards}
 .lgb-t{margin-top:28px;max-width:900px;max-height:${Math.round(tam * 1.04 * 3)}px;overflow:hidden;font-size:${tam}px;line-height:1.04;font-weight:200;letter-spacing:-.035em;opacity:0;animation:lgbIn .8s .12s cubic-bezier(.2,.8,.2,1) forwards}
 .lgb-x{margin-top:28px;max-width:760px;font-size:26px;line-height:1.35;color:var(--texto2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;opacity:0;animation:lgbIn .8s .3s forwards}
+.lgb-inv{margin-top:28px;max-width:440px;padding:14px 18px;border:1px solid var(--linea);border-left:2px solid var(--acento2);border-radius:12px;background:color-mix(in srgb,var(--fondo) 88%,var(--texto) 5%);opacity:0;animation:lgbIn .65s .25s forwards}
+.lgb-inv-h{display:flex;align-items:center;gap:6px;font:400 11px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acento2)}
+.lgb-inv-h i{font-style:normal;color:var(--texto3);text-transform:none;letter-spacing:.04em}
+.lgb-inv-d{margin-top:8px;display:flex;align-items:baseline;gap:10px}
+.lgb-inv-d b{font-size:28px;font-weight:400;letter-spacing:-.02em;color:var(--acento)}
+.lgb-inv-d span{font-size:15px;color:var(--texto2)}
+.lgb-inv p{margin-top:8px;font-size:17px;line-height:1.35;color:var(--texto)}
 .lgb-a{position:absolute;right:96px;bottom:72px;display:flex;align-items:center;gap:16px;font:400 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--texto2);opacity:0;animation:lgbIn .6s .5s forwards}
 .lgb-a svg{width:44px;height:44px;animation:lgbGira 6s linear infinite}
 .lgb-a .p{animation:lgbLate 1.4s ease-in-out infinite}
@@ -173,7 +186,7 @@ export function htmlBase(s: Slide, v2 = false): string {
 @keyframes lgbLate{50%{opacity:.35}}
 @keyframes lgbBarre{from{left:-30%}to{left:100%}}
 ${conBoceto ? `.lgb{right:auto;width:502px;padding:64px 0 0 72px;justify-content:flex-start}.lgb-t{margin-top:22px;padding-bottom:.14em}.lgb-x{margin-top:14px;font-size:23px;-webkit-line-clamp:${v2 ? 7 : 4}}${BOCETO_CSS}` : ""}</style>
-${conBoceto ? boceto(s, v2) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
+${conBoceto ? boceto(s, v2) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}${bloqueInv}</div>
 ${generando ? ANILLO : ""}`;
 }
 

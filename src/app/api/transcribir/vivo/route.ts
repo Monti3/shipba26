@@ -1,4 +1,5 @@
 import { segmentosDesdeJson } from "@/lib/importar";
+import { configElevenLabs, transcribirElevenLabs } from "@/server/elevenlabs";
 
 /**
  * Transcripción en vivo por tramos: el estudio manda unos segundos de voz (WAV mono 16 kHz)
@@ -26,12 +27,21 @@ export async function POST(req: Request) {
   try {
     let crudo: unknown;
     let motor: string;
-    if (process.env.OPENAI_API_KEY) {
+    // ElevenLabs primero (Scribe v2, palabras con tiempos); si falla y hay clave de OpenAI,
+    // el mismo tramo va a Whisper: en vivo importa que llegue texto, no de quién.
+    if (configElevenLabs().clave) {
+      motor = "elevenlabs";
+      try {
+        crudo = await transcribirElevenLabs(audio, "tramo.wav", ESPERA_MS);
+      } catch (e) {
+        if (!process.env.OPENAI_API_KEY) throw e;
+        console.error(JSON.stringify({ lg: "transcribir-vivo", evento: "elevenlabs_fallo", error: (e as Error).message.slice(0, 200) }));
+        motor = "openai";
+        crudo = await conOpenAI(audio, previo);
+      }
+    } else if (process.env.OPENAI_API_KEY) {
       motor = "openai";
       crudo = await conOpenAI(audio, previo);
-    } else if (process.env.ELEVENLABS_API_KEY) {
-      motor = "elevenlabs";
-      crudo = await conElevenLabs(audio);
     } else {
       return Response.json(
         { error: "El servidor no tiene clave de transcripción (OPENAI_API_KEY o ELEVENLABS_API_KEY).", codigo: "sin_clave" },
@@ -60,24 +70,6 @@ async function conOpenAI(audio: File, previo: string) {
     signal: AbortSignal.timeout(ESPERA_MS),
   });
   if (!res.ok) throw new Error(`OpenAI ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  return res.json();
-}
-
-async function conElevenLabs(audio: File) {
-  const cuerpo = new FormData();
-  cuerpo.append("file", audio, "tramo.wav");
-  cuerpo.append("model_id", process.env.ELEVENLABS_STT_MODEL || "scribe_v1");
-  cuerpo.append("language_code", "spa");
-  cuerpo.append("timestamps_granularity", "word");
-  cuerpo.append("tag_audio_events", "false");
-  cuerpo.append("diarize", "false");
-  const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
-    method: "POST",
-    headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY! },
-    body: cuerpo,
-    signal: AbortSignal.timeout(ESPERA_MS),
-  });
-  if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res.json();
 }
 

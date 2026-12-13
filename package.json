@@ -15,7 +15,8 @@
     "vendor": "node scripts/copiar-vendor.mjs",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "lint:ci": "node scripts/lint-ci.mjs"
+    "lint:ci": "node scripts/lint-ci.mjs",
+    "test:e2e:elevenlabs": "playwright test -c playwright.elevenlabs.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

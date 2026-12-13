@@ -67,6 +67,17 @@ export const POLITICAS: Record<string, Politica> = {
       { nombre: "hora", porSesion: 1500, ventanaMs: HORA },
     ],
   },
+  // Token de un solo uso para ElevenLabs en vivo: uno por conexión (más el de reserva). Una
+  // charla normal pide 2 al empezar y 1 por cada reconexión; más que esto es un loop o un abuso.
+  "/api/transcribir/token": {
+    rol: "e",
+    ia: true,
+    maxCuerpo: 4 * KB,
+    limites: () => [
+      { nombre: "minuto", porSesion: 10, ventanaMs: MIN },
+      { nombre: "hora", porSesion: 120, ventanaMs: HORA },
+    ],
+  },
   "/api/registro": {
     rol: null,
     ia: false,

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { CharlasEnVivo } from "@/components/home/CharlasEnVivo";
 import { CharlasProveedor } from "@/components/home/CharlasContexto";
-import { Cinta } from "@/components/home/Cinta";
 import { EntrarConCodigo } from "@/components/home/EntrarConCodigo";
+import { Escenario } from "@/components/home/Escenario";
 import { Lamina } from "@/components/home/Lamina";
 import { Marca } from "@/components/home/Marca";
 import { Nav } from "@/components/home/Nav";
@@ -10,8 +10,8 @@ import { Flecha, Microfono } from "@/design/icons";
 
 /**
  * Inicio. El hero le habla a quien da la charla (una idea, una acción) y muestra el
- * producto como lo que es: una voz que se vuelve cuatro pistas a la vez. La entrada del
- * público va aparte, con su propio título. Después, qué ve cada rol y cómo funciona el
+ * producto andando: la pantalla del proyector con una slide que se escribe sola mientras
+ * corre el subtítulo. La entrada del público va aparte, con su propio título. Después, qué ve cada rol y cómo funciona el
  * tiempo real, contado con los parámetros que usa el código.
  */
 
@@ -66,33 +66,42 @@ export default function Inicio() {
       <Nav />
 
       <main>
-        {/* ---- Hero: para quien habla ---- */}
+        {/* ---- Hero: el escenario es el producto andando; el título y la acción lo acompañan ---- */}
         <section aria-labelledby="t-hero" className="border-b border-linea">
-          <div className={`${COLUMNA} grid gap-x-10 gap-y-6 pt-8 pb-8 md:grid-cols-[minmax(0,1fr)_310px] md:items-end md:pt-14 md:pb-11`}>
-            <h1 id="t-hero" className="text-[clamp(42px,5.3vw,80px)] leading-[0.96] font-extralight tracking-[-0.045em]">
-              La presentación se arma
-              <br />
-              a la velocidad de tu voz.
-            </h1>
-            <div className="flex flex-col items-start gap-5 md:pb-1.5">
-              <p className="text-[17px] leading-[1.55] text-tinta-2">
-                Lo que explicás aparece en pantalla mientras lo explicás. LiveGuide entiende la idea, no las palabras, y la dibuja en vivo: en el proyector y en el celular de cada uno.
-              </p>
-              <Link
-                href="/vivo"
-                className="flex h-14 items-center gap-2.5 rounded-2xl bg-lima pr-6 pl-5 text-[17px] font-medium text-noche transition-transform hover:scale-[1.02] active:scale-[0.99]"
-              >
-                <Microfono size={20} />
-                Dar una charla
-              </Link>
+          <div className={COLUMNA}>
+            {/* En PC el ancho sale del alto de la ventana: título, escenario y subtítulo entran en la primera pantalla. */}
+            <div className="mx-auto w-full md:w-[min(100%,max(620px,calc((100dvh-15.75rem)*16/9)))]">
+              <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pt-5 pb-4 md:pt-7 md:pb-5">
+                <h1 id="t-hero" className="text-[clamp(28px,3.1vw,46px)] leading-[1.04] font-extralight tracking-[-0.04em] text-balance">
+                  La presentación se arma a la velocidad de tu voz.
+                </h1>
+                <Link
+                  href="/vivo"
+                  className="flex h-12 shrink-0 items-center gap-2.5 rounded-2xl bg-lima pr-5 pl-4 text-[16px] font-medium text-noche transition-transform hover:scale-[1.02] active:scale-[0.99] max-md:hidden"
+                >
+                  <Microfono size={19} />
+                  Dar una charla
+                </Link>
+              </div>
+              <Escenario />
             </div>
           </div>
 
-          <Cinta className="h-[384px] md:h-[clamp(380px,calc(100dvh-26rem),500px)] border-t border-linea" />
-
-          <p className={`${COLUMNA} dato border-t border-linea py-3 text-tinta-3`}>
-            Demostración guionada <span className="max-sm:hidden">· una charla de ejemplo sobre por qué vuela un avión</span>
-          </p>
+          <div className={`${COLUMNA} flex flex-col gap-x-12 gap-y-5 pt-7 pb-9 md:flex-row md:items-end md:justify-between md:pt-10 md:pb-11`}>
+            <p className="max-w-[620px] text-[17px] leading-[1.55] text-tinta-2">
+              Lo que explicás aparece en pantalla mientras lo explicás. LiveGuide entiende la idea, no las palabras, y la escribe como una slide que se toca: en el proyector y en el celular de cada uno.
+            </p>
+            <Link
+              href="/vivo"
+              className="flex h-14 items-center justify-center gap-2.5 rounded-2xl bg-lima pr-6 pl-5 text-[17px] font-medium text-noche active:scale-[0.99] md:hidden"
+            >
+              <Microfono size={20} />
+              Dar una charla
+            </Link>
+            <p className="dato max-w-[360px] leading-[1.7] text-tinta-3 md:text-right">
+              Demostración guionada · las slides son código real corriendo en esta página; la voz y el ritmo están simulados
+            </p>
+          </div>
         </section>
 
         {/* ---- Público: entrar ---- */}

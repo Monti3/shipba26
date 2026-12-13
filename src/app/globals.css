@@ -73,6 +73,14 @@
   }
 }
 
+/* Subtítulo del escenario del inicio: cada palabra entra apenas se dice. */
+@keyframes palabra {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
 /* ---- Motor (LG-27, prototipo de Juan): variables y clases de su pantalla ---- */
 :root {
   --lg-tinta: #05060a;

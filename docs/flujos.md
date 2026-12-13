@@ -7,7 +7,8 @@ Reglas que valen para todas:
 - Una sola acción en lima por pantalla. Coral solo para «en vivo» (no para errores). Anillo punteado = generado por IA.
 - Nada de datos de muestra presentados como reales. Si no hay datos, estado vacío que diga qué va a pasar.
 - Todo error dice qué pasó y qué hacer, en una línea. Ningún error deja la pantalla en blanco.
-- Celular primero para el público; el speaker usa la compu.
+- Celular primero para el público; el speaker usa la compu o el celular (el estudio tiene composición vertical propia: cámara flotante, slide arriba, subtítulos y barra al pulgar).
+- Voz: en compu con Chrome transcribe el navegador; en celulares y en navegadores sin reconocimiento, el servidor por tramos (`/api/transcribir/vivo`). Si un motor no devuelve texto habiendo voz, se cambia solo al otro y se le avisa al speaker (`src/core/dominio/escucha.ts`).
 
 ```
             ┌──────────── / inicio ────────────┐

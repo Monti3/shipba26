@@ -95,7 +95,7 @@ export function Preparacion({ video, ...p }: Props) {
         <button type="button" onClick={p.alProyectar} className="flex min-h-11 items-center gap-2.5 text-tinta-2 transition-colors hover:text-tinta">
           <PuntoConexion conexion={p.conexion} />
           <span className="font-mono text-[13px] tracking-[0.08em] text-tinta">{p.codigo ?? "·····"}</span>
-          <span className="flex items-center gap-1.5 text-[14px] underline decoration-white/25 underline-offset-4">
+          <span className="flex items-center gap-1.5 text-[14px] whitespace-nowrap underline decoration-white/25 underline-offset-4">
             <Qr size={16} />
             Mostrar QR
           </span>

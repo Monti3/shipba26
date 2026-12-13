@@ -107,3 +107,39 @@ export const Play = (p: IconProps) => (
     <path d="M8 5.5v13l10.5-6.5z" />
   </Base>
 );
+export const Pausa = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M8.5 5.5v13M15.5 5.5v13" />
+  </Base>
+);
+export const Reiniciar = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8h3.5" />
+  </Base>
+);
+export const Descargar = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M12 4v11M8 11l4 4 4-4M5 19h14" />
+  </Base>
+);
+export const Archivo = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M7 3.5h7l4 4V20.5H7zM14 3.5v4h4" />
+  </Base>
+);
+export const Cerrar = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Base>
+);
+export const Chevron = (p: IconProps) => (
+  <Base {...p}>
+    <path d="M9 6l6 6-6 6" />
+  </Base>
+);
+export const Copiar = (p: IconProps) => (
+  <Base {...p}>
+    <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+    <path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+  </Base>
+);

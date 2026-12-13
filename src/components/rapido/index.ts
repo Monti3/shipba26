@@ -5,3 +5,5 @@ export { useDibujado, useLatencia, firmaDe, textoLatencia } from "./latencia";
 export { Cuenta } from "./Cuenta";
 export { Dato, textoMagnitud } from "./piezas-nucleo";
 export { registrarDetector, extraer, type EscenaBase, type ContextoDeteccion } from "@/lib/rapido/extraer";
+export { leerNumero } from "@/lib/rapido/extraer";
+export type * from "@/lib/rapido/detectores";

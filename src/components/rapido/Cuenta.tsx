@@ -7,9 +7,20 @@ import { formatear } from "@/lib/rapido/extraer";
  * Número que cuenta hasta `valor` (o desde el valor anterior si se corrige).
  * Escribe el texto directo en el DOM: cero renders por cuadro.
  */
-export function Cuenta({ valor, decimales = 0, ms = 650 }: { valor: number; decimales?: number; ms?: number }) {
+export function Cuenta({
+  valor,
+  decimales = 0,
+  ms = 650,
+  desde: inicio = 0,
+}: {
+  valor: number;
+  decimales?: number;
+  ms?: number;
+  /** Desde dónde cuenta la primera vez (Variación: del valor viejo al nuevo). */
+  desde?: number;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
-  const actual = useRef(0);
+  const actual = useRef(inicio);
   useLayoutEffect(() => {
     const desde = actual.current;
     const t0 = performance.now();
@@ -27,7 +38,7 @@ export function Cuenta({ valor, decimales = 0, ms = 650 }: { valor: number; deci
   }, [valor, decimales, ms]);
   return (
     <span ref={ref} className="tabular-nums">
-      {formatear(0, decimales)}
+      {formatear(inicio, decimales)}
     </span>
   );
 }

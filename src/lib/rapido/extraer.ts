@@ -20,8 +20,16 @@
  * lugar nombrado). Si «Corea» pasa a «Corea del Sur», el id es el mismo y la
  * vista corrige ese elemento en lugar de duplicarlo.
  *
- * Extensible: registrarDetector() suma escenas nuevas (Monto, Proporción,
- * Variación…) sin tocar este núcleo; las piezas visuales se registran aparte
+ * Normalizador es-AR (§4): cardinales con palabras («ciento sesenta», «dos
+ * coma cinco», «uno coma seis uno ocho»), «medio millón», «docena», jerga
+ * («lucas», «palos», «gambas», «mangos»; la moneda se hereda del contexto),
+ * fracciones y «k de cada N» (en %), años de dos cifras («en el ochenta y
+ * seis»), períodos («por mes», «km/h»), elipsis («el A un 3 %, el B un cinco»)
+ * y contraejemplos de discurso («cien por ciento seguro», «en dos minutos termino»).
+ *
+ * Extensible: registrarDetector() suma escenas nuevas sin tocar este núcleo.
+ * Las del catálogo (Variación, Proporción, Monto, Mercado, Embudo…) están en
+ * ./detectores.ts; las piezas visuales se registran aparte
  * (src/components/rapido/piezas.tsx).
  */
 
@@ -35,6 +43,8 @@ type ItemBase = {
   pos: number;
   /** Vino del parcial (todavía puede cambiar); false = ya está en el final. */
   provisional: boolean;
+  /** Índice del primer token después del dato (para detectores). */
+  hasta?: number;
 };
 
 export type ItemLugar = ItemBase & { tipo: "lugar"; lugar: Lugar };
@@ -60,6 +70,19 @@ export type ItemMagnitud = ItemBase & {
   aprox: boolean;
   /** Si corrige un valor anterior («perdón, 160»): el valor viejo (con escala). */
   corrigeA: number | null;
+  /** Período dicho: «por mes», «al año», «por hora» → «mes», «año», «hora». */
+  periodo?: string | null;
+  /**
+   * Cómo se dijo un porcentaje: «30 %» (pct), «un cuarto» (frac) o
+   * «uno de cada cuatro» (de_cada, con `de` = 4). El valor queda en %.
+   */
+  forma?: "pct" | "frac" | "de_cada";
+  /** Denominador de «k de cada N». */
+  de?: number;
+  /** Texto tal cual para fracciones («tres cuartos», «uno de cada diez»). */
+  dicho?: string;
+  /** Heredó la unidad del dato anterior («el A un 3 %, el B un cinco»). */
+  eliptico?: boolean;
 };
 
 export type ItemAnio = ItemBase & { tipo: "anio"; anio: number; etiqueta: string };
@@ -106,6 +129,8 @@ export type ContextoDeteccion = {
   /** Escenas del núcleo (mutable: el detector decide el arbitraje). */
   escenas: EscenaBase[];
   prefijo: string;
+  /** Carácter donde empieza el parcial (Infinity si todo es final). */
+  desdeParcial?: number;
 };
 export type Detector = (ctx: ContextoDeteccion) => void;
 
@@ -181,7 +206,13 @@ const NEGACION = ["no son", "no es", "no eran", "no fueron", "no fue", "si fuera
 const CORRECCION = ["mejor dicho", "en realidad", "me equivoque", "ah no", "no no", "perdon", "digo", "bah", "corrijo"];
 
 type Unidad = { unidad: string; familia: string; antes?: boolean };
-const U = (unidad: string, familia: string, antes = false): Unidad => ({ unidad, familia, antes });
+/** Longitud, masa, volumen, tiempo y datos solo se comparan con la misma unidad (8 h ≠ 7 días). */
+const POR_UNIDAD = new Set(["longitud", "masa", "volumen", "tiempo", "datos"]);
+const U = (unidad: string, familia: string, antes = false): Unidad => ({
+  unidad,
+  familia: POR_UNIDAD.has(familia) ? `${familia}:${unidad}` : familia,
+  antes,
+});
 const PESOS = U("$", "dinero:$", true);
 const DOLARES = U("US$", "dinero:US$", true);
 const UNIDADES: Record<string, Unidad> = {
@@ -207,17 +238,36 @@ const UNIDADES: Record<string, Unidad> = {
   euros: U("€", "dinero:€", true), euro: U("€", "dinero:€", true),
   reales: U("R$", "dinero:R$", true),
   gb: U("GB", "datos"), gigas: U("GB", "datos"), mb: U("MB", "datos"), megas: U("MB", "datos"), tb: U("TB", "datos"),
-  veces: U("×", "veces"),
   kwh: U("kWh", "energia"), mw: U("MW", "potencia"), hectareas: U("ha", "superficie"),
-  calorias: U("kcal", "energia"), kcal: U("kcal", "energia"), bpm: U("bpm", "pulso"), pisos: U("pisos", "pisos"),
+  calorias: U("kcal", "energia"), kcal: U("kcal", "energia"), bpm: U("bpm", "tempo"), pisos: U("pisos", "pisos"),
+  pulsaciones: U("ppm", "pulso"), latidos: U("ppm", "pulso"),
+  mg: U("mg", "masa"), miligramos: U("mg", "masa"), miligramo: U("mg", "masa"),
+  quintales: U("q", "masa"), quintal: U("q", "masa"),
+  taza: U("taza", "volumen:taza"), tazas: U("tazas", "volumen:taza"),
+  cucharada: U("cda.", "volumen:cda"), cucharadas: U("cdas.", "volumen:cda"),
+  cucharadita: U("cdta.", "volumen:cdta"), cucharaditas: U("cdtas.", "volumen:cdta"),
+  pizca: U("pizca", "volumen:pizca"),
+  megavatios: U("MW", "potencia"), megawatts: U("MW", "potencia"), gigavatios: U("GW", "potencia"),
+  ppm: U("ppm", "concentracion"), siglos: U("siglos", "tiempo"),
 };
+/** Unidades de dos o tres palabras («metros cuadrados», «años luz»). */
+const UNIDADES_COMPUESTAS: Record<string, Unidad> = {
+  "metros cuadrados": U("m²", "superficie"), "metro cuadrado": U("m²", "superficie"),
+  "kilometros cuadrados": U("km²", "superficie"),
+  "anos luz": U("años luz", "distancia:luz"), "ano luz": U("años luz", "distancia:luz"),
+  "dias habiles": U("días hábiles", "tiempo"),
+  "kilometros por hora": U("km/h", "velocidad:hora"),
+};
+/** «un segundo», «un minuto», «un año»: casi siempre discurso, no dato. */
+const UN_DISCURSO = new Set(["peso", "mango", "dolar", "centavo", "segundo", "seg", "minuto", "min", "ano", "dia", "mes", "rato", "hora", "semana"]);
 const MONEDA_ANTES: Record<string, Unidad> = { $: PESOS, "us$": DOLARES, u$s: DOLARES, usd: DOLARES, "€": U("€", "dinero:€", true) };
 const ESCALAS: Record<string, number> = {
   mil: 1e3, k: 1e3, luca: 1e3, lucas: 1e3,
   millon: 1e6, millones: 1e6, palo: 1e6, palos: 1e6,
   billon: 1e12, billones: 1e12,
+  gamba: 100, gambas: 100,
 };
-const JERGA_DINERO = new Set(["luca", "lucas", "palo", "palos"]);
+const JERGA_DINERO = new Set(["luca", "lucas", "palo", "palos", "gamba", "gambas"]);
 
 const NUM_PALABRA: Record<string, number> = {
   cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9,
@@ -250,8 +300,23 @@ function leerCifra(raw: string): { valor: number; decimales: number } {
   return { valor, decimales: Math.min(dec, 2) };
 }
 
-/** Cardinales dichos con palabras: «ciento sesenta», «treinta y cinco», «mil quinientos», «dos mil veintidós». */
-function leerPalabras(toks: Tok[], i: number): { valor: number; fin: number; solo1: boolean } | null {
+/** Valor posicional más chico «ocupado»: 160 → 10, 100 → 100, 165 → 1. */
+function lugarLibre(actual: number): number {
+  if (actual === 0) return Infinity;
+  if (actual % 10) return 1;
+  if (actual % 100) return 10;
+  return 100;
+}
+
+/**
+ * Cardinales dichos con palabras: «ciento sesenta», «treinta y cinco», «mil
+ * quinientos», «dos mil veintidós», «noventa y nueve coma nueve», «uno coma
+ * seis uno ocho». No suma unidades sueltas seguidas («seis uno» = 6, no 7).
+ */
+function leerPalabras(
+  toks: Tok[],
+  i: number,
+): { valor: number; fin: number; solo1: boolean; decimales: number } | null {
   let total = 0;
   let actual = 0;
   let j = i;
@@ -260,23 +325,161 @@ function leerPalabras(toks: Tok[], i: number): { valor: number; fin: number; sol
   while (j < toks.length && toks[j].t === "w") {
     const w = toks[j].n;
     if (w in NUM_PALABRA) {
-      actual += NUM_PALABRA[w];
-      if (NUM_PALABRA[w] !== 1) solo1 = false;
-    } else if (w === "mil" && toks[j + 1]?.n !== "millones") {
+      const v = NUM_PALABRA[w];
+      // «ciento sesenta» sí; «seis uno» no (es otro número).
+      if (leidas && !(v < lugarLibre(actual)) && !(actual === 0 && total > 0)) break;
+      if (leidas && actual === 0 && total > 0 && v >= 1000) break;
+      actual += v;
+      if (v !== 1) solo1 = false;
+    } else if (w === "mil" && toks[j + 1]?.n !== "millones" && toks[j + 1]?.n !== "millon") {
+      if (total) break;
       total += (actual || 1) * 1000;
       actual = 0;
       solo1 = false;
-    } else if (w === "y" && leidas > 0 && (toks[j + 1]?.n ?? "") in NUM_PALABRA) {
-      // «treinta y cinco»
+    } else if (
+      w === "y" &&
+      leidas > 0 &&
+      (toks[j + 1]?.n ?? "") in NUM_PALABRA &&
+      NUM_PALABRA[toks[j + 1].n] < 10 &&
+      actual % 10 === 0 &&
+      actual % 100 !== 0
+    ) {
+      // «treinta y cinco» (solo después de una decena)
     } else break;
     leidas++;
     j++;
   }
   if (!leidas) return null;
-  return { valor: total + actual, fin: j, solo1 };
+  let decimales = 0;
+  let valor = total + actual;
+  // «dos coma cinco», «nueve coma cincuenta y ocho», «uno coma seis uno ocho».
+  if ((toks[j]?.n === "coma" || toks[j]?.n === "punto") && (toks[j + 1]?.n ?? "") in NUM_PALABRA) {
+    let digitos = "";
+    let k = j + 1;
+    const primero = NUM_PALABRA[toks[k].n];
+    if (primero >= 10) {
+      const p = leerPalabras(toks, k);
+      if (p && p.valor < 100) {
+        digitos = String(p.valor);
+        k = p.fin;
+      }
+    } else {
+      while (k < toks.length && toks[k].t === "w" && toks[k].n in NUM_PALABRA && NUM_PALABRA[toks[k].n] < 10 && digitos.length < 4) {
+        digitos += String(NUM_PALABRA[toks[k].n]);
+        k++;
+      }
+    }
+    if (digitos) {
+      valor = Number(`${valor}.${digitos}`);
+      decimales = Math.min(digitos.length, 3);
+      j = k;
+      solo1 = false;
+    }
+  }
+  return { valor, fin: j, solo1, decimales };
 }
 
-function frase(toks: Tok[], i: number, lista: string[]): number {
+export type NumeroLeido = {
+  /** Valor sin la escala. */
+  valor: number;
+  decimales: number;
+  /** Primer token después del número (y su escala). */
+  fin: number;
+  escala: string | null;
+  factor: number;
+  esPalabra: boolean;
+  /** «lucas», «palos», «gambas»: implica plata. */
+  jerga: boolean;
+};
+
+/**
+ * Lee un número hablado o escrito en `i`, con su escala: «2,5 millones»,
+ * «medio millón», «tres palos y medio», «veinte mil», «una docena».
+ * No acepta «un»/«una» sueltos (son artículos). Para detectores.
+ */
+export function leerNumero(toks: Tok[], i: number, permitirUn = false): NumeroLeido | null {
+  const t = toks[i];
+  if (!t) return null;
+  let valor: number;
+  let decimales = 0;
+  let j: number;
+  let esPalabra = false;
+  let solo1 = false;
+  if (t.t === "num") {
+    const c = leerCifra(t.raw);
+    valor = c.valor;
+    decimales = c.decimales;
+    j = i + 1;
+    // «2 coma 5» (Scribe a veces lo escribe así)
+    if (toks[j]?.n === "coma" && toks[j + 1]?.t === "num" && !t.raw.includes(",") && !t.raw.includes(".")) {
+      const d = toks[j + 1].raw.replace(/\D/g, "");
+      valor = Number(`${t.raw}.${d}`);
+      decimales = Math.min(d.length, 3);
+      j += 2;
+    }
+  } else if (t.t === "w" && (t.n === "medio" || t.n === "media") && (toks[i + 1]?.n ?? "") in ESCALAS) {
+    // «medio millón» → 500 mil (se lee mejor que «0,5 millón»)
+    const f = ESCALAS[toks[i + 1].n];
+    if (f >= 1e6) return { valor: 500, decimales: 0, fin: i + 2, escala: f === 1e6 ? "mil" : "mil millones", factor: f / 1e3, esPalabra: true, jerga: JERGA_DINERO.has(toks[i + 1].n) };
+    valor = 0.5;
+    decimales = 1;
+    j = i + 1;
+    esPalabra = true;
+  } else if (t.t === "w" && t.n === "mil" && (toks[i + 1]?.n === "millones" || toks[i + 1]?.n === "millon")) {
+    // «mil millones» a secas = 1e9
+    return { valor: 1, decimales: 0, fin: i + 2, escala: "mil millones", factor: 1e9, esPalabra: true, jerga: false };
+  } else if (t.t === "w" && (t.n === "docena" || (t.n === "media" && toks[i + 1]?.n === "docena"))) {
+    valor = t.n === "media" ? 6 : 12;
+    j = t.n === "media" ? i + 2 : i + 1;
+    esPalabra = true;
+  } else if (t.t === "w" && (t.n in NUM_PALABRA || t.n === "mil")) {
+    const p = leerPalabras(toks, i);
+    if (!p) return null;
+    valor = p.valor;
+    decimales = p.decimales;
+    j = p.fin;
+    esPalabra = true;
+    solo1 = p.solo1;
+    // «una docena»
+    if (solo1 && toks[j]?.n === "docena") {
+      valor = 12;
+      j++;
+      solo1 = false;
+    }
+  } else return null;
+  if (!Number.isFinite(valor)) return null;
+
+  let escala: string | null = null;
+  let factor = 1;
+  let jerga = false;
+  if (toks[j]?.t === "w" && toks[j].n in ESCALAS) {
+    escala = toks[j].raw.toLowerCase();
+    factor = ESCALAS[toks[j].n];
+    jerga = JERGA_DINERO.has(toks[j].n);
+    j++;
+    if ((escala === "mil" || escala === "k") && (toks[j]?.n === "millones" || toks[j]?.n === "millon")) {
+      escala = "mil millones";
+      factor = 1e9;
+      j++;
+    }
+    if (toks[j]?.n === "y" && (toks[j + 1]?.n === "medio" || toks[j + 1]?.n === "media")) {
+      valor += 0.5;
+      decimales = Math.max(decimales, 1);
+      j += 2;
+    }
+    if (jerga) escala = factor === 1e3 ? "mil" : factor === 1e6 ? "millones" : null;
+    if (escala === "millon") escala = "millón";
+    if (factor === 100) {
+      // «dos gambas» = 200: no es una escala para mostrar.
+      valor *= 100;
+      factor = 1;
+      escala = null;
+    }
+  } else if (solo1 && !permitirUn) return null;
+  return { valor, decimales, fin: j, escala, factor, esPalabra, jerga };
+}
+
+export function frase(toks: Tok[], i: number, lista: string[]): number {
   for (const m of lista) {
     const ps = m.split(" ");
     let ok = true;
@@ -302,15 +505,17 @@ function haciaAtras(toks: Tok[], i: number, limite: number, n: number, lista: st
 
 // ---------------------------------------------------------------- etiquetas
 
-function recortar(palabras: string[]): string[] {
+const BORDE_ART = new Set(["el", "la", "los", "las", "lo", "un", "una"]);
+export function recortar(palabras: string[]): string[] {
   let a = 0;
   let b = palabras.length;
-  while (a < b && PREPS_BORDE.has(normalizar(palabras[a]))) a++;
-  while (b > a && PREPS_BORDE.has(normalizar(palabras[b - 1]))) b--;
+  const borde = (w: string) => PREPS_BORDE.has(normalizar(w)) || BORDE_ART.has(normalizar(w));
+  while (a < b && borde(palabras[a])) a++;
+  while (b > a && borde(palabras[b - 1])) b--;
   return palabras.slice(a, b);
 }
 
-function contextoAntes(toks: Tok[], desde: number, limite: number, max = 4): string {
+export function contextoAntes(toks: Tok[], desde: number, limite: number, max = 4): string {
   const palabras: string[] = [];
   for (let k = desde - 1; k >= limite && palabras.length < max; k--) {
     const t = toks[k];
@@ -321,7 +526,7 @@ function contextoAntes(toks: Tok[], desde: number, limite: number, max = 4): str
   return limpio.join(" ").toLowerCase();
 }
 
-function contextoDespues(toks: Tok[], desde: number, max = 4): string {
+export function contextoDespues(toks: Tok[], desde: number, max = 4): string {
   const palabras: string[] = [];
   for (let k = desde; k < toks.length && palabras.length < max; k++) {
     const t = toks[k];
@@ -345,6 +550,265 @@ const MARCAS_SIGUE = [
   "en segundo lugar", "en tercer lugar", "y por ultimo", "por ultimo", "a continuacion", "mas tarde",
   "y despues", "y luego", "despues", "luego", "segundo", "tercero", "cuarto", "quinto", "finalmente", "al final",
 ];
+
+
+// ---------------------------------------------------------------- normalizador: piezas sueltas
+
+const ANIO_ACTUAL = 2026;
+const ADVERBIOS = new Set("todavia ya siempre nunca tambien solo recien aun hoy ahora apenas casi".split(" "));
+const ARTICULOS = new Set(["el", "la", "los", "las", "un", "una", "lo", "unos", "unas"]);
+const DEFINIDOS = new Set(["los", "las", "mis", "sus", "tus", "estos", "estas", "esos", "esas", "nuestros", "nuestras", "aquellos", "aquellas"]);
+/** Plurales de discurso: «tres cosas», «dos temas» no son cantidades para dibujar. */
+const NO_CONTABLES = new Set(
+  (
+    "cosas veces temas puntos ideas preguntas ejemplos maneras formas partes opciones razones motivos cuestiones " +
+    "palabras etapas pasos fases pilares claves consejos errores tipos niveles aspectos casos cositas mitades " +
+    "gracias minutos segundos horas dias anos meses semanas lados caminos alternativas preguntas momentos"
+  ).split(" "),
+);
+
+/** ¿«tres huevos», «ciento veinte camiones»? Palabra-número + sustantivo contable plural. */
+function cosaContable(toks: Tok[], i: number, j: number, valor: number): boolean {
+  const a = toks[j];
+  if (!a || a.t !== "w" || valor < 2) return false;
+  if (!a.n.endsWith("s") || a.n.length < 4 || NO_CONTABLES.has(a.n) || STOP.has(a.n)) return false;
+  // «los tres hermanos», «mis dos hijos»: definido = no es un dato.
+  if (toks[i - 1] && DEFINIDOS.has(toks[i - 1].n)) return false;
+  // Verbos en primera persona plural («cinco hacemos») o adverbios.
+  if (/(amos|emos|imos|mente)$/.test(a.n)) return false;
+  return true;
+}
+
+const PERIODOS: [string, string][] = [
+  ["por mes", "mes"], ["al mes", "mes"], ["mes a mes", "mes"], ["mensual", "mes"], ["mensuales", "mes"], ["por cada mes", "mes"],
+  ["por ano", "año"], ["al ano", "año"], ["anual", "año"], ["anuales", "año"], ["ano a ano", "año"],
+  ["por hora", "hora"], ["la hora", "hora"], ["por segundo", "segundo"], ["por dia", "día"], ["al dia", "día"],
+  ["diarios", "día"], ["por semana", "semana"], ["a la semana", "semana"], ["por persona", "persona"], ["por cabeza", "persona"],
+];
+function leerPeriodo(toks: Tok[], j: number): { periodo: string; fin: number } | null {
+  for (const [f, per] of PERIODOS) {
+    const n = frase(toks, j, [f]);
+    if (n) return { periodo: per, fin: j + n };
+  }
+  return null;
+}
+
+/** «en el ochenta y seis», «del treinta y nueve al cuarenta y cinco»: año de dos cifras. */
+function anioCorto(toks: Tok[], i: number, j: number, valor: number): boolean {
+  if (!Number.isInteger(valor) || valor < 10 || valor > 99) return false;
+  const p1 = toks[i - 1]?.n;
+  const p2 = toks[i - 2]?.n;
+  const sig = toks[j];
+  // No es año si sigue algo que lo hace cantidad («en el treinta por ciento»).
+  if (sig && sig.t === "w" && (sig.n in UNIDADES || sig.n in ESCALAS || sig.n === "por" || sig.n === "de")) return false;
+  if (sig && sig.t === "sym") return false;
+  if (p1 === "el" && (p2 === "en" || p2 === "desde" || p2 === "hasta" || p2 === "para")) return true;
+  if (p1 === "del" && sig?.n === "al") {
+    // «del treinta y nueve al cuarenta y cinco» sí; «del treinta al diez por ciento» no.
+    const n2 = leerNumero(toks, j + 1, true);
+    if (!n2 || n2.escala) return false;
+    const s2 = toks[n2.fin];
+    if (s2 && (s2.t === "sym" || s2.n in UNIDADES || s2.n === "por")) return false;
+    return valor >= 20 && (n2.valor > valor || n2.valor >= 1000 || n2.valor < 20);
+  }
+  if (p1 === "al") {
+    const kDel = toks.slice(Math.max(0, i - 8), i).findIndex((t) => t.n === "del");
+    if (kDel < 0) return false;
+    const n1 = leerNumero(toks, Math.max(0, i - 8) + kDel + 1, true);
+    return !!n1 && n1.valor >= 20 && n1.valor < 100 && (valor > n1.valor || valor < 20);
+  }
+  return false;
+}
+
+/** «cien por ciento seguro», «en dos minutos termino», «mil veces te lo dije». */
+function esDiscurso(toks: Tok[], i: number, j: number, valor: number, unidad: Unidad): boolean {
+  const sig = toks[j]?.n ?? "";
+  if (unidad.familia === "porcentaje" && valor === 100) {
+    if (/^(segur|convencid|de$|real|comprometid|honest|cierto|mio)/.test(sig) || toks[i - 1]?.n === "un" || toks[i - 1]?.n === "al") {
+      return sig !== "de" || toks[j + 1]?.n === "acuerdo";
+    }
+  }
+  if (unidad.familia.startsWith("tiempo") && toks[i - 1]?.n === "en" && valor <= 15 && (unidad.unidad === "min" || unidad.unidad === "s")) {
+    if (/(o|amos|emos|imos)$/.test(sig) || ["les", "te", "lo", "la", "me", "nos", "ya"].includes(sig) || !sig) return true;
+  }
+  return false;
+}
+
+/** Moneda dicha antes en la misma charla («veinte mil millones de dólares… quinientos palos» → US$). */
+function monedaDeContexto(items: Item[], i: number): Unidad | null {
+  for (let k = items.length - 1; k >= 0; k--) {
+    const it = items[k];
+    if (i - it.pos > 30) break;
+    if (it.tipo === "magnitud" && it.familia.startsWith("dinero:")) {
+      return { unidad: it.unidad, familia: it.familia, antes: it.unidadAntes };
+    }
+  }
+  return null;
+}
+
+/**
+ * Elipsis: un número suelto después de un dato con unidad, en la misma oración,
+ * hereda su unidad: «el A un 3 %, el B un cinco», «seis horas, y deberíamos
+ * dormir ocho». Conservador: el número cierra la cláusula y el dato anterior
+ * está a ≤ 10 tokens sin escala (no inventa «millones»).
+ */
+function herenciaEliptica(
+  toks: Tok[],
+  items: Item[],
+  i: number,
+  j: number,
+  valor: number,
+): { unidad: Unidad; palabra?: string } | null {
+  const ref = [...items].reverse().find((x): x is ItemMagnitud => x.tipo === "magnitud");
+  if (!ref || ref.factor !== 1 || i - ref.pos > 10 || i - ref.pos < 2) return null;
+  for (let k = ref.pos + 1; k < i; k++) if (toks[k].t === "p" && /[.!?\n]/.test(toks[k].raw)) return null;
+  let sig = toks[j];
+  // Cierre explícito (puntuación o nexo): al final del parcial todavía puede venir la unidad.
+  const cierraEn = (t: Tok | undefined) => !!t && ((t.t === "p" && t.raw !== "—") || ["y", "pero", "mientras", "en", "contra"].includes(t.n));
+  // Composición: «ochenta por ciento algodón y veinte poliéster».
+  let palabra: string | undefined;
+  if (ref.familia === "porcentaje" && sig?.t === "w" && !STOP.has(sig.n) && sig.n.length >= 3 && cierraEn(toks[j + 1])) {
+    palabra = sig.raw.toLowerCase();
+    sig = toks[j + 1];
+  }
+  if (!cierraEn(sig)) return null;
+  // Tiene que haber un nexo de contraste antes del número.
+  let nexo = false;
+  for (let k = i - 1; k >= Math.max(ref.pos + 1, i - 5); k--) {
+    if (toks[k].raw === "," || ["y", "pero", "mientras", "era", "es", "son", "ahora", "contra", "versus", "vs"].includes(toks[k].n)) nexo = true;
+  }
+  if (!nexo) return null;
+  // Mismo orden de magnitud aproximado (evita «a las nueve»).
+  const r = ref.valor;
+  if (valor <= 0 || valor > r * 50 || valor < r / 50) return null;
+  if (toks[i - 1]?.n === "las" || toks[i - 1]?.n === "los") return null;
+  return { unidad: { unidad: ref.unidad, familia: ref.familia, antes: ref.unidadAntes }, palabra };
+}
+
+/** «El A tuvo un 3 %»: nombre propio o letra cerca, mejor etiqueta que «tuvo». */
+function nombrePropioAntes(toks: Tok[], desde: number, limite: number): string {
+  for (let k = desde - 1; k >= Math.max(limite, desde - 5); k--) {
+    const t = toks[k];
+    if (t.t === "p" && /[.!?\n]/.test(t.raw)) break;
+    if (t.t !== "w") continue;
+    const ant = toks[k - 1];
+    const inicio = !ant || (ant.t === "p" && /[.!?\n¿¡]/.test(ant.raw));
+    if (!inicio && t.raw[0] !== t.raw[0].toLowerCase() && !BORDE_ART.has(t.n)) return t.raw;
+  }
+  return "";
+}
+
+const OBJETO_DISCURSO = new Set("camino charla partido recorrido viaje carrera pelicula libro cancion discurso".split(" "));
+const FRACCIONES: Record<string, number> = {
+  mitad: 50, tercio: 100 / 3, tercios: 100 / 3, cuarto: 25, cuartos: 25, quinto: 20, quintos: 20, decimo: 10, decimos: 10,
+};
+/**
+ * «uno de cada cuatro», «nueve de cada diez», «la mitad de los…», «tres
+ * cuartos de…», «un cuarto en bonos». Devuelve el valor en %.
+ */
+function leerFraccion(
+  toks: Tok[],
+  i: number,
+): { pct: number; fin: number; forma: "frac" | "de_cada"; de?: number; dicho: string; aprox: boolean } | null {
+  const t = toks[i];
+  if (!t || (t.t !== "w" && t.t !== "num")) return null;
+  // k de cada N
+  const k = leerNumero(toks, i, true);
+  if (k && !k.escala && toks[k.fin]?.n === "de" && toks[k.fin + 1]?.n === "cada") {
+    const n = leerNumero(toks, k.fin + 2, true);
+    if (n && !n.escala && n.valor > k.valor && n.valor <= 1000 && k.valor >= 1) {
+      let fin = n.fin;
+      if (toks[fin]?.n === "veces") fin++;
+      const dicho = toks.slice(i, n.fin).map((x) => x.raw).join(" ").toLowerCase();
+      return { pct: (k.valor / n.valor) * 100, fin, forma: "de_cada", de: n.valor, dicho, aprox: false };
+    }
+  }
+  // la mitad / un tercio / tres cuartos
+  if (t.t !== "w") return null;
+  let num = 1;
+  let j = i;
+  if (t.n === "la" || t.n === "un" || t.n === "una") j = i + 1;
+  else {
+    const w = leerNumero(toks, i, true);
+    if (!w || w.escala || w.valor > 9 || !Number.isInteger(w.valor)) return null;
+    num = w.valor;
+    j = w.fin;
+  }
+  const f = toks[j];
+  if (!f || !(f.n in FRACCIONES)) return null;
+  if ((t.n === "la") !== (f.n === "mitad")) return null;
+  if (num > 1 && !f.n.endsWith("s")) return null;
+  if (num === 1 && f.n.endsWith("s")) return null;
+  // «en la mitad del camino», «a la mitad», «un cuarto de hora», «y cuarto», «la mitad que» (factor).
+  const p = toks[i - 1]?.n;
+  if (p === "en" || p === "a" || p === "por" || p === "y" || p === "hasta") return null;
+  const sig = toks[j + 1];
+  if (sig?.n === "que" || sig?.n === "hace") return null;
+  if (sig?.n === "de" && (toks[j + 2]?.n in UNIDADES || toks[j + 2]?.n === "hora" || toks[j + 2]?.n === "kilo")) return null;
+  // Con objeto («de los chicos») o en reparto («un cuarto en bonos»).
+  const conObjeto =
+    (sig?.n === "de" || sig?.n === "del") && !OBJETO_DISCURSO.has(toks[j + 2]?.n === "la" || toks[j + 2]?.n === "el" ? toks[j + 3]?.n ?? "" : toks[j + 2]?.n ?? "");
+  const reparto = sig?.n === "en" || sig?.n === "para";
+  if (!conObjeto && !reparto) return null;
+  const pct = num * FRACCIONES[f.n];
+  return { pct, fin: j + 1, forma: "frac", dicho: toks.slice(i, j + 1).map((x) => x.raw).join(" ").toLowerCase(), aprox: false };
+}
+
+/** «de los clientes vuelve» → «clientes que vuelven»; «del tráfico viene del celular» → «tráfico que viene del celular». */
+function sujetoDespues(toks: Tok[], j: number): string | null {
+  let k = j;
+  if (toks[k]?.n !== "de" && toks[k]?.n !== "del") return null;
+  k++;
+  if (toks[k] && ARTICULOS.has(toks[k].n)) k++;
+  const n0 = toks[k];
+  if (!n0 || n0.t !== "w" || STOP.has(n0.n) || CORTES.has(n0.n)) return null;
+  const nucleo = [n0.raw.toLowerCase()];
+  k++;
+  const plural = n0.n.endsWith("s");
+  const n1 = toks[k];
+  // Adjetivo que concuerda: «clientes activos», «población activa».
+  if (n1?.t === "w" && !STOP.has(n1.n) && !CORTES.has(n1.n)) {
+    const concuerda = plural ? n1.n.endsWith("s") : (n0.n.endsWith("a") && n1.n.endsWith("a")) || (n0.n.endsWith("o") && n1.n.endsWith("o"));
+    if (concuerda && !/(an|en)$/.test(n1.n)) {
+      nucleo.push(n1.raw.toLowerCase());
+      k++;
+    }
+  }
+  const v = toks[k];
+  if (!v || v.t !== "w" || STOP.has(v.n) || CORTES.has(v.n) || ADVERBIOS.has(v.n)) return nucleo.join(" ");
+  let verbo = v.raw.toLowerCase();
+  if (plural && /[ae]$/.test(v.n)) verbo += "n";
+  const cola: string[] = [];
+  if ((toks[k + 1]?.n === "de" || toks[k + 1]?.n === "del" || toks[k + 1]?.n === "en") && toks[k + 2]?.t === "w") {
+    cola.push(toks[k + 1].raw.toLowerCase(), toks[k + 2].raw.toLowerCase());
+  }
+  return [...nucleo, "que", verbo, ...cola].join(" ");
+}
+
+/** Objeto de una proporción: «de los adultos» → «adultos»; «adultos tiene diabetes» → «adultos». */
+function etiquetaObjeto(toks: Tok[], j: number): string {
+  const suj = sujetoDespues(toks, j);
+  if (suj) return suj;
+  let k = j;
+  if (toks[k]?.n === "en" || toks[k]?.n === "para") {
+    // reparto: «un cuarto en bonos»
+    k++;
+    if (toks[k] && ARTICULOS.has(toks[k].n)) k++;
+    return toks[k]?.t === "w" && !STOP.has(toks[k].n) ? toks[k].raw.toLowerCase() : "";
+  }
+  const w = toks[k];
+  if (w?.t === "w" && !STOP.has(w.n) && !CORTES.has(w.n)) {
+    const v = toks[k + 1];
+    if (v?.t === "w" && !STOP.has(v.n) && !CORTES.has(v.n)) {
+      const plural = w.n.endsWith("s") && /[ae]$/.test(v.n);
+      const obj = toks[k + 2];
+      const cola = obj?.t === "w" && !STOP.has(obj.n) && !CORTES.has(obj.n) ? ` ${obj.raw.toLowerCase()}` : "";
+      return `${w.raw.toLowerCase()} que ${v.raw.toLowerCase()}${plural ? "n" : ""}${cola}`;
+    }
+    return w.raw.toLowerCase();
+  }
+  return "";
+}
 
 // ---------------------------------------------------------------- extracción
 
@@ -407,28 +871,59 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
     }
 
     // --- números (cifras o palabras)
-    let valor: number | null = null;
-    let decimales = 0;
-    let j = i;
-    let esPalabra = false;
-    let esAnioPosible = false;
-    if (t.t === "num") {
-      const c = leerCifra(t.raw);
-      valor = c.valor;
-      decimales = c.decimales;
-      j = i + 1;
-      esAnioPosible = /^\d{4}$/.test(t.raw) && valor >= 1800 && valor <= 2100;
-    } else if (t.t === "w" && (t.n in NUM_PALABRA || t.n === "mil")) {
-      const p = leerPalabras(toks, i);
-      // «un»/«una» sueltos son artículos; solo valen antes de una escala («un millón»).
-      if (p && (!p.solo1 || (toks[p.fin]?.n ?? "") in ESCALAS)) {
-        valor = p.valor;
-        j = p.fin;
-        esPalabra = true;
-        esAnioPosible = valor >= 1800 && valor <= 2100 && t.n === "dos";
+    // «uno de cada cuatro», «la mitad de», «tres cuartos de»: proporciones.
+    const fr = leerFraccion(toks, i);
+    if (fr) {
+      const previoFr = toks[i - 1];
+      const negado = haciaAtras(toks, i, ultimoItemFin, 4, NEGACION) && !haciaAtras(toks, i, ultimoItemFin, 4, CORRECCION);
+      if (!negado && !(previoFr && IDENT.has(previoFr.n))) {
+        items.push({
+          tipo: "magnitud",
+          id: `${prefijo}mag-${nMag++}`,
+          pos: i,
+          provisional: prov(i),
+          valor: fr.pct,
+          decimales: fr.pct % 1 ? 1 : 0,
+          escala: null,
+          factor: 1,
+          unidad: "%",
+          unidadAntes: false,
+          familia: "porcentaje",
+          etiqueta: etiquetaObjeto(toks, fr.fin) || contextoAntes(toks, i, ultimoItemFin),
+          aprox: fr.aprox || haciaAtras(toks, i, ultimoItemFin, 3, APROX_ANTES),
+          corrigeA: null,
+          forma: fr.forma,
+          de: fr.de,
+          dicho: fr.dicho,
+          hasta: fr.fin,
+        });
       }
+      for (let k = i; k < fr.fin; k++) consumido[k] = 1;
+      ultimoItemFin = fr.fin;
+      i = fr.fin - 1;
+      continue;
     }
-    if (valor === null || !Number.isFinite(valor)) continue;
+
+    // «un grado y medio», «una taza», «un kilo»: «un» vale si sigue una unidad (no de tiempo corto).
+    const sigUn = toks[i + 1];
+    const unConUnidad =
+      t.t === "w" &&
+      (t.n === "un" || t.n === "una") &&
+      sigUn?.t === "w" &&
+      sigUn.n in UNIDADES &&
+      !UN_DISCURSO.has(sigUn.n);
+    const unoPct = t.n === "uno" && (frase(toks, i + 1, ["por ciento"]) > 0 || toks[i + 1]?.n === "%");
+    const num = leerNumero(toks, i, unConUnidad || unoPct);
+    if (!num) continue;
+    let valor = num.valor;
+    let decimales = num.decimales;
+    let j = num.fin;
+    const esPalabra = num.esPalabra;
+    const escala0 = num.escala;
+    let esAnioPosible =
+      (t.t === "num" && /^\d{4}$/.test(t.raw) && valor >= 1800 && valor <= 2100) ||
+      (esPalabra && !escala0 && valor >= 1800 && valor <= 2100 && Number.isInteger(valor) && (t.n === "dos" || t.n === "mil"));
+    if (escala0) esAnioPosible = false;
 
     // Contraejemplos: identificadores («ruta 9», «iPhone 15»).
     const previo = toks[i - 1];
@@ -440,34 +935,18 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
     // Moneda antes: «$ 1.500», «US$ 300», «USD 300».
     let unidad: Unidad | null = previo ? (MONEDA_ANTES[previo.n] ?? null) : null;
 
-    // Escala: «2,5 millones», «mil millones», «20 mil», «diez lucas», «un millón y medio».
-    let escala: string | null = null;
-    let factor = 1;
-    if (toks[j]?.t === "w" && toks[j].n in ESCALAS) {
-      escala = toks[j].raw.toLowerCase();
-      factor = ESCALAS[toks[j].n];
-      const jerga = JERGA_DINERO.has(toks[j].n);
-      j++;
-      if (escala === "mil" && toks[j]?.n === "millones") {
-        escala = "mil millones";
-        factor = 1e9;
-        j++;
-      }
-      if (toks[j]?.n === "y" && (toks[j + 1]?.n === "medio" || toks[j + 1]?.n === "media")) {
-        valor += 0.5;
-        decimales = 1;
-        j += 2;
-      }
-      if (jerga && !unidad) {
-        const verdes = toks[j]?.n === "verdes" || (toks[j]?.n === "en" && toks[j + 1]?.n === "dolares");
-        unidad = verdes ? DOLARES : PESOS;
-        if (toks[j]?.n === "verdes") j++;
-        escala = factor === 1e3 ? "mil" : "millones";
-      }
+    const escala: string | null = escala0;
+    const factor = num.factor;
+    if (num.jerga && !unidad) {
+      const verdes = toks[j]?.n === "verdes" || (toks[j]?.n === "en" && toks[j + 1]?.n === "dolares");
+      unidad = verdes ? DOLARES : monedaDeContexto(items, i) ?? PESOS;
+      if (toks[j]?.n === "verdes") j++;
     }
 
     // Unidad después.
     let aproxDespues = false;
+    let eliptico = false;
+    let etiquetaEliptica = "";
     if (!unidad) {
       const a = toks[j];
       const b = toks[j + 1];
@@ -486,6 +965,11 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
         aproxDespues = true;
         unidad = UNIDADES[toks[j + 2].n];
         j += 3;
+      } else if (a?.t === "w" && frase(toks, j, Object.keys(UNIDADES_COMPUESTAS))) {
+        const largo = frase(toks, j, Object.keys(UNIDADES_COMPUESTAS));
+        const clave = toks.slice(j, j + largo).map((x) => x.n).join(" ");
+        unidad = UNIDADES_COMPUESTAS[clave];
+        j += largo;
       } else if (a?.t === "w" && a.n in UNIDADES) {
         unidad = UNIDADES[a.n];
         j++;
@@ -493,20 +977,54 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
         unidad = UNIDADES[de.n];
         j += 2;
       } else if (
-        !esPalabra &&
         !esAnioPosible &&
         a?.t === "w" &&
         !STOP.has(a.n) &&
         a.n.length >= 3 &&
-        a.raw[0] === a.raw[0].toLowerCase()
+        a.raw[0] === a.raw[0].toLowerCase() &&
+        !(a.n in NUM_PALABRA) &&
+        !(a.n in ESCALAS) &&
+        (!esPalabra || cosaContable(toks, i, j, valor))
       ) {
         unidad = U(a.raw.toLowerCase(), `cosa:${a.n}`);
         j++;
-      } else if (escala && de && !STOP.has(de.n) && de.n.length >= 3) {
+      } else if (escala && de && !STOP.has(de.n) && de.n.length >= 3 && de.raw[0] === de.raw[0].toLowerCase()) {
         unidad = U(de.raw.toLowerCase(), `cosa:${de.n}`);
         j += 2;
       } else if (escala) {
         unidad = U("", "cantidad");
+      } else {
+        // Elipsis: «el A tuvo un 3 %, el B un cinco», «dormimos seis horas y deberíamos ocho».
+        const her = anioCorto(toks, i, j, valor) ? null : herenciaEliptica(toks, items, i, j, valor);
+        if (her) {
+          unidad = her.unidad;
+          eliptico = true;
+          if (her.palabra) {
+            etiquetaEliptica = her.palabra;
+            j++;
+          }
+        }
+      }
+    }
+    // «un grado y medio», «dos horas y media», «tres horas y cuarto».
+    if (unidad && !escala && toks[j]?.n === "y" && (toks[j + 1]?.n === "medio" || toks[j + 1]?.n === "media")) {
+      valor += 0.5;
+      decimales = Math.max(decimales, 1);
+      j += 2;
+    } else if (unidad?.unidad === "h" && toks[j]?.n === "y" && toks[j + 1]?.n === "cuarto") {
+      valor += 0.25;
+      decimales = 2;
+      j += 2;
+    }
+    // «kilómetros por hora», «piezas por hora», «diez lucas por mes».
+    let periodo: string | null = null;
+    if (unidad) {
+      const per = leerPeriodo(toks, j);
+      if (per) {
+        if (unidad!.familia.startsWith("longitud") && (per.periodo === "hora" || per.periodo === "segundo")) {
+          unidad = U(`${unidad!.unidad}/${per.periodo === "hora" ? "h" : "s"}`, `velocidad:${per.periodo}`);
+        } else periodo = per.periodo;
+        j = per.fin;
       }
     }
     if (toks[j]?.n === "y" && toks[j + 1]?.n === "pico") {
@@ -525,6 +1043,12 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
       continue;
     }
 
+    // Año de dos cifras: «en el ochenta y seis», «del treinta y nueve al cuarenta y cinco».
+    if (!unidad && !escala && anioCorto(toks, i, j, valor)) {
+      esAnioPosible = true;
+      valor = valor <= (ANIO_ACTUAL % 100) + 5 ? 2000 + valor : 1900 + valor;
+    }
+
     // Año: cuatro cifras (o «dos mil veinte») sin unidad ni moneda.
     if (esAnioPosible && !unidad && !escala) {
       items.push({
@@ -533,14 +1057,28 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
         pos: i,
         provisional: prov(i),
         anio: valor,
-        etiqueta: contextoDespues(toks, j) || contextoAntes(toks, i, ultimoItemFin),
+        hasta: j,
+        etiqueta:
+          toks[j]?.n === "al" || toks[i - 1]?.n === "al"
+            ? contextoAntes(toks, toks[i - 1]?.n === "al" ? i - 1 : i, ultimoItemFin)
+            : contextoDespues(toks, j) || contextoAntes(toks, i, ultimoItemFin),
       });
       for (let k = i; k < j; k++) consumido[k] = 1;
       ultimoItemFin = j;
       i = j - 1;
       continue;
     }
-    if (!unidad) continue;
+    if (!unidad) {
+      if (esPalabra) i = j - 1;
+      continue;
+    }
+
+    // Énfasis y discurso: «cien por ciento seguro», «en dos minutos termino».
+    if (esDiscurso(toks, i, j, valor, unidad)) {
+      ultimoItemFin = j;
+      i = j - 1;
+      continue;
+    }
 
     const inicioEtiqueta = previo && MONEDA_ANTES[previo.n] ? i - 1 : i;
     const nuevo: ItemMagnitud = {
@@ -555,13 +1093,40 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
       unidad: unidad.unidad,
       unidadAntes: !!unidad.antes,
       familia: unidad.familia,
-      etiqueta: etiquetaDe(contextoAntes(toks, inicioEtiqueta, ultimoItemFin), contextoDespues(toks, j)),
+      etiqueta: etiquetaDe(contextoAntes(toks, inicioEtiqueta, ultimoItemFin), sujetoDespues(toks, j) ?? contextoDespues(toks, j)),
       aprox: aproxDespues || haciaAtras(toks, inicioEtiqueta, ultimoItemFin, 3, APROX_ANTES),
       corrigeA: null,
+      periodo,
+      hasta: j,
+      ...(eliptico ? { eliptico: true } : {}),
     };
+    if (nuevo.familia === "porcentaje" && !eliptico) {
+      const w = toks[j];
+      const tras = toks[j + 1];
+      const cierra = !tras || tras.t === "p" || tras.n === "y" || tras.n === "e";
+      if (w?.t === "w" && !STOP.has(w.n) && w.n.length >= 3 && cierra && w.raw[0] === w.raw[0].toLowerCase()) {
+        nuevo.etiqueta = w.raw.toLowerCase();
+      } else {
+        const propio = nombrePropioAntes(toks, inicioEtiqueta, ultimoItemFin);
+        if (propio) nuevo.etiqueta = propio;
+      }
+    }
+    if (eliptico) {
+      const ref = [...items].reverse().find((x): x is ItemMagnitud => x.tipo === "magnitud");
+      const propia = contextoAntes(toks, inicioEtiqueta, ultimoItemFin);
+      nuevo.etiqueta =
+        etiquetaEliptica ||
+        nombrePropioAntes(toks, inicioEtiqueta, ultimoItemFin) ||
+        (propia && propia.split(" ").some((w) => !STOP.has(normalizar(w))) ? propia : "");
+      if (ref) {
+        nuevo.unidad = ref.unidad;
+        nuevo.unidadAntes = ref.unidadAntes;
+        nuevo.familia = ref.familia;
+      }
+    }
 
     // «se plancha a 160 grados durante 20 segundos»: sin contexto propio, hereda el del dato anterior.
-    if (!nuevo.etiqueta) {
+    if (!nuevo.etiqueta && !nuevo.familia.startsWith("cosa:")) {
       const ant = items[items.length - 1];
       if (ant?.tipo === "magnitud" && i - ultimoItemFin <= 3) {
         const puente: string[] = [];
@@ -604,8 +1169,9 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
   for (let i = 0; i < toks.length; i++) {
     if (toks[i].t !== "w") continue;
     const ini = frase(toks, i, MARCAS_INICIO);
-    // «primero que nada» es discurso, no un paso.
-    if (ini && !(toks[i + ini]?.n === "que" && toks[i + ini + 1]?.n === "nada")) {
+    // «primero que nada» es discurso, no un paso; «el primero que llegue» tampoco.
+    const articulo = ["el", "la", "lo"].includes(toks[i - 1]?.n ?? "");
+    if (ini && !articulo && toks[i + ini]?.n !== "que") {
       marcas.push({ pos: i, fin: i + ini, inicio: true });
       abierta = true;
       i += ini - 1;
@@ -708,7 +1274,7 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
     escenas.push(e);
   }
 
-  for (const d of DETECTORES) d({ tokens: toks, items, escenas, prefijo });
+  for (const d of DETECTORES) d({ tokens: toks, items, escenas, prefijo, desdeParcial });
   escenas.sort((a, b) => a.fin - b.fin);
 
   return { tokens: toks, items, escenas, foco: escenas[escenas.length - 1] ?? null };

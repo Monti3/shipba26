@@ -137,7 +137,7 @@ for (const [nombre, guion] of Object.entries(GUIONES)) {
         new MutationObserver(anotar).observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true }),
       );
     });
-    await page.goto("/vivo?motor=v2");
+    await page.goto("/vivo?motor=v2&ensayo=1");
     await cargarReplay(page, guion, nombre);
     await page.getByRole("button", { name: `Reproducir ${nombre}.json` }).click();
     const escena = page.getByTestId("escena-viva");
@@ -208,7 +208,7 @@ test("comparación A/B con director simulado: chip + finanzas, misma entrada, V1
   const guion = [...GUIONES.chip, ...GUIONES.finanzas];
   const red = await preparar(page, guion);
   page.on("dialog", (d) => void d.accept());
-  await page.goto("/vivo?motor=v2");
+  await page.goto("/vivo?motor=v2&ensayo=1");
   await cargarReplay(page, guion, "ab");
   await page.getByRole("button", { name: "Reproducir ab.json" }).click();
   await expect(page.getByTestId("estado-fuente")).toHaveText(/terminada/, { timeout: 60_000 });
@@ -232,7 +232,7 @@ test("portada del ensayo: fuente, rango y reproductor precargado", async ({ page
   await page.route(/youtube-nocookie\.com\/embed\//, (r) =>
     r.fulfill({ contentType: "text/html", body: '<body style="margin:0;background:#0b0b0b;color:#666;font:13px monospace;display:grid;place-items:center;height:100vh">reproductor (simulado en el sandbox)</body>' }),
   );
-  await page.goto("/vivo?motor=v2");
+  await page.goto("/vivo?motor=v2&ensayo=1");
   await expect(page.getByRole("heading", { name: /Motor V2/ })).toBeVisible();
   await captura(page, "00-portada");
   await page.getByLabel("Link de la charla en YouTube").first().fill("https://youtu.be/HX1Sxg4avKI?t=72");

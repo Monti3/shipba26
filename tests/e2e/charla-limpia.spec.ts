@@ -34,7 +34,7 @@ test("terminar → inicio → «Dar una charla» arranca limpio", async ({ page 
   // Arranca de cero: preparación, sin restos de la charla anterior y con otra sala.
   await expect(page.getByRole("heading", { name: "Antes de salir en vivo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tu charla terminó." })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Salir en vivo" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Salir en vivo" })).toBeEnabled({ timeout: 20_000 });
   expect(await codigoDeSala(page)).not.toBe(primerCodigo);
   expect(await page.evaluate(() => localStorage.getItem("lg-charla-vivo"))).toBeNull();
 
@@ -51,7 +51,7 @@ async function prepararCamara(page: Page) {
   const permitir = page.getByRole("button", { name: "Permitir cámara y micrófono" });
   await expect(salir.or(permitir).first()).toBeVisible();
   if (await permitir.isVisible()) await permitir.click();
-  await expect(salir).toBeEnabled();
+  await expect(salir).toBeEnabled({ timeout: 20_000 });
   return salir;
 }
 

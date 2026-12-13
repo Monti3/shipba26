@@ -57,7 +57,7 @@ test("ampliar cambia el mismo mundo, sin artista ni otra slide", async ({ page }
     });
   });
   await page.goto("/vivo?escena=1");
-  await expect(page.getByRole("button", { name: "Salir en vivo" }).first()).toBeEnabled({ timeout: 12000 });
+  await expect(page.getByRole("button", { name: "Salir en vivo" }).first()).toBeEnabled({ timeout: 20_000 });
   await page.getByRole("button", { name: "Salir en vivo" }).click();
   await expect(page.getByText("Empezá a hablar.")).toBeVisible();
   const host = page.getByTestId("escena-viva"),

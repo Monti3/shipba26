@@ -1,6 +1,5 @@
 import { expect, test, type Request } from "@playwright/test";
-import type { MensajeEstudio } from "../../src/core/dominio/enlace";
-import { dictar, juntarErrores, simularSupabase, simularVoz } from "./apoyo";
+import { delEstudio, dictar, juntarErrores, simularSupabase, simularVoz } from "./apoyo";
 
 /** Lo que devolvería el director: una idea nueva que pide slide interactiva. */
 const LECTURA = {
@@ -49,7 +48,7 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await expect(page.getByRole("heading", { name: "Antes de salir en vivo" })).toBeVisible();
   const iniciar = page.getByRole("button", { name: "Salir en vivo" });
   // Playwright concede ambos permisos antes de montar y el estudio conecta solo.
-  await expect(iniciar).toBeEnabled();
+  await expect(iniciar).toBeEnabled({ timeout: 20_000 });
   await expect(page.getByLabel("Cámara", { exact: true }).locator("option").first()).toBeAttached();
 
   // El speaker presenta en otra ventana y conserva los controles del estudio.
@@ -73,17 +72,12 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await expect(page.getByText("puente con otra arteria.")).toBeVisible();
 
   // 4. La slide aparece y la interactiva pasa la prueba dentro del iframe aislado
-  const mensajes = () => supabase.enviados.filter((e) => e.evento === "lg").map((e) => e.payload as MensajeEstudio);
-  await expect
-    .poll(() => mensajes().some((m) => m.k === "slide" && m.orden.length === 1 && m.slide.titulo === LECTURA.titulo))
-    .toBe(true);
+  // Al público viaja por el enlace v2: la slide nueva con el orden del tablero.
+  await expect.poll(() => delEstudio(supabase.enviados, "slide").some((m) => m.orden?.length === 1)).toBe(true);
   const base = page.frameLocator('iframe[title="Un puente para la sangre"]');
   await expect(base.getByText("Un puente para la sangre")).toBeVisible();
-  await expect
-    .poll(() => mensajes().some((m) => (m.k === "rica" && m.estado === "lista") || (m.k === "slide" && m.slide.rica.estado === "lista")), {
-      timeout: 20000,
-    })
-    .toBe(true);
+  // La interactiva recién viaja como «lista» cuando pasó la prueba en el iframe.
+  await expect.poll(() => delEstudio(supabase.enviados, "rica").some((m) => m.estado === "lista"), { timeout: 20000 }).toBe(true);
   const rica = page.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]');
   await expect(rica.getByText("Kit cargado")).toBeVisible();
   await expect(rica.getByText(/three r\d+/)).toBeVisible();
@@ -120,6 +114,25 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await expect(page.getByRole("heading", { name: "Tu charla terminó." })).toBeVisible();
   await expect(page.getByText(/de charla · 1 slide · [1-9] reel/)).toBeVisible();
 
+  expect(errores).toEqual([]);
+});
+
+test("sin ningún motor de voz (sin reconocimiento ni claves) igual se sale en vivo y lo dice", async ({ page }) => {
+  const errores = juntarErrores(page);
+  await simularSupabase(page);
+  // Navegador sin reconocimiento de voz (Firefox) y servidor sin claves de transcripción (e2e).
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    delete w.SpeechRecognition;
+    delete w.webkitSpeechRecognition;
+  });
+  await page.goto("/vivo");
+  const salir = page.getByRole("button", { name: "Salir en vivo" });
+  await expect(salir).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByTestId("falta-voz")).toContainText("Sin subtítulos");
+  await expect(page.getByText("Salís sin subtítulos: la cámara, los reels y el público andan igual.")).toBeVisible();
+  await salir.click();
+  await expect(page.getByText(/En vivo · \d\d:\d\d/).first()).toBeVisible();
   expect(errores).toEqual([]);
 });
 

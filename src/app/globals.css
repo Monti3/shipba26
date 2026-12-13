@@ -1,49 +1,74 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@import "tailwindcss";
+
+/*
+ * LiveGuide · dirección E «Cristal», paleta Ácido.
+ * Reglas: el cristal solo va sobre algo vivo (aura, video, slide), nunca
+ * cristal sobre cristal. Lima = acción principal. Coral = en vivo.
+ */
+@theme {
+  --color-noche: #05060a;
+  --color-noche-2: #0b0d14;
+  --color-tinta: #f3f6f8;
+  --color-tinta-2: #a3acba;
+  --color-tinta-3: #6b7484;
+  --color-linea: rgb(255 255 255 / 0.12);
+  --color-lima: #d4ff3a;
+  --color-menta: #2effb0;
+  --color-cian: #00b2ff;
+  --color-hondo: #062a4f;
+  --color-vivo: #ff4d6d;
+
+  --font-sans: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-martian), ui-monospace, monospace;
+
+  --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@utility glass {
+  background: rgb(255 255 255 / 0.06);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
 }
 
-html {
-  height: 100%;
+/* Cristal oscuro: para texto sobre auras claras (contraste ≥ 4,5:1). */
+@utility glass-oscuro {
+  background: rgb(5 6 10 / 0.55);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
 }
 
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
+@utility dato {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-@media (prefers-color-scheme: dark) {
+@layer base {
   html {
     color-scheme: dark;
+    background: var(--color-noche);
+  }
+  body {
+    min-height: 100dvh;
+    overflow-x: clip;
+    background: var(--color-noche);
+    color: var(--color-tinta);
+    font-family: var(--font-sans);
+    font-weight: 300;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background: var(--color-lima);
+    color: var(--color-noche);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lima);
+    outline-offset: 3px;
   }
 }

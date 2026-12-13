@@ -49,7 +49,8 @@ export function Prototipo() {
   const [interactiva, setInteractiva] = useState<string | null>(null);
   const [verTodo, setVerTodo] = useState(0);
   const [fuenteLista, setFuenteLista] = useState(false);
-  const [paneles, setPaneles] = useState(true);
+  const [paneles, setPaneles] = useState(false);
+  const [vivo, setVivo] = useState(false);
 
   const [logs, setLogs] = useState<Log[]>([]);
   const [ultima, setUltima] = useState<MetricaLectura | null>(null);
@@ -386,6 +387,7 @@ export function Prototipo() {
     <div className="relative h-dvh w-full overflow-hidden bg-[var(--lg-tinta)] text-[var(--lg-papel)]">
       <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
+      <div className={`absolute ${vivo ? "top-16 right-[340px] bottom-0 left-0" : "inset-0"}`}>
       <ReactFlowProvider>
         <Lienzo
           estado={lienzo}
@@ -402,12 +404,22 @@ export function Prototipo() {
           alSoltar={() => setInteractiva(null)}
         />
       </ReactFlowProvider>
+      </div>
 
-      <PanelEnVivo director={director} registrarCorte={registrarCorte} alIniciar={reiniciar} log={log} />
+      <PanelEnVivo
+        director={director}
+        registrarCorte={registrarCorte}
+        alIniciar={reiniciar}
+        alCambiarVivo={setVivo}
+        alHerramientas={() => setPaneles((v) => !v)}
+        latenciaMs={ultima?.ms ?? null}
+        slides={lienzo.orden.length}
+        log={log}
+      />
 
       {/* Barra superior */}
       {paneles && (
-      <header className="absolute inset-x-4 top-4 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[var(--lg-grafito)]/90 px-4 py-3 text-sm shadow-2xl backdrop-blur">
+      <header className={`absolute inset-x-4 ${vivo ? "top-20 right-[356px]" : "top-4"} z-50 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[var(--lg-grafito)]/90 px-4 py-3 text-sm shadow-2xl backdrop-blur`}>
         <span className="mr-2 text-lg font-semibold tracking-tight">
           Live<span className="text-[var(--lg-violeta)]">Guide</span>
           <span className="ml-2 text-xs font-normal text-white/40">motor de slides · prototipo · H oculta paneles</span>
@@ -521,7 +533,7 @@ export function Prototipo() {
 
       {/* Métricas y registro */}
       {paneles && (
-      <div className="pointer-events-none absolute bottom-4 left-4 z-10 w-[380px] space-y-2 text-xs">
+      <div className="pointer-events-none absolute bottom-4 left-4 z-50 w-[380px] space-y-2 text-xs">
         <div className="pointer-events-auto rounded-xl border border-white/10 bg-[var(--lg-grafito)]/90 p-3 backdrop-blur">
           <div className="mb-1 flex justify-between text-white/60">
             <span>{fuente || "Sin transcripción"} · {modo === "ia" ? "IA" : "simulado"}</span>

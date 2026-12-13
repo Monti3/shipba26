@@ -17,6 +17,7 @@ import {
   type Lectura,
 } from "@/lib/lienzo";
 import { EXTENSIONES_ACEPTADAS, prepararAudio } from "@/lib/audio";
+import { escuchar } from "@/lib/microfono";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
@@ -35,11 +36,11 @@ function esLocal() {
 }
 
 /** Manda un archivo (o un tramo) a /api/transcribir y devuelve sus segmentos. */
-async function pedirTranscripcion(audio: Blob, nombre: string, motor: Motor): Promise<Segmento[]> {
+async function pedirTranscripcion(audio: Blob, nombre: string, motor: Motor, signal?: AbortSignal): Promise<Segmento[]> {
   const fd = new FormData();
   fd.append("audio", audio, nombre);
   fd.append("motor", motor);
-  const res = await fetch("/api/transcribir", { method: "POST", body: fd });
+  const res = await fetch("/api/transcribir", { method: "POST", body: fd, signal });
   const texto = await res.text();
   let datos: { error?: string; segmentos?: Segmento[] };
   try {
@@ -92,7 +93,7 @@ export function Prototipo() {
   const [motor, setMotor] = useState<Motor>("whisper-local");
   // Whisper local solo existe si la app corre en tu compu; en la web arrancamos con la API.
   useEffect(() => {
-    if (!esLocal()) setMotor("openai");
+    if (!esLocal()) queueMicrotask(() => setMotor("openai"));
   }, []);
   const [transcribiendo, setTranscribiendo] = useState(false);
 
@@ -162,7 +163,10 @@ export function Prototipo() {
     precargarFuente().then(() => setFuenteLista(true));
     try {
       const guardado = localStorage.getItem("lg-brief");
-      if (guardado) setBrief(BriefSchema.parse(JSON.parse(guardado)));
+      if (guardado) {
+        const previo = BriefSchema.parse(JSON.parse(guardado));
+        queueMicrotask(() => setBrief(previo));
+      }
     } catch {}
   }, []);
   useEffect(() => {
@@ -189,8 +193,8 @@ export function Prototipo() {
     rafParcial.current = requestAnimationFrame(() => setParciales({ ...parcialesRef.current }));
   }, []);
 
-  const lanzarRica = useCallback(
-    async (id: string, reintento: { error: string; codigo: string | null } | null = null) => {
+  const { lanzarRica, fallarRica } = useMemo(() => {
+    async function lanzarRica(id: string, reintento: { error: string; codigo: string | null } | null = null) {
       const slide = lienzoRef.current.slides[id];
       if (!slide) return;
       abortos.current.get(id)?.abort();
@@ -234,13 +238,9 @@ export function Prototipo() {
       } finally {
         pintarParcial(id, null);
       }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fijarLienzo, log, pintarParcial],
-  );
+    }
 
-  const fallarRica = useCallback(
-    (id: string, version: number, error: string) => {
+    function fallarRica(id: string, version: number, error: string) {
       const s = lienzoRef.current.slides[id];
       if (!s || s.rica.version !== version) return;
       clearTimeout(espera.current.get(id));
@@ -251,9 +251,9 @@ export function Prototipo() {
         log(`«${s.titulo}»: falló dos veces; queda la slide base`, "error");
         fijarLienzo(actualizarRica(lienzoRef.current, id, { estado: "fallo", error }));
       }
-    },
-    [fijarLienzo, lanzarRica, log],
-  );
+    }
+    return { lanzarRica, fallarRica };
+  }, [fijarLienzo, log, pintarParcial]);
 
   // Mensajes de los iframes: «listo» o «error» (token = id:tipo:versión).
   useEffect(() => {
@@ -277,7 +277,7 @@ export function Prototipo() {
   }, [fallarRica, fijarLienzo, log]);
 
   /* ---------------- director ---------------- */
-  const director = useMemo(
+  const [director] = useState(
     () =>
       new Director({
         modo: () => modoRef.current,
@@ -300,10 +300,15 @@ export function Prototipo() {
         },
         alLog: log,
       }),
-    [fijarLienzo, lanzarRica, log],
   );
 
   /* ---------------- reproducción ---------------- */
+  const [micro, setMicro] = useState<"inactivo" | "inicio" | "activo" | "fin">("inactivo");
+  const enVivo = micro !== "inactivo";
+  const sesion = useRef<AbortController | null>(null);
+  const detenerMicro = useRef<() => void>(() => {});
+  useEffect(() => () => sesion.current?.abort(), []);
+
   const prepararReproductor = useCallback(
     (segs: Segmento[]) => {
       reproductorRef.current?.detener();
@@ -330,10 +335,10 @@ export function Prototipo() {
   );
 
   useEffect(() => {
-    if (segmentos) prepararReproductor(segmentos);
+    if (segmentos && !enVivo) prepararReproductor(segmentos);
     // Solo al cambiar de transcripción o de audio.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [segmentos, audioUrl]);
+  }, [segmentos, audioUrl, enVivo]);
 
   const reiniciar = useCallback(() => {
     reproductorRef.current?.detener();
@@ -352,6 +357,47 @@ export function Prototipo() {
     setSeguir(true);
   }, [director, fijarLienzo]);
 
+  const iniciarMicro = async () => {
+    const control = new AbortController();
+    sesion.current = control;
+    setMicro("inicio");
+    const lista: Segmento[] = [];
+    const finalizar = (error?: Error) => {
+      control.abort();
+      director.terminar();
+      setMicro("inactivo");
+      log(error ? error.message : "Micrófono detenido", error ? "error" : "info");
+    };
+    try {
+      detenerMicro.current = await escuchar(control.signal, async (wav, desde) => {
+        const nuevos = await pedirTranscripcion(wav, "voz.wav", motor, control.signal);
+        if (control.signal.aborted) return;
+        for (const seg of nuevos) {
+          const actual = { ...desplazar(seg, desde), id: "voz-" + (lista.length + 1) };
+          lista.push(actual);
+          director.recibir(actual);
+          setTMs(actual.endMs);
+        }
+        if (lista.length) setSegmentos([...lista]);
+      }, finalizar);
+      if (control.signal.aborted) return;
+      reiniciar();
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(null);
+      setArchivoAudio(null);
+      setSegmentos(null);
+      setFuente("Micrófono · " + motor);
+      setMicro("activo");
+      log("Escuchando con Whisper. Los subtítulos aparecen por frases.");
+    } catch (error) {
+      if (!control.signal.aborted) {
+        control.abort();
+        setMicro("inactivo");
+        log("Micrófono: " + (error as Error).message, "error");
+      }
+    }
+  };
+
   const alternarPlay = async () => {
     const r = reproductorRef.current;
     if (!r) return;
@@ -360,8 +406,9 @@ export function Prototipo() {
       setReproduciendo(false);
     } else {
       try {
+        if (r.finalizado) reiniciar();
         await r.play();
-        setReproduciendo(true);
+        setReproduciendo(!r.finalizado);
       } catch (e) {
         log(`No pude reproducir: ${(e as Error).message}`, "error");
       }
@@ -522,25 +569,41 @@ export function Prototipo() {
 
         <label className="boton">
           Audio
-          <input type="file" accept={EXTENSIONES_ACEPTADAS} className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
+          <input disabled={enVivo || transcribiendo} type="file" accept={EXTENSIONES_ACEPTADAS} className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
         </label>
-        <select className="campo" value={motor} onChange={(e) => setMotor(e.target.value as Motor)}>
+        <select className="campo" disabled={enVivo || transcribiendo} value={motor} onChange={(e) => setMotor(e.target.value as Motor)}>
           <option value="whisper-local">Whisper local</option>
           <option value="elevenlabs">ElevenLabs</option>
           <option value="openai">Whisper (API OpenAI)</option>
         </select>
+        {motor !== "elevenlabs" && (
+          <button className="boton-primario"
+            disabled={transcribiendo || reproduciendo || micro === "fin"}
+            onClick={() => {
+              if (micro === "inicio") {
+                sesion.current?.abort();
+                setMicro("inactivo");
+              } else if (micro === "activo") {
+                setMicro("fin");
+                detenerMicro.current();
+              } else void iniciarMicro();
+            }}>
+            {micro === "inicio" ? "Cancelar" : micro === "activo" ? "● Detener micrófono" :
+              micro === "fin" ? "Terminando…" : "Whisper en vivo"}
+          </button>
+        )}
         <button
           className={archivoAudio && !segmentos && !transcribiendo ? "boton-primario" : "boton"}
-          disabled={!archivoAudio || transcribiendo}
+          disabled={enVivo || !archivoAudio || transcribiendo}
           onClick={transcribir}
         >
           {transcribiendo ? "Transcribiendo…" : "Transcribir"}
         </button>
         <label className="boton">
           Cargar JSON
-          <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => alElegirJson(e.target.files?.[0])} />
+          <input disabled={enVivo || transcribiendo} type="file" accept="application/json,.json" className="hidden" onChange={(e) => alElegirJson(e.target.files?.[0])} />
         </label>
-        <button className="boton" onClick={usarDemo}>Demo</button>
+        <button className="boton" disabled={enVivo || transcribiendo} onClick={usarDemo}>Demo</button>
         {segmentos && (
           <button className="boton" onClick={descargarTranscripcion} title="Guardar la transcripción para no volver a pagarla">
             ↓ JSON
@@ -551,13 +614,13 @@ export function Prototipo() {
 
         <button
           className="boton-primario"
-          disabled={!segmentos}
+          disabled={enVivo || !segmentos}
           onClick={alternarPlay}
           title={segmentos ? undefined : "Primero transcribí el audio, cargá un JSON o tocá «Demo»"}
         >
           {reproduciendo ? "Pausa" : "▶ Reproducir"}
         </button>
-        <button className="boton" disabled={!segmentos} onClick={reiniciar}>Reiniciar</button>
+        <button className="boton" disabled={enVivo || !segmentos} onClick={reiniciar}>Reiniciar</button>
         <select
           className="campo"
           value={velocidad}

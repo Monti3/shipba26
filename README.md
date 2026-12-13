@@ -116,3 +116,18 @@ Con Claude se usa el SDK oficial (`@anthropic-ai/sdk`), modelo `claude-opus-5-5`
 - Con ElevenLabs o Whisper por API, el navegador decodifica el archivo, lo pasa a mono 16 kHz y lo parte en tramos de ~2 min (cortando en silencios) que se transcriben en paralelo. Así no hay límite de duración ni choca con los ~4,5 MB por pedido de Vercel. Whisper local recibe el archivo original (usa ffmpeg).
 - En Vercel no hay Whisper local.
 - Los modelos 3D son estilizados (formas simples): un órgano realista no sale en segundos.
+
+## Whisper en vivo
+
+Ejecutá `npm ci` y `npm run dev`. En localhost o HTTPS, elegí **Whisper local**
+(requiere ffmpeg y openai-whisper en el servidor) o **Whisper (API OpenAI)**
+(requiere OPENAI_API_KEY en .env.local y envía el audio a OpenAI con costo).
+Tocá **Whisper en vivo** y permití el acceso al micrófono. Al iniciarse la
+captura se reemplaza la sesión anterior. El modo simulado del director permite
+probar el lienzo sin una clave adicional.
+
+Se envían bloques de 2 a 6 segundos, buscando pausas. Los subtítulos y el
+lienzo reciben frases completas con la demora adicional de cada transcripción.
+El CLI local carga el modelo por bloque. Si se atrasa, probá WHISPER_MODEL=tiny
+o la API. **Detener micrófono** procesa el último bloque y permite descargar
+el JSON o reproducir el texto con reloj virtual. No se guarda la grabación.

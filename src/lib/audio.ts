@@ -75,7 +75,7 @@ function corteEnSilencio(m: Float32Array, desde: number, hasta: number): number 
   return Math.round(mejor);
 }
 
-function aWav(m: Float32Array): Blob {
+export function aWav(m: Float32Array): Blob {
   const buf = new ArrayBuffer(44 + m.length * 2);
   const v = new DataView(buf);
   const texto = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));

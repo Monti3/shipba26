@@ -21,6 +21,7 @@ import { EXTENSIONES_ACEPTADAS, prepararAudio } from "@/lib/audio";
 import { escuchar } from "@/lib/microfono";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
+import { CharlaYouTube } from "./CharlaYouTube";
 import { Lienzo } from "./Lienzo";
 import { Proyeccion } from "./estudio/Proyeccion";
 import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
@@ -415,6 +416,9 @@ export function Prototipo() {
     }
   };
 
+  /** Lo último que se oyó del video de YouTube (null: no hay ninguno sonando). */
+  const [oidoYoutube, setOidoYoutube] = useState<string | null>(null);
+
   const alternarPlay = async () => {
     const r = reproductorRef.current;
     if (!r) return;
@@ -543,12 +547,13 @@ export function Prototipo() {
 
   /* ---------------- subtítulos ---------------- */
   const subtitulo = useMemo(() => {
+    if (oidoYoutube !== null) return oidoYoutube.split(/\s+/).slice(-14).join(" ");
     if (!segmentos) return null;
     const seg = segmentos.find((s) => s.startMs <= tMs && tMs <= s.endMs + 600);
     if (!seg) return null;
     const palabras = palabrasDe(seg).filter((p) => p.startMs <= tMs);
     return palabras.slice(-14).map((p) => p.w).join(" ");
-  }, [segmentos, tMs]);
+  }, [oidoYoutube, segmentos, tMs]);
 
   const duracion = segmentos?.[segmentos.length - 1]?.endMs ?? 0;
   const promedio = latencias.length ? latencias.reduce((a, b) => a + b, 0) / latencias.length : 0;
@@ -681,11 +686,36 @@ export function Prototipo() {
                   {micro === "inicio" ? "Cancelar" : micro === "activo" ? "● Detener micrófono" : micro === "fin" ? "Terminando…" : "Whisper en vivo"}
                 </button>
               )}
+              <CharlaYouTube
+                bloqueado={vivo || enVivo || transcribiendo || reproduciendo}
+                log={log}
+                alEmpezar={() => {
+                  reiniciar();
+                  if (audioUrl) URL.revokeObjectURL(audioUrl);
+                  setAudioUrl(null);
+                  setArchivoAudio(null);
+                  setSegmentos(null);
+                  setFuente("youtube");
+                  setOidoYoutube("");
+                }}
+                alParcial={(t) => t && setOidoYoutube(t)}
+                alFrase={(s) => {
+                  director.recibir(s);
+                  setOidoYoutube(s.text);
+                  setTMs(s.endMs);
+                }}
+                alTerminar={(segs) => {
+                  director.terminar();
+                  setOidoYoutube(null);
+                  if (segs.length) setSegmentos(segs);
+                  log(`Video detenido: ${segs.length} frases. Con «↓ JSON» te las guardás para repetir la prueba.`);
+                }}
+              />
             </Seccion>
 
             <Seccion titulo="Reproducción" extra={`${(tMs / 1000).toFixed(1)} / ${(duracion / 1000).toFixed(0)} s`}>
               <div className="flex flex-wrap gap-2">
-                <button className="boton-primario" disabled={!segmentos} onClick={alternarPlay}>
+                <button className="boton-primario" disabled={!segmentos || oidoYoutube !== null} onClick={alternarPlay}>
                   {reproduciendo ? "Pausa" : "▶ Reproducir"}
                 </button>
                 <button className="boton" disabled={!segmentos} onClick={reiniciar}>Reiniciar</button>

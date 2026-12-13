@@ -29,8 +29,9 @@ Reglas que valen para todas:
 ## Speaker
 
 ### 1. Inicio · `/` ✅
-- **Objetivo:** elegir rol en un segundo.
-- **Acción principal:** «Dar una charla» (lima) → `/vivo`.
+- **Objetivo:** entender el producto viéndolo funcionar y elegir rol en un segundo.
+- **Hero:** «Hablá. Se dibuja.» + tablero en acción (globo con cables submarinos y subtítulo en una línea con la palabra actual subrayada en lima). Es un guion fijo y está rotulado «Demostración guionada»; sin coral, porque no es en vivo. Con movimiento reducido queda un cuadro fijo.
+- **Acción principal:** «Dar una charla» (lima) → `/vivo`. En celular el orden es: idea → demostración → código → en vivo → dar una charla.
 - **Estados:** sin estados propios del speaker. Si este dispositivo tiene una charla en vivo (`localStorage lg-charla-vivo`) y el vestíbulo la confirma, aparece en la lista marcada «Tu charla».
 - **Lleva a:** `/vivo`.
 

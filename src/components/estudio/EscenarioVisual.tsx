@@ -74,15 +74,19 @@ function esquema(c: CanvasRenderingContext2D, f: FotoVisual, now: number) {
   }
 }
 type Motor = ReturnType<typeof import("@/core/adaptadores/escena/motor").crearMotor>;
-export function EscenarioVisual(props: { foto: FotoVisual; pausa?: boolean }) {
+/** `alDibujo` (opcional, solo el ensayo V2): avisa si el mundo corre en 3D o cayó a 2D. */
+export function EscenarioVisual(props: { foto: FotoVisual; pausa?: boolean; alDibujo?: (m: "3D" | "2D") => void }) {
   if (props.foto.plano === "mapa" && props.foto.mapa)
     return <MapaVivo mapa={props.foto.mapa} foto={props.foto} pausa={props.pausa} />;
   return <Mundo {...props} />;
 }
-function Mundo({ foto, pausa = false }: { foto: FotoVisual; pausa?: boolean }) {
+function Mundo({ foto, pausa = false, alDibujo }: { foto: FotoVisual; pausa?: boolean; alDibujo?: (m: "3D" | "2D") => void }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     fallback = useRef<HTMLCanvasElement>(null);
   const [modo, setModo] = useState<"3D" | "2D" | null>(null);
+  useEffect(() => {
+    if (modo) alDibujo?.(modo);
+  }, [modo, alDibujo]);
   const datos = useRef({ foto, pausa });
   useEffect(() => {
     datos.current = { foto, pausa };

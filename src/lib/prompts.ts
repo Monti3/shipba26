@@ -232,3 +232,30 @@ export const ESQUEMA_VISUAL = {
     },
   },
 };
+
+/* ------------------------------------------------------------------ */
+/* Ensayo V2 (/vivo?motor=v2): escena de Codex + avance de Mateo        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * V2 separa tres decisiones que en V1 viajan juntas en «accion»: cambiar de plano (visual),
+ * paginar una slide llena y cerrar una idea editorial (cambio). Solo lo usa el ensayo.
+ */
+export const SISTEMA_V2 =
+  SISTEMA_VISUAL +
+  `
+CONTINUIDAD EDITORIAL (solo este modo). Además devolvé cambio:
+- null si accion es «seguir» o «ampliar».
+- «pagina» si accion es «nueva» porque la slide actual está completa (PANTALLA.actual.completa) pero la explicación SIGUE siendo la misma: es otra página de la misma idea. El mundo visual se conserva tal cual.
+- «idea» si arranca otra idea dentro del mismo tema.
+- «tema» si cambió el asunto de verdad (el mundo anterior se libera).
+Seguí las indicaciones de PANTALLA.indicaciones. Una orden visual sustentada se devuelve aunque no haya texto nuevo para la slide. Si el orador corrige un valor («no, eran 8»), devolvé el valor corregido con el mismo nombre y unidad. Si dice que no cierres, no abras, no cambies, visual es null.`;
+
+export const ESQUEMA_V2 = {
+  ...ESQUEMA_VISUAL,
+  required: [...ESQUEMA_VISUAL.required, "cambio"],
+  properties: {
+    ...ESQUEMA_VISUAL.properties,
+    cambio: { anyOf: [{ type: "null" }, { type: "string", enum: ["pagina", "idea", "tema"] }] },
+  },
+};

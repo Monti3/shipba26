@@ -26,6 +26,8 @@ export const VENTANAS_SEGUIDAS = 1;
 
 export const LecturaSchema = z.object({
   visual: Intencion.nullable().optional().catch(null),
+  /** Solo V2: qué clase de «nueva» es (paginar, otra idea, otro tema). Cualquier otra cosa se ignora. */
+  cambio: z.enum(["pagina", "idea", "tema"]).nullable().optional().catch(null),
   tema: z.string(),
   tipo: z.enum(TIPOS),
   accion: z.enum(["seguir", "ampliar", "nueva"]),

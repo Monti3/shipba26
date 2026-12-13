@@ -1,4 +1,6 @@
 import type { FotoVisual } from "@/core/dominio/visual";
+import { camposDecidir, modoMotorDesde, rutaCalentar, type ModoMotor } from "@/core/dominio/motor";
+import type { PoliticaLienzo } from "@/core/dominio/politica";
 import type { Brief } from "./brief";
 import { resumenParaIA, type EstadoLienzo, type Lectura } from "./lienzo";
 import { metricas } from "./metricas";
@@ -35,28 +37,57 @@ export type MetricaLectura = {
 
 let ultimoCalentado = 0;
 /**
+ * Modo del motor según la URL de esta pestaña. Se lee UNA vez al montar el estudio y desde ahí
+ * viaja como dato (Director, /api/calentar, /api/decidir): ver src/core/dominio/motor.ts.
+ */
+export function modoDeLaPestana(): ModoMotor {
+  return typeof window === "undefined" ? "v1" : modoMotorDesde(window.location.search);
+}
+/** Compatibilidad con las pruebas de Codex: verdadero en /vivo?escena=1. */
+export function escenaActiva() {
+  return modoDeLaPestana() === "escena";
+}
+/**
  * Precalienta la IA (caché del prompt del artista + esquema del director) sin bloquear nada.
  * Se puede llamar todas las veces que haga falta: solo pega al servidor cada ~4 min.
  */
-export function escenaActiva() {
-  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("escena") === "1";
-}
-export function calentarIA() {
+export function calentarIA(modo: ModoMotor = "v1") {
   if (typeof window === "undefined") return;
   const ahora = Date.now();
   if (ahora - ultimoCalentado < CALENTAR_CADA_MS) return;
   ultimoCalentado = ahora;
-  fetch(escenaActiva() ? "/api/calentar?escena=1" : "/api/calentar", { method: "POST" }).catch(() => {});
+  fetch(rutaCalentar(modo), { method: "POST" }).catch(() => {});
 }
+
+/** Lo que el laboratorio necesita saber de cada lectura para medir (sin transcripción). */
+export type TrazaLectura = {
+  seq: number;
+  /** performance.now() del último final que entró antes de leer (0 si no se sabe). */
+  recibido: number;
+  enviado: number;
+  respondido: number;
+  servidorMs: number | null;
+  proveedor: string | null;
+  modelo: string | null;
+  cacheLeidos: number | null;
+};
 
 type Dependencias = {
   modo: () => Modo;
   brief: () => Brief;
   lienzo: () => EstadoLienzo;
   escena?: () => FotoVisual | undefined;
+  /** Modo de esta sesión (por defecto v1: el pedido a /api/decidir queda idéntico al de siempre). */
+  motor?: () => ModoMotor;
+  /** Política del resumen al director (por defecto la legada). */
+  politica?: () => PoliticaLienzo;
   aplicar: (l: Lectura, ventana: string, tMs: number, nuevo: string, seq: number) => void;
   alMedir: (m: MetricaLectura) => void;
   alLog: (texto: string, tipo?: "info" | "error") => void;
+  /** Laboratorio: cada lectura aplicada, con sus tiempos. */
+  alTraza?: (t: TrazaLectura) => void;
+  /** Laboratorio: una respuesta llegó tarde (otra generación) y se descartó, o falló. */
+  alDescarte?: (motivo: "tarde" | "error") => void;
 };
 
 /**
@@ -84,7 +115,7 @@ export class Director {
 
   recibir(segmento: Segmento) {
     if (!segmento.final || !segmento.text.trim()) return;
-    if (this.deps.modo() !== "simulado") calentarIA();
+    if (this.deps.modo() !== "simulado") calentarIA(this.deps.motor?.() ?? "v1");
     if (this.deps.escena?.()) {
       const k = JSON.stringify([segmento.sessionId, segmento.id, segmento.startMs]);
       if (this.vistos.has(k)) return;
@@ -95,6 +126,11 @@ export class Director {
     }
     this.historial.push(segmento);
     this.intentar();
+  }
+
+  /** Hay una lectura en vuelo o esperando turno (el ensayo drena con espera limitada). */
+  ocupado() {
+    return this.enVuelo || this.otraPendiente;
   }
 
   /** La charla terminó: una última lectura con lo que falte. */
@@ -171,10 +207,14 @@ export class Director {
         this.deps.modo() !== "simulado"
           ? await this.pedirLectura(ventana, nuevo, segundos, tMs)
           : { lectura: leerSimulado(this.deps.lienzo(), ventana) };
-      if (generacion !== this.generacion) return;
+      if (generacion !== this.generacion) {
+        this.deps.alDescarte?.("tarde");
+        return;
+      }
       this.recuperando = false;
       const { lectura } = r;
-      const ms = Math.round(performance.now() - t0);
+      const respondido = performance.now();
+      const ms = Math.round(respondido - t0);
       // La slide que se pida al aplicar esta lectura queda atada a ella en las métricas.
       metricas.lectura(
         t0,
@@ -193,11 +233,25 @@ export class Director {
             performance.mark("lg:lectura", {
               detail: { epoch: foto.epoch, rev: foto.rev, seq: fin, recibido, enviado: t0, proveedor: r.proveedor },
             });
+          this.deps.alTraza?.({
+            seq: fin,
+            recibido,
+            enviado: t0,
+            respondido,
+            servidorMs: r.ms ?? null,
+            proveedor: r.proveedor ?? (this.deps.modo() === "simulado" ? "simulado" : null),
+            modelo: r.modelo ?? null,
+            cacheLeidos: r.cache?.leidos ?? null,
+          });
         },
       );
       this.deps.alMedir({ ms, hastaMs: tMs, lectura, servidorMs: r.ms, modelo: r.modelo, proveedor: r.proveedor });
     } catch (e) {
-      if (generacion !== this.generacion) return;
+      if (generacion !== this.generacion) {
+        this.deps.alDescarte?.("tarde");
+        return;
+      }
+      this.deps.alDescarte?.("error");
       if (this.deps.escena?.() && !this.recuperando && performance.now() - t0 < 5000) {
         this.leidos = inicio;
         this.recuperando = true;
@@ -234,8 +288,9 @@ export class Director {
       signal: AbortSignal.any([this.peticion.signal, AbortSignal.timeout(TIMEOUT_LECTURA_MS)]),
       body: JSON.stringify({
         escena: this.deps.escena?.(),
+        ...camposDecidir(this.deps.motor?.() ?? "v1"),
         brief: this.deps.brief(),
-        lienzo: resumenParaIA(this.deps.lienzo(), tMs),
+        lienzo: resumenParaIA(this.deps.lienzo(), tMs, this.deps.politica?.()),
         ventana,
         nuevo,
         segundos,

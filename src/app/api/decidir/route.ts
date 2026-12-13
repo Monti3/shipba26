@@ -7,6 +7,8 @@ import { ErrorConfig } from "@/lib/openai";
 
 const EntradaSchema = z.object({
   escena: FotoVisual.optional(),
+  // Solo el ensayo (/vivo?motor=v2) lo manda; V1 y escena=1 llegan sin este campo, como siempre.
+  motor: z.literal("v2").optional(),
   brief: BriefSchema,
   lienzo: z.unknown(),
   ventana: z.string().min(1).max(12000),

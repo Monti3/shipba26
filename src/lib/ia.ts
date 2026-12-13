@@ -10,9 +10,12 @@ import {
   type UsoClaude,
 } from "./claude";
 import { chatJson, chatStream, ErrorConfig, ESFUERZO_ARTISTA, MODELO_ARTISTA, MODELO_DECISOR } from "./openai";
+import { juegoDelDirector } from "@/core/dominio/motor";
 import {
   ESQUEMA_LECTURA,
+  ESQUEMA_V2,
   ESQUEMA_VISUAL,
+  SISTEMA_V2,
   SISTEMA_VISUAL,
   mensajeArtista,
   mensajeDirector,
@@ -42,7 +45,14 @@ export function proveedorActivo(): { proveedor: Proveedor | null; director: stri
   return { proveedor: null, director: "", artista: "" };
 }
 
-type EntradaDirector = Parameters<typeof mensajeDirector>[0];
+type EntradaDirector = Parameters<typeof mensajeDirector>[0] & { motor?: "v2" };
+
+/** V1 (clásico), escena=1 de Codex (visual) y ensayo V2: prompt y esquema de cada uno. */
+const JUEGOS = {
+  clasico: { sistema: SISTEMA_DIRECTOR, esquema: ESQUEMA_LECTURA },
+  visual: { sistema: SISTEMA_VISUAL, esquema: ESQUEMA_VISUAL },
+  v2: { sistema: SISTEMA_V2, esquema: ESQUEMA_V2 },
+} as const;
 type EntradaArtista = Parameters<typeof mensajeArtista>[0];
 
 /** Proveedor pedido desde la mesa de pruebas. Sin clave para el pedido, se usa el otro. */
@@ -54,8 +64,7 @@ export async function leerDirector(
 ): Promise<{ crudo: unknown; proveedor: Proveedor; modelo: string; uso: UsoClaude | null }> {
   exigirAlgunaClave();
   const usuario = mensajeDirector(entrada);
-  const sistema = entrada.escena ? SISTEMA_VISUAL : SISTEMA_DIRECTOR;
-  const esquema = entrada.escena ? ESQUEMA_VISUAL : ESQUEMA_LECTURA;
+  const { sistema, esquema } = JUEGOS[juegoDelDirector(entrada)];
   const conOpenAI = async () => ({
     crudo: await chatJson(
       MODELO_DECISOR,
@@ -123,13 +132,13 @@ const BRIEF_VACIO: Brief = {
  * Precalienta antes de la charla: escribe en caché el prompt del artista (sin generar)
  * y hace una lectura mínima del director, que además deja compilado el esquema JSON.
  */
-export async function calentar(visual = false) {
+export async function calentar(juego: keyof typeof JUEGOS = "clasico") {
   if (!hayClaude()) return { proveedor: proveedorActivo().proveedor, artista: null, director: null };
   const t0 = Date.now();
   const [artista, director] = await Promise.allSettled([
     calentarArtista(SISTEMA_ARTISTA),
     claudeJson(
-      visual ? SISTEMA_VISUAL : SISTEMA_DIRECTOR,
+      JUEGOS[juego].sistema,
       mensajeDirector({
         brief: BRIEF_VACIO,
         lienzo: { temas: [], slides: [], actual: null },
@@ -137,7 +146,7 @@ export async function calentar(visual = false) {
         nuevo: "",
         segundos: 2,
       }),
-      visual ? ESQUEMA_VISUAL : ESQUEMA_LECTURA,
+      JUEGOS[juego].esquema,
     ).then((r) => r.uso),
   ]);
   const ver = (r: PromiseSettledResult<UsoClaude>) =>

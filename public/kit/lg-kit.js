@@ -1280,7 +1280,7 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
   grupo.position.set(...pos);
   // Color base de la llama (naranja de la madera por defecto); se cambia en vivo con grupo.cambiarColor().
   const base = c ? color(c).clone() : new THREE.Color(1.0, 0.42, 0.05);
-  const uniforms = { uT: { value: 0 }, uBase: { value: base.clone() }, uI: { value: intensidad } };
+  const uniforms = { uT: { value: 0 }, uBase: { value: base.clone() }, uI: { value: intensidad }, uSem: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
@@ -1289,38 +1289,53 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
     side: THREE.DoubleSide,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
-      varying vec2 vUv; uniform float uT; uniform vec3 uBase; uniform float uI;
+      varying vec2 vUv; uniform float uT; uniform vec3 uBase; uniform float uI; uniform float uSem;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-      float fbm(vec2 p){ float v=0.0, a=0.5; for(int k=0;k<5;k++){ v+=a*n(p); p*=2.03; a*=0.5; } return v; }
+      float fbm(vec2 p){ float v=0.0, a=0.5; for(int k=0;k<5;k++){ v+=a*n(p); p=p*2.02+vec2(1.7,9.2); a*=0.5; } return v; }
       void main(){
-        vec2 uv = vUv; float y = uv.y;
-        // Lenguas: el ruido sube y desplaza la silueta hacia los costados.
-        float q = fbm(vec2(uv.x*3.0, y*2.2 - uT*1.9));
-        float r = fbm(vec2(uv.x*6.0 + q*1.5, y*4.0 - uT*3.1));
-        float x = (uv.x - 0.5) * 2.0 + (r - 0.5) * 0.55 * y;
-        // Gota: ancha abajo, finita y ondulante arriba.
-        float ancho = mix(0.62, 0.02, pow(y, 1.15)) * (0.85 + 0.3*q);
-        float forma = smoothstep(ancho, ancho*0.35, abs(x)) * smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(0.72, 1.0, y + (r-0.5)*0.35));
-        float calor = forma * (1.15 - y) * (0.75 + 0.5*r);
-        // Bordes oscuros del color base, cuerpo del color, zona alta más clara, núcleo casi blanco.
-        vec3 col = mix(uBase*0.45, uBase, smoothstep(0.05,0.35,calor));
-        col = mix(col, mix(uBase, vec3(1.0), 0.45), smoothstep(0.35,0.7,calor));
-        col = mix(col, mix(uBase, vec3(1.0), 0.88), smoothstep(0.75,1.05,calor));
-        // Base azulada de la combustión, bien abajo y en el centro.
-        col = mix(col, vec3(0.25,0.45,1.0), smoothstep(0.16,0.0,y) * smoothstep(0.35,0.0,abs(x)) * 0.55);
-        gl_FragColor = vec4(col * uI * 1.6, forma * clamp(calor*2.2, 0.0, 1.0));
+        float t = uT + uSem * 7.0;
+        // La llama respira: su altura titila un poco.
+        float alto = 0.86 + 0.1 * (n(vec2(t*2.3, uSem)) - 0.5) * 2.0;
+        float y = vUv.y / alto;
+        float x = (vUv.x - 0.5) * 2.0;
+        // Turbulencia que sube: cuanto más arriba, más se mueve hacia los costados.
+        float tur = fbm(vec2(x*2.2, y*3.0 - t*2.6));
+        x += (tur - 0.5) * 0.9 * pow(y, 1.4);
+        x += sin(y*5.0 - t*4.0) * 0.06 * y;
+        // Gota: redondeada abajo, ancha cerca de la base, termina en punta ondulante.
+        float w = 1.05 * pow(clamp(y,0.0,1.0), 0.42) * pow(clamp(1.0-y,0.0,1.0), 0.95) + 0.0001;
+        float d = abs(x) / w;
+        // Lenguas: el borde se come con ruido que sube.
+        float lengua = fbm(vec2(x*4.0, y*6.0 - t*4.2));
+        float cuerpo = 1.0 - d - (lengua - 0.45) * 0.9 * y;
+        float f = smoothstep(0.0, 0.55, cuerpo) * smoothstep(1.02, 0.8, y) * smoothstep(-0.02, 0.06, y);
+        if (f <= 0.001) discard;
+        // Rampa de color: borde del color del elemento, cuerpo más claro, núcleo casi blanco solo adentro y abajo.
+        float nucleo = smoothstep(0.55, 1.0, cuerpo) * smoothstep(0.75, 0.2, y);
+        vec3 col = mix(uBase * 0.6, uBase * 1.15, smoothstep(0.0, 0.5, f));
+        col = mix(col, mix(uBase, vec3(1.0, 0.97, 0.9), 0.75), nucleo);
+        // Base azul de la combustión.
+        col = mix(col, vec3(0.2, 0.4, 1.0), smoothstep(0.12, 0.0, y) * smoothstep(0.6, 0.0, abs(x)) * 0.6);
+        gl_FragColor = vec4(col * uI, f * (0.55 + 0.45 * smoothstep(0.0, 0.5, cuerpo)));
       }`,
   });
-  const cuerpo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto, 1, 1), mat);
-  cuerpo.position.y = alto / 2;
-  // Dos planos cruzados más uno de frente: se ve con volumen desde cualquier ángulo.
-  const cruz = cuerpo.clone(); cruz.rotation.y = Math.PI / 2;
-  grupo.add(cuerpo, cruz);
-  const halo = _halo("fuego", Math.max(alto, ancho) * 2.2);
+  // Tres capas de frente a la cámara, cada una con su propia turbulencia: volumen sin saturar a blanco.
+  const capasLlama = [[1, 0, 0.75], [0.78, 0.37, 0.6], [0.55, 0.71, 0.7]].map(([esc0, sem, op]) => {
+    const m = mat.clone();
+    m.uniforms = { ...uniforms, uSem: { value: sem }, uI: { value: intensidad * op } };
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(ancho * esc0, alto * esc0, 1, 1), m);
+    pl.position.set(0, (alto * esc0) / 2, (sem - 0.35) * 0.02);
+    grupo.add(pl);
+    return pl;
+  });
+  const cuerpo = capasLlama[0];
+  // Halo blanco teñido con el color de la llama: cambia junto con ella.
+  const halo = _halo("#FFFFFF", Math.max(alto, ancho) * 1.9);
+  halo.material.color.copy(base);
   halo.position.y = alto * 0.38;
-  halo.material.opacity = 0.55;
+  halo.material.opacity = 0.45;
   grupo.add(halo);
   const luz = new THREE.PointLight(base.clone(), 10 * intensidad, alto * 9, 1.7);
   luz.position.y = alto * 0.35;
@@ -1338,7 +1353,7 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
   esc.cada((t, dt) => {
     uniforms.uT.value = t;
     // El plano frontal mira siempre a la cámara (solo gira en Y: la llama sigue vertical).
-    if (cam) { const d = new THREE.Vector3().subVectors(cam.position, grupo.getWorldPosition(new THREE.Vector3())); cuerpo.rotation.y = Math.atan2(d.x, d.z); cruz.rotation.y = cuerpo.rotation.y + Math.PI / 2; }
+    if (cam) { const d = new THREE.Vector3().subVectors(cam.position, grupo.getWorldPosition(new THREE.Vector3())); const giro = Math.atan2(d.x, d.z); for (const c of capasLlama) c.rotation.y = giro; }
     luz.intensity = 10 * intensidad * (0.85 + 0.15 * Math.sin(t * 11.3) + 0.08 * Math.sin(t * 23.7));
     if (chis) {
       const { v, N } = chis.userData, a = chis.geometry.attributes.position.array;
@@ -1361,7 +1376,7 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
     halo.material.color.lerp(destino.clone().lerp(new THREE.Color(1, 1, 1), 0.2), k);
   });
   grupo.cambiarColor = (nuevo) => { destino = color(nuevo).clone(); return grupo; };
-  grupo.intensidad = (v) => { uniforms.uI.value = v; intensidad = v; return grupo; };
+  grupo.intensidad = (v) => { capasLlama.forEach((c, i) => (c.material.uniforms.uI.value = v * [0.75, 0.6, 0.7][i])); intensidad = v; return grupo; };
   esc.agregar(grupo);
   return grupo;
 }

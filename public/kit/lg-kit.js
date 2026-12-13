@@ -1,50 +1,99 @@
 // LiveGuide · kit de slides (corre dentro del iframe aislado de cada slide).
-// La IA escribe ~40 líneas que usan estas ayudas en vez de 400 desde cero.
+// Identidad «E · Cristal», paleta Ácido. La IA escribe ~40 líneas que usan estas
+// piezas en vez de 400 desde cero: escenas ya iluminadas, materiales, partículas,
+// etiquetas, interacción táctil y controles.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const raiz = () => document.getElementById("slide") ?? document.body;
 const varCss = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
-export const colores = {
-  get fondo() { return new THREE.Color(varCss("--fondo") || "#101014"); },
-  get texto() { return new THREE.Color(varCss("--texto") || "#F5F4F2"); },
-  get acento() { return new THREE.Color(varCss("--acento") || "#8455FF"); },
-  get acento2() { return new THREE.Color(varCss("--acento2") || "#BEACFF"); },
+/** Paleta Ácido. «acento»/«acento2» salen del brief (por defecto lima y menta). */
+export const ACIDO = {
+  fondo: "#05060A",
+  texto: "#F3F6F8",
+  texto2: "#A3ACBA",
+  texto3: "#6B7484",
+  lima: "#D4FF3A",
+  menta: "#2EFFB0",
+  cian: "#00B2FF",
+  hondo: "#062A4F",
+  coral: "#FF4D6D",
 };
 
-function color(c) {
+export const colores = {
+  get fondo() { return new THREE.Color(varCss("--fondo") || ACIDO.fondo); },
+  get texto() { return new THREE.Color(varCss("--texto") || ACIDO.texto); },
+  get acento() { return new THREE.Color(varCss("--acento") || ACIDO.lima); },
+  get acento2() { return new THREE.Color(varCss("--acento2") || ACIDO.menta); },
+  get lima() { return new THREE.Color(ACIDO.lima); },
+  get menta() { return new THREE.Color(ACIDO.menta); },
+  get cian() { return new THREE.Color(ACIDO.cian); },
+  get hondo() { return new THREE.Color(ACIDO.hondo); },
+  get coral() { return new THREE.Color(ACIDO.coral); },
+  get texto2() { return new THREE.Color(ACIDO.texto2); },
+  get texto3() { return new THREE.Color(ACIDO.texto3); },
+};
+
+/** Acepta 'acento' | 'acento2' | 'lima' | 'menta' | 'cian' | 'hondo' | 'coral' | 'texto' | 'texto2' | 'fondo' | '#hex' | THREE.Color. */
+export function color(c) {
   if (c instanceof THREE.Color) return c;
-  if (c === "acento" || c === "acento2" || c === "texto" || c === "fondo") return colores[c];
-  return new THREE.Color(c ?? colores.acento);
+  if (typeof c === "string" && c in colores) return colores[c];
+  try { return new THREE.Color(c ?? colores.acento); } catch { return colores.acento; }
 }
+const css = (c) => "#" + color(c).getHexString();
 
 export function avisar(tipo, detalle) {
   try { parent.postMessage({ lg: true, token: window.__lgToken, tipo, detalle }, "*"); } catch {}
 }
 export const listo = () => avisar("listo");
 
-/* ---------------- estilos base del kit ---------------- */
+/* ---------------- estilos del kit (Ácido) ---------------- */
 const estilo = document.createElement("style");
 estilo.textContent = `
-.lg-titulo{position:absolute;left:72px;top:60px;max-width:520px;z-index:5;pointer-events:none}
-.lg-titulo h1{font-size:56px;line-height:1.02;font-weight:650;letter-spacing:-.02em;opacity:0;transform:translateY(18px);animation:lgIn .7s .1s forwards}
-.lg-titulo p{margin-top:18px;font-size:26px;line-height:1.3;color:color-mix(in srgb,var(--texto) 72%,transparent);opacity:0;transform:translateY(18px);animation:lgIn .7s .3s forwards}
-.lg-etiqueta{font:500 20px/1.1 var(--fuente);color:var(--texto);background:color-mix(in srgb,var(--fondo) 78%,transparent);border:1px solid color-mix(in srgb,var(--acento2) 55%,transparent);padding:6px 12px;border-radius:999px;white-space:nowrap;pointer-events:none}
-.lg-controles{position:absolute;left:72px;bottom:56px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;z-index:6;max-width:560px}
-.lg-boton{font:600 20px var(--fuente);color:var(--fondo);background:var(--acento2);border:0;border-radius:999px;padding:14px 24px;cursor:pointer;transition:transform .15s}
-.lg-boton:hover{transform:scale(1.04)}
-.lg-slider{display:flex;flex-direction:column;gap:8px;font:500 18px var(--fuente);color:var(--texto);min-width:240px}
-.lg-slider input{accent-color:var(--acento);width:100%}
+:root{--lg-lima:${ACIDO.lima};--lg-menta:${ACIDO.menta};--lg-cian:${ACIDO.cian};--lg-hondo:${ACIDO.hondo};--lg-coral:${ACIDO.coral};--lg-t2:${ACIDO.texto2};--lg-t3:${ACIDO.texto3};--lg-mono:"Martian Mono",ui-monospace,monospace;--lg-linea:color-mix(in srgb,var(--texto) 14%,transparent);--lg-ease:cubic-bezier(.2,.8,.2,1)}
+.lg-titulo{position:absolute;left:72px;top:64px;max-width:430px;z-index:5;pointer-events:none}
+.lg-titulo .lg-k{display:flex;align-items:center;gap:10px;font:400 12px/1.5 var(--lg-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--lg-t3);margin-bottom:22px;opacity:0;animation:lgIn .6s forwards}
+.lg-titulo .lg-k i{width:12px;height:12px;border-radius:50%;border:1.5px dashed var(--acento);animation:lgGira 6s linear infinite}
+.lg-titulo h1{font-size:54px;line-height:1.02;font-weight:200;letter-spacing:-.035em;opacity:0;transform:translateY(16px);animation:lgIn .8s .08s var(--lg-ease) forwards;overflow-wrap:break-word}
+.lg-titulo p{margin-top:20px;font-size:23px;line-height:1.35;font-weight:300;color:var(--lg-t2);opacity:0;transform:translateY(16px);animation:lgIn .7s .25s var(--lg-ease) forwards}
+.lg-titulo .lg-cifra{margin-top:28px;font-size:96px;line-height:.9;font-weight:200;letter-spacing:-.05em;color:var(--texto)}
+.lg-titulo .lg-cifra-e{margin-top:10px;font:400 13px/1.4 var(--lg-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lg-t3)}
+.lg-etiqueta{display:flex;align-items:center;gap:8px;font:500 19px/1.1 var(--fuente);color:var(--texto);background:rgba(5,6,10,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(243,246,248,.14);padding:7px 13px 7px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:border-color .3s,transform .3s}
+.lg-etiqueta::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lg-c,var(--acento));box-shadow:0 0 10px var(--lg-c,var(--acento))}
+.lg-etiqueta small{font:400 12px var(--lg-mono);color:var(--lg-t2);letter-spacing:.04em}
+.lg-etiqueta.on{border-color:var(--lg-c,var(--acento));transform:scale(1.06)}
+.lg-controles{position:absolute;left:72px;bottom:56px;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;z-index:6;max-width:440px;opacity:0;animation:lgIn .6s .6s forwards}
+.lg-boton{font:500 18px var(--fuente);color:#05060A;background:var(--acento);border:0;border-radius:999px;padding:13px 22px;cursor:pointer;transition:transform .15s,box-shadow .2s}
+.lg-boton:hover{transform:translateY(-1px);box-shadow:0 0 24px color-mix(in srgb,var(--acento) 45%,transparent)}
+.lg-boton.sec{background:transparent;color:var(--texto);border:1px solid var(--lg-linea)}
+.lg-seg{display:flex;padding:4px;border-radius:999px;background:rgba(243,246,248,.06);border:1px solid var(--lg-linea);position:relative}
+.lg-seg button{position:relative;z-index:1;font:500 17px var(--fuente);color:var(--lg-t2);background:none;border:0;padding:10px 18px;border-radius:999px;cursor:pointer;transition:color .25s}
+.lg-seg button.on{color:#05060A}
+.lg-seg i{position:absolute;top:4px;bottom:4px;border-radius:999px;background:var(--acento);transition:left .45s var(--lg-ease),width .45s var(--lg-ease)}
+.lg-slider{display:flex;flex-direction:column;gap:10px;font:400 12px var(--lg-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--lg-t2);min-width:260px}
+.lg-slider b{font:300 22px var(--fuente);letter-spacing:0;text-transform:none;color:var(--texto)}
+.lg-slider input{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer}
+.lg-slider input::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--acento) var(--p,0%),var(--lg-linea) var(--p,0%))}
+.lg-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-10px;border-radius:50%;background:var(--fondo);border:2px solid var(--acento);box-shadow:0 0 14px color-mix(in srgb,var(--acento) 50%,transparent)}
+.lg-slider input::-moz-range-track{height:2px;background:var(--lg-linea)}
+.lg-slider input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--fondo);border:2px solid var(--acento)}
+.lg-pista{position:absolute;right:40px;bottom:36px;z-index:6;display:flex;align-items:center;gap:10px;font:400 12px var(--lg-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--lg-t3);pointer-events:none;opacity:0;animation:lgIn .6s 1.6s forwards;transition:opacity .6s}
+.lg-pista i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--lg-t3);position:relative}
+.lg-pista i::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--acento);animation:lgLate 1.6s ease-in-out infinite}
 .lg-lt{position:absolute;left:72px;right:72px;display:flex;justify-content:space-between;z-index:4}
-.lg-lt::before{content:"";position:absolute;left:0;right:0;top:11px;height:3px;background:color-mix(in srgb,var(--acento2) 35%,transparent);transform-origin:left;animation:lgW 1.2s forwards}
-.lg-hito{position:relative;flex:1;padding-top:36px;opacity:0;animation:lgIn .6s forwards}
-.lg-hito::before{content:"";position:absolute;top:2px;left:0;width:22px;height:22px;border-radius:50%;background:var(--acento)}
-.lg-hito b{display:block;font-size:30px;color:var(--acento2)}
-.lg-hito span{display:block;margin-top:6px;font-size:22px;max-width:220px;line-height:1.25}
+.lg-lt::before{content:"";position:absolute;left:0;right:0;top:11px;height:1px;background:var(--lg-linea)}
+.lg-lt::after{content:"";position:absolute;left:0;right:0;top:11px;height:2px;background:var(--acento);transform-origin:left;transform:scaleX(0);animation:lgW 1.4s .2s var(--lg-ease) forwards}
+.lg-hito{position:relative;flex:1;padding-top:40px;padding-right:16px;opacity:0;animation:lgIn .6s forwards}
+.lg-hito::before{content:"";position:absolute;top:4px;left:0;width:16px;height:16px;border-radius:50%;background:var(--fondo);border:2px solid var(--acento);z-index:1}
+.lg-hito b{display:block;font:400 15px var(--lg-mono);letter-spacing:.06em;color:var(--acento)}
+.lg-hito span{display:block;margin-top:10px;font-size:22px;font-weight:300;max-width:240px;line-height:1.25}
 @keyframes lgIn{to{opacity:1;transform:none}}
-@keyframes lgW{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes lgW{to{transform:scaleX(1)}}
+@keyframes lgGira{to{transform:rotate(360deg)}}
+@keyframes lgLate{50%{transform:scale(.5);opacity:.4}}
 `;
 document.head.appendChild(estilo);
 
@@ -62,8 +111,14 @@ export function titulo(texto, bajada) {
   if (bloqueTitulo) bloqueTitulo.remove();
   const d = document.createElement("div");
   d.className = "lg-titulo";
+  const k = document.createElement("div");
+  k.className = "lg-k";
+  k.innerHTML = "<i></i>";
+  k.append("generada en vivo · tocala");
+  d.appendChild(k);
   const h = document.createElement("h1");
   h.textContent = texto;
+  if (texto && texto.length > 34) h.style.fontSize = "44px";
   d.appendChild(h);
   if (bajada) {
     const p = document.createElement("p");
@@ -80,23 +135,73 @@ export function nota(texto, { destacado = false } = {}) {
   if (!bloqueTitulo) titulo("");
   const p = document.createElement("p");
   p.textContent = texto;
-  p.style.cssText = `margin-top:18px;font-size:${destacado ? 30 : 24}px;line-height:1.32;color:${
-    destacado ? "var(--acento2)" : "color-mix(in srgb,var(--texto) 78%,transparent)"
-  };opacity:0;transform:translateY(18px);animation:lgIn .6s ${0.4 + bloqueTitulo.children.length * 0.12}s forwards`;
+  p.style.cssText = `margin-top:18px;font-size:${destacado ? 26 : 21}px;line-height:1.35;font-weight:${destacado ? 400 : 300};color:${
+    destacado ? "var(--acento)" : "var(--lg-t2)"
+  };opacity:0;transform:translateY(16px);animation:lgIn .6s ${0.4 + bloqueTitulo.children.length * 0.12}s forwards`;
   bloqueTitulo.appendChild(p);
   return p;
 }
 
+/**
+ * Cifra grande que cuenta hasta su valor, debajo del título.
+ * LG.cifra('70%', 'menos tinta') · devuelve { el, ir(nuevoValor) }.
+ */
+export function cifra(valor, etiquetaTexto = "", { duracion = 1.6 } = {}) {
+  if (!bloqueTitulo) titulo("");
+  const el = document.createElement("div");
+  el.className = "lg-cifra";
+  const e = document.createElement("div");
+  e.className = "lg-cifra-e";
+  e.textContent = etiquetaTexto;
+  bloqueTitulo.append(el, e);
+  const partir = (v) => {
+    const m = String(v).match(/^(\D*?)(-?\d[\d.,]*)(.*)$/);
+    if (!m) return null;
+    let n = m[2];
+    const dec = /,\d{1,2}$/.test(n) ? n.split(",")[1].length : /\.\d{1,2}$/.test(n) && !/,/.test(n) ? n.split(".")[1].length : 0;
+    const num = parseFloat(dec && n.includes(",") ? n.replace(/\./g, "").replace(",", ".") : dec ? n.replace(/,/g, "") : n.replace(/[.,]/g, ""));
+    return { pre: m[1], num, suf: m[3], dec, agrupa: /\d[.,]\d{3}/.test(n) };
+  };
+  let actual = 0;
+  const ir = (v) => {
+    const p = partir(v);
+    if (!p || !isFinite(p.num)) { el.textContent = v; return Promise.resolve(); }
+    const desde = actual;
+    return tween(duracion, (t) => {
+      actual = desde + (p.num - desde) * t;
+      el.textContent = p.pre + actual.toLocaleString("es-AR", { minimumFractionDigits: p.dec, maximumFractionDigits: p.dec, useGrouping: p.agrupa }) + p.suf;
+    }, (t) => 1 - Math.pow(1 - t, 4));
+  };
+  el.textContent = String(valor);
+  setTimeout(() => ir(valor), 350);
+  return { el, ir };
+}
+
+let panelControles = null;
+function panel() {
+  if (!panelControles || !panelControles.isConnected) {
+    panelControles = document.createElement("div");
+    panelControles.className = "lg-controles";
+    raiz().appendChild(panelControles);
+  }
+  return panelControles;
+}
+
+/**
+ * Controles abajo a la izquierda. Tipos:
+ *  { tipo: 'boton', etiqueta, alClick, secundario? }
+ *  { tipo: 'slider', etiqueta, min, max, valor, paso?, unidad?, alCambiar }
+ *  { tipo: 'opciones', opciones: ['A','B'], alElegir(i) }
+ */
 export function controles(items = []) {
-  const panel = document.createElement("div");
-  panel.className = "lg-controles";
+  const p = panel();
   for (const it of items) {
     if (it.tipo === "boton") {
       const b = document.createElement("button");
-      b.className = "lg-boton";
+      b.className = "lg-boton" + (it.secundario ? " sec" : "");
       b.textContent = it.etiqueta;
       b.addEventListener("click", () => it.alClick?.());
-      panel.appendChild(b);
+      p.appendChild(b);
     } else if (it.tipo === "slider") {
       const l = document.createElement("label");
       l.className = "lg-slider";
@@ -107,15 +212,80 @@ export function controles(items = []) {
       i.max = it.max ?? 100;
       i.step = it.paso ?? "any";
       i.value = it.valor ?? i.min;
-      const pintar = () => (t.textContent = `${it.etiqueta}: ${Math.round(+i.value * 10) / 10}`);
+      const pintar = () => {
+        const v = Math.round(+i.value * 10) / 10;
+        t.innerHTML = "";
+        t.append(it.etiqueta + " ");
+        const b = document.createElement("b");
+        b.textContent = `${v.toLocaleString("es-AR")}${it.unidad ?? ""}`;
+        t.append(b);
+        i.style.setProperty("--p", `${((+i.value - +i.min) / (+i.max - +i.min || 1)) * 100}%`);
+      };
       pintar();
       i.addEventListener("input", () => { pintar(); it.alCambiar?.(+i.value); });
       l.append(t, i);
-      panel.appendChild(l);
+      p.appendChild(l);
+    } else if (it.tipo === "opciones") {
+      p.appendChild(segmentado(it.opciones ?? [], (k) => it.alElegir?.(k)).el);
     }
   }
-  raiz().appendChild(panel);
-  return panel;
+  return p;
+}
+
+function segmentado(opciones, alElegir, inicial = 0) {
+  const s = document.createElement("div");
+  s.className = "lg-seg";
+  const marca = document.createElement("i");
+  s.appendChild(marca);
+  const botones = opciones.map((o, k) => {
+    const b = document.createElement("button");
+    b.textContent = o;
+    b.addEventListener("click", () => elegir(k, true));
+    s.appendChild(b);
+    return b;
+  });
+  const elegir = (k, avisa) => {
+    botones.forEach((b, j) => b.classList.toggle("on", j === k));
+    requestAnimationFrame(() => {
+      marca.style.left = botones[k].offsetLeft + "px";
+      marca.style.width = botones[k].offsetWidth + "px";
+    });
+    if (avisa) alElegir(k);
+  };
+  setTimeout(() => elegir(inicial, false), 30);
+  return { el: s, elegir };
+}
+
+/**
+ * Estados que se tocan: un selector segmentado que anima de un estado al otro.
+ * LG.conmutador(['Antes', 'Después'], (p) => { ... })  // p va de 0 a n-1, continuo
+ * Devuelve { ir(i) }. Con auto: true (por defecto) recorre los estados solo hasta que alguien toca.
+ */
+export function conmutador(estados, fn, { duracion = 1.1, auto = true, pausa = 2.6 } = {}) {
+  let p = 0;
+  let manual = false;
+  let anim = 0;
+  const mover = (k) => {
+    const desde = p;
+    const id = ++anim;
+    return tween(duracion, (t) => { if (id === anim) { p = desde + (k - desde) * t; fn(p); } });
+  };
+  const seg = segmentado(estados, (k) => { manual = true; mover(k); });
+  panel().appendChild(seg.el);
+  fn(0);
+  if (auto) {
+    (async () => {
+      let k = 0;
+      await espera(1.8);
+      while (!manual) {
+        k = (k + 1) % estados.length;
+        seg.elegir(k, false);
+        await mover(k);
+        await espera(pausa);
+      }
+    })();
+  }
+  return { ir: (k) => { manual = true; seg.elegir(k, false); return mover(k); }, get valor() { return p; } };
 }
 
 export function lineaDeTiempo(hitos = [], { zona = "abajo" } = {}) {
@@ -138,6 +308,7 @@ export function lineaDeTiempo(hitos = [], { zona = "abajo" } = {}) {
 }
 
 const suave = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+export const espera = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
 export function tween(duracion, fn, ease = suave) {
   return new Promise((resolve) => {
@@ -153,8 +324,15 @@ export function tween(duracion, fn, ease = suave) {
 }
 
 /* ---------------- 3D ---------------- */
-export function escena3d({ zona = "derecha", camara = [0, 1, 6], objetivo = [0, 0, 0], autoRotar = true } = {}) {
+
+/**
+ * Escena armada: luz de estudio Ácido, niebla, entrada de cámara, órbita con
+ * inercia, encuadre automático y pista «arrastrá para girar».
+ * Opciones: zona 'derecha' | 'completa', camara, objetivo, autoRotar, piso (grilla), entrada.
+ */
+export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0, 0, 0], autoRotar = true, piso = false, entrada = true, pista = true } = {}) {
   const cont = document.createElement("div");
+  cont.className = "lg-escena";
   cont.style.cssText =
     zona === "completa"
       ? "position:absolute;inset:0"
@@ -168,6 +346,9 @@ export function escena3d({ zona = "derecha", camara = [0, 1, 6], objetivo = [0, 
   renderer.setSize(ancho, alto);
   renderer.localClippingEnabled = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.domElement.style.cssText = "display:block;touch-action:none;cursor:grab";
   cont.appendChild(renderer.domElement);
 
   const etiquetas = new CSS2DRenderer();
@@ -176,29 +357,65 @@ export function escena3d({ zona = "derecha", camara = [0, 1, 6], objetivo = [0, 
   cont.appendChild(etiquetas.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, ancho / alto, 0.05, 200);
+  scene.fog = new THREE.Fog(colores.fondo, 12, 40);
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.55;
+    pmrem.dispose();
+  } catch {}
+
+  const camera = new THREE.PerspectiveCamera(38, ancho / alto, 0.05, 200);
   camera.position.set(...camara);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, colores.fondo, 1.1));
-  const luz = new THREE.DirectionalLight(0xffffff, 2.2);
-  luz.position.set(4, 6, 5);
-  scene.add(luz);
-  const relleno = new THREE.PointLight(colores.acento, 18, 30);
-  relleno.position.set(-4, -2, 3);
+  scene.add(new THREE.HemisphereLight(0xe8f4ff, colores.hondo, 0.9));
+  const llave = new THREE.DirectionalLight(0xffffff, 2.4);
+  llave.position.set(4, 7, 5);
+  scene.add(llave);
+  const contra = new THREE.DirectionalLight(colores.cian, 2.2);
+  contra.position.set(-5, 2, -5);
+  scene.add(contra);
+  const relleno = new THREE.PointLight(colores.menta, 14, 30);
+  relleno.position.set(-4, -2, 4);
   scene.add(relleno);
+
+  let grilla = null;
+  if (piso) {
+    grilla = new THREE.PolarGridHelper(4, 12, 6, 64, colores.texto3, colores.texto3);
+    grilla.material.transparent = true;
+    grilla.material.opacity = 0.18;
+    grilla.userData.lgDecorado = true;
+    scene.add(grilla);
+  }
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(...objetivo);
   controls.enableDamping = true;
+  controls.dampingFactor = 0.07;
+  controls.enablePan = false;
   controls.autoRotate = autoRotar;
-  controls.autoRotateSpeed = 1.2;
-  controls.addEventListener("start", () => (controls.autoRotate = false));
+  controls.autoRotateSpeed = 0.9;
+  let pistaEl = null;
+  if (pista) {
+    pistaEl = document.createElement("div");
+    pistaEl.className = "lg-pista";
+    pistaEl.innerHTML = "<i></i>";
+    pistaEl.append("arrastrá para girar");
+    raiz().appendChild(pistaEl);
+  }
+  controls.addEventListener("start", () => {
+    controls.autoRotate = false;
+    renderer.domElement.style.cursor = "grabbing";
+    if (pistaEl) pistaEl.style.opacity = "0";
+  });
+  controls.addEventListener("end", () => (renderer.domElement.style.cursor = "grab"));
 
   // Encuadre automático: la cámara se acomoda para que el modelo entre completo.
-  const encuadrar = (margen = 1.25) => {
+  let entradaAnim = null;
+  const encuadrar = (margen = 1.2, animar = false) => {
     const caja = new THREE.Box3();
     scene.traverse((o) => {
-      if (o.isMesh && o.visible && o.geometry) caja.expandByObject(o);
+      if ((o.isMesh || o.isPoints || o.isLine) && o.visible && o.geometry && !o.userData.lgDecorado && !o.parent?.userData?.lgDecorado) caja.expandByObject(o);
     });
     if (caja.isEmpty()) return;
     const esfera = caja.getBoundingSphere(new THREE.Sphere());
@@ -208,9 +425,22 @@ export function escena3d({ zona = "derecha", camara = [0, 1, 6], objetivo = [0, 
     const dir = camera.position.clone().sub(controls.target).normalize();
     if (dir.lengthSq() < 1e-6) dir.set(0, 0.2, 1).normalize();
     controls.target.copy(esfera.center);
-    camera.position.copy(esfera.center).add(dir.multiplyScalar(dist));
+    const final = esfera.center.clone().add(dir.clone().multiplyScalar(dist));
     camera.near = Math.max(0.01, dist / 100);
     camera.far = dist * 20;
+    scene.fog.near = dist * 1.2;
+    scene.fog.far = dist * 4;
+    if (grilla) {
+      grilla.position.set(esfera.center.x, caja.min.y - esfera.radius * 0.08, esfera.center.z);
+      grilla.scale.setScalar(esfera.radius / 3);
+    }
+    if (animar) {
+      // Entrada de cámara: viene de más lejos y un poco de costado.
+      const desde = esfera.center.clone().add(dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.5).multiplyScalar(dist * 1.6));
+      desde.y += esfera.radius * 0.6;
+      entradaAnim = { desde, hasta: final, t0: performance.now(), dur: 1700 };
+      camera.position.copy(desde);
+    } else camera.position.copy(final);
     camera.updateProjectionMatrix();
   };
 
@@ -218,50 +448,223 @@ export function escena3d({ zona = "derecha", camara = [0, 1, 6], objetivo = [0, 
   const reloj = new THREE.Clock();
   let primero = true;
   let cuadros = 0;
+  let errorAvisado = false;
   renderer.setAnimationLoop(() => {
-    if (++cuadros === 2) encuadrar();
-    const dt = reloj.getDelta();
+    if (++cuadros === 2) encuadrar(1.2, entrada);
+    const dt = Math.min(reloj.getDelta(), 0.05);
     const t = reloj.elapsedTime;
-    for (const fn of callbacks) {
-      try { fn(t, dt); } catch (e) { avisar("error", String(e?.message ?? e)); }
+    if (entradaAnim) {
+      const p = Math.min(1, (performance.now() - entradaAnim.t0) / entradaAnim.dur);
+      const e = 1 - Math.pow(1 - p, 3);
+      camera.position.lerpVectors(entradaAnim.desde, entradaAnim.hasta, e);
+      if (p >= 1) entradaAnim = null;
     }
-    controls.update();
+    for (const fn of callbacks) {
+      try { fn(t, dt); } catch (e) { if (!errorAvisado) { errorAvisado = true; avisar("error", String(e?.message ?? e)); } }
+    }
+    if (!entradaAnim) controls.update();
+    else camera.lookAt(controls.target);
     renderer.render(scene, camera);
     etiquetas.render(scene, camera);
     if (primero) { primero = false; listo(); }
   });
 
-  return {
+  /* Tocar objetos: hover ilumina, click/tap dispara. */
+  const tocables = [];
+  const ray = new THREE.Raycaster();
+  const puntero = new THREE.Vector2();
+  let encima = null;
+  let bajo = null;
+  const buscar = (ev) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    puntero.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(puntero, camera);
+    const hits = ray.intersectObjects(tocables.map((x) => x.obj), true);
+    if (!hits.length) return null;
+    let o = hits[0].object;
+    while (o && !tocables.find((x) => x.obj === o)) o = o.parent;
+    return tocables.find((x) => x.obj === o) ?? null;
+  };
+  const brillar = (item, on) => {
+    item?.obj.traverse((m) => {
+      if (m.isMesh && m.material?.emissive) {
+        m.material.emissive.copy(on ? color(item.color) : new THREE.Color(0));
+        m.material.emissiveIntensity = on ? 0.35 : 0;
+      }
+    });
+    item?.etiqueta?.element.classList.toggle("on", !!on);
+  };
+  renderer.domElement.addEventListener("pointermove", (ev) => {
+    if (!tocables.length) return;
+    const it = buscar(ev);
+    if (it !== encima) { brillar(encima, false); brillar(it, true); encima = it; }
+    renderer.domElement.style.cursor = it ? "pointer" : "grab";
+  });
+  renderer.domElement.addEventListener("pointerdown", (ev) => { bajo = { x: ev.clientX, y: ev.clientY }; });
+  renderer.domElement.addEventListener("pointerup", (ev) => {
+    if (!bajo || Math.hypot(ev.clientX - bajo.x, ev.clientY - bajo.y) > 6) return;
+    const it = buscar(ev);
+    if (it) { controls.autoRotate = false; it.fn(it.obj); }
+  });
+
+  const esc = {
     THREE, scene, camera, renderer, controls, encuadrar,
     agregar: (...objs) => { scene.add(...objs); return objs[0]; },
     cada: (fn) => { callbacks.push(fn); },
+    /** esc.tocar(objeto, (obj) => {...}, { color: 'lima' }): al pasar se ilumina; al tocar llama a fn. */
+    tocar: (obj, fn, { color: c = "acento" } = {}) => {
+      obj.traverse((m) => { if (m.isMesh && m.material && !Array.isArray(m.material)) m.material = m.material.clone(); });
+      const etq = obj.children.find((h) => h.isCSS2DObject);
+      tocables.push({ obj, fn, color: c, etiqueta: etq });
+      return obj;
+    },
+    /** Gira la cámara alrededor del objetivo hasta un ángulo (radianes), animado. */
+    orbitar: (angulo, duracion = 1.4) => {
+      controls.autoRotate = false;
+      const off = camera.position.clone().sub(controls.target);
+      const r = Math.hypot(off.x, off.z);
+      const a0 = Math.atan2(off.x, off.z);
+      return tween(duracion, (p) => {
+        const a = a0 + (angulo - a0) * p;
+        camera.position.set(controls.target.x + Math.sin(a) * r, camera.position.y, controls.target.z + Math.cos(a) * r);
+      });
+    },
   };
+  return esc;
 }
 
+/** Material sólido Ácido (MeshPhysicalMaterial con un poco de laca). */
 export function material(c = "acento", opciones = {}) {
-  return new THREE.MeshStandardMaterial({
+  return new THREE.MeshPhysicalMaterial({
     color: color(c),
-    roughness: 0.45,
-    metalness: 0.08,
+    roughness: 0.38,
+    metalness: 0.05,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.4,
     side: THREE.DoubleSide,
     ...opciones,
   });
 }
 
-export function etiqueta(objeto, texto, offset = [0, 0.5, 0]) {
+/** Cristal: translúcido, frío, deja ver lo de adentro (sin pasada extra de render). */
+export function vidrio(c = "texto", opciones = {}) {
+  return new THREE.MeshPhysicalMaterial({
+    color: color(c),
+    roughness: 0.12,
+    metalness: 0,
+    clearcoat: 1,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    ...opciones,
+  });
+}
+
+/** Luz propia: no depende de la iluminación (energía, señal, flujo). */
+export function brillo(c = "acento", opciones = {}) {
+  return new THREE.MeshBasicMaterial({ color: color(c), toneMapped: false, ...opciones });
+}
+
+/** Contorno técnico (aristas) sobre cada malla del objeto. */
+export function contorno(objeto, c = "texto", opacidad = 0.35) {
+  const mat = new THREE.LineBasicMaterial({ color: color(c), transparent: true, opacity: opacidad });
+  const mallas = [];
+  objeto.traverse((o) => { if (o.isMesh && o.geometry) mallas.push(o); });
+  for (const o of mallas) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), mat));
+  return objeto;
+}
+
+const FORMAS = {
+  caja: ([x = 1, y = 1, z = 1]) => new THREE.BoxGeometry(x, y, z, 1, 1, 1),
+  esfera: ([r = 0.5]) => new THREE.SphereGeometry(r, 48, 32),
+  cilindro: ([r = 0.5, h = 1]) => new THREE.CylinderGeometry(r, r, h, 48),
+  cono: ([r = 0.5, h = 1]) => new THREE.ConeGeometry(r, h, 48),
+  capsula: ([r = 0.3, h = 1]) => new THREE.CapsuleGeometry(r, h, 8, 24),
+  toro: ([r = 0.6, t = 0.12]) => new THREE.TorusGeometry(r, t, 24, 96),
+  anillo: ([r = 0.6, t = 0.03]) => new THREE.TorusGeometry(r, t, 12, 128),
+  placa: ([x = 2, z = 1.4, y = 0.06]) => new THREE.BoxGeometry(x, y, z),
+  icosaedro: ([r = 0.6]) => new THREE.IcosahedronGeometry(r, 0),
+};
+
+/**
+ * Pieza rápida: LG.pieza('caja', { tam: [2, 0.1, 1.4], color: 'lima', pos: [0, 0, 0], rot: [0, 0, 0], vidrio: false, borde: false })
+ * Formas: caja, esfera, cilindro, cono, capsula, toro, anillo, placa, icosaedro.
+ */
+export function pieza(forma = "caja", { tam = [], color: c = "acento", pos = [0, 0, 0], rot = [0, 0, 0], vidrio: esVidrio = false, borde = false, mat } = {}) {
+  const geo = (FORMAS[forma] ?? FORMAS.caja)(Array.isArray(tam) ? tam : [tam]);
+  const m = new THREE.Mesh(geo, mat ?? (esVidrio ? vidrio(c) : material(c)));
+  m.position.set(...pos);
+  m.rotation.set(...rot);
+  if (borde || esVidrio) contorno(m, esVidrio ? c : "texto", esVidrio ? 0.6 : 0.3);
+  return m;
+}
+
+export function etiqueta(objeto, texto, offset = [0, 0.5, 0], { color: c, detalle } = {}) {
   const d = document.createElement("div");
   d.className = "lg-etiqueta";
-  d.textContent = texto;
+  d.appendChild(document.createTextNode(texto ?? ""));
+  if (detalle) {
+    const s = document.createElement("small");
+    s.textContent = detalle;
+    d.appendChild(s);
+  }
+  if (c) d.style.setProperty("--lg-c", css(c));
   const e = new CSS2DObject(d);
   e.position.set(...offset);
   objeto.add(e);
   return e;
 }
 
+/**
+ * Capas apiladas (cómo se compone algo: film, tinta, adhesivo, tela…).
+ * LG.capas([{ nombre: 'Film PET', color: 'texto', alto: 0.06, vidrio: true }, ...], { ancho: 2.4, fondo: 1.6 })
+ * Devuelve un Group cuyas hijas son las capas (de abajo hacia arriba): sirve directo con LG.explotar.
+ */
+export function capas(lista = [], { ancho = 2.4, fondo = 1.6, separacion = 0.02, etiquetas: conEtiquetas = true } = {}) {
+  const g = new THREE.Group();
+  let y = 0;
+  const altos = lista.map((c) => c.alto ?? 0.12);
+  const total = altos.reduce((a, b) => a + b, 0) + separacion * (lista.length - 1);
+  lista.forEach((c, i) => {
+    const h = altos[i];
+    const m = pieza("caja", { tam: [ancho, h, fondo], color: c.color ?? ["acento", "acento2", "cian", "texto"][i % 4], vidrio: c.vidrio, borde: true });
+    m.position.y = y + h / 2 - total / 2;
+    y += h + separacion;
+    // Etiquetas en una columna pareja aunque las capas sean finas (no se enciman).
+    const yEtq = (i - (lista.length - 1) / 2) * 0.34 - m.position.y;
+    if (conEtiquetas && c.nombre) {
+      m.userData.etq = etiqueta(m, c.nombre, [ancho / 2 + 0.35, yEtq, fondo / 2], { color: c.color, detalle: c.detalle });
+      m.userData.etqY = yEtq;
+    }
+    m.name = c.nombre ?? `capa${i}`;
+    g.add(m);
+  });
+  return g;
+}
+
+/** Polvo flotante alrededor del modelo: da vida y profundidad. */
+export function particulas(esc, { cantidad = 400, radio = 3.5, color: c = "acento2", tam = 0.03, velocidad = 0.06 } = {}) {
+  const pos = new Float32Array(cantidad * 3);
+  for (let i = 0; i < cantidad; i++) {
+    const r = radio * Math.cbrt(Math.random());
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.7, r * Math.sin(ph) * Math.sin(th)], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: color(c), size: tam, transparent: true, opacity: 0.7, depthWrite: false, sizeAttenuation: true }));
+  pts.userData.lgDecorado = true;
+  esc.cada((t, dt) => { pts.rotation.y += dt * velocidad; pts.position.y = Math.sin(t * 0.4) * 0.05; });
+  esc.agregar(pts);
+  return pts;
+}
+
 export function explotar(grupo, { factor = 1.8, duracion = 1.4, auto = true } = {}) {
   const centro = new THREE.Box3().setFromObject(grupo).getCenter(new THREE.Vector3());
   grupo.worldToLocal(centro);
-  const piezas = grupo.children.map((h) => {
+  const piezas = grupo.children.filter((h) => !h.isCSS2DObject).map((h) => {
     const base = h.position.clone();
     let dir = base.clone().sub(centro);
     if (dir.lengthSq() < 1e-6) dir = new THREE.Vector3(0, 1, 0).multiplyScalar(0.3);
@@ -269,22 +672,32 @@ export function explotar(grupo, { factor = 1.8, duracion = 1.4, auto = true } = 
   });
   let abierto = 0;
   let manual = false;
+  let anim = 0;
+  const mover = () => {
+    for (const { h, base, destino } of piezas) {
+      h.position.lerpVectors(base, destino, abierto);
+      // Etiquetas de LG.capas: en columna con todo armado, pegadas a su capa al abrir.
+      if (h.userData.etq) h.userData.etq.position.y = h.userData.etqY * (1 - abierto);
+    }
+  };
   const ir = (a) => {
     const desde = abierto;
+    const id = ++anim;
     return tween(duracion, (p) => {
+      if (id !== anim) return;
       abierto = desde + (a - desde) * p;
-      for (const { h, base, destino } of piezas) h.position.lerpVectors(base, destino, abierto);
+      mover();
     });
   };
   if (auto) {
     (async () => {
-      await new Promise((r) => setTimeout(r, 1200));
+      await espera(1.6);
       while (!manual) {
         await ir(1);
-        await new Promise((r) => setTimeout(r, 1800));
+        await espera(2.2);
         if (manual) break;
         await ir(0);
-        await new Promise((r) => setTimeout(r, 1500));
+        await espera(1.6);
       }
     })();
   }
@@ -292,6 +705,8 @@ export function explotar(grupo, { factor = 1.8, duracion = 1.4, auto = true } = 
     abrir: () => { manual = true; return ir(1); },
     cerrar: () => { manual = true; return ir(0); },
     alternar: () => { manual = true; return ir(abierto > 0.5 ? 0 : 1); },
+    /** Apertura directa 0..1 (para un slider). */
+    fijar: (v) => { manual = true; anim++; abierto = v; mover(); },
   };
 }
 
@@ -314,32 +729,36 @@ export function cortar(esc, objeto, { eje = "x", duracion = 2.2, auto = true } =
 }
 
 export function flujo(esc, puntos, { color: c = "acento2", cantidad = 40, velocidad = 0.2, grosor = 0.05, tubo = true } = {}) {
-  const curva = new THREE.CatmullRomCurve3(puntos.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p))));
+  const curvaF = new THREE.CatmullRomCurve3(puntos.map((p) => (p.isVector3 ? p : new THREE.Vector3(...p))));
   const grupo = new THREE.Group();
   if (tubo) {
     const t = new THREE.Mesh(
-      new THREE.TubeGeometry(curva, 120, grosor * 1.6, 12, false),
-      material(c, { transparent: true, opacity: 0.18 }),
+      new THREE.TubeGeometry(curvaF, 120, grosor * 1.4, 12, false),
+      vidrio(c, { opacity: 0.14 }),
     );
     grupo.add(t);
   }
   const geo = new THREE.SphereGeometry(grosor, 10, 10);
-  const mat = new THREE.MeshBasicMaterial({ color: color(c) });
+  const mat = brillo(c);
   const bolitas = new THREE.InstancedMesh(geo, mat, cantidad);
   grupo.add(bolitas);
   const m = new THREE.Matrix4();
+  const v = new THREE.Vector3();
   esc.cada((t) => {
     for (let i = 0; i < cantidad; i++) {
       const u = (i / cantidad + t * velocidad) % 1;
-      m.setPosition(curva.getPointAt(u));
+      curvaF.getPointAt(u, v);
+      const s = 0.6 + 0.4 * Math.sin(u * Math.PI);
+      m.makeScale(s, s, s).setPosition(v);
       bolitas.setMatrixAt(i, m);
     }
     bolitas.instanceMatrix.needsUpdate = true;
   });
   esc.agregar(grupo);
   // Devuelve el Group (con .curva) para que agregarlo de nuevo no rompa nada.
-  grupo.curva = curva;
+  grupo.curva = curvaF;
   grupo.grupo = grupo;
+  grupo.velocidad = (x) => { velocidad = x; };
   return grupo;
 }
 
@@ -348,8 +767,134 @@ export function curva(puntos) {
 }
 
 export function tubo(puntos, radio = 0.1, c = "acento2", opciones = {}) {
-  const m = new THREE.Mesh(new THREE.TubeGeometry(curva(puntos), 96, radio, 16, false), material(c, opciones));
-  return m;
+  return new THREE.Mesh(new THREE.TubeGeometry(curva(puntos), 96, radio, 16, false), material(c, opciones));
+}
+
+const TAM_CHICO = { caja: [0.42, 0.42, 0.42], placa: [0.6, 0.45, 0.06], cilindro: [0.2, 0.5], cono: [0.26, 0.5], capsula: [0.15, 0.3], toro: [0.22, 0.07], anillo: [0.26, 0.03], esfera: [0.26], icosaedro: [0.28] };
+
+/**
+ * Proceso en pasos, en 3D: estaciones en fila unidas por un flujo de partículas.
+ * El paso activo se enciende y recorre solo; el público lo toca o usa ◀ ▶.
+ * LG.pasos(esc, ['Imprimir', 'Empolvar', 'Curar', 'Prensar'], { alCambiar: (i) => {} })
+ * Devuelve { grupo, estaciones, ir(i) }.
+ */
+export function pasos(esc, nombres = [], { alCambiar, controles: conControles = true, auto = true, separacion = 1.5, formas } = {}) {
+  const n = nombres.length;
+  const grupo = new THREE.Group();
+  const x0 = (-(n - 1) * separacion) / 2;
+  const camino = [];
+  const estaciones = nombres.map((nombre, i) => {
+    const e = new THREE.Group();
+    const x = x0 + i * separacion;
+    const z = Math.sin(i * 1.3) * 0.25;
+    e.position.set(x, 0, z);
+    const base = pieza("cilindro", { tam: [0.46, 0.08], color: "hondo", borde: true });
+    const forma = formas?.[i] ?? "icosaedro";
+    const nucleo = pieza(forma, { tam: TAM_CHICO[forma] ?? [0.26], color: "texto3", pos: [0, 0.42, 0] });
+    const aro = pieza("anillo", { tam: [0.42, 0.012], mat: brillo("acento"), rot: [Math.PI / 2, 0, 0], pos: [0, 0.05, 0] });
+    aro.visible = false;
+    e.add(base, nucleo, aro);
+    e.userData = { nucleo, aro };
+    etiqueta(e, nombre, [0, 0.95, 0], { detalle: String(i + 1).padStart(2, "0") });
+    camino.push([x, 0.42, z]);
+    grupo.add(e);
+    return e;
+  });
+  esc.agregar(grupo);
+  if (n > 1) flujo(esc, camino, { cantidad: 14 * n, velocidad: 0.08, grosor: 0.035 });
+  let activo = -1;
+  let manual = false;
+  const ir = (i) => {
+    activo = ((i % n) + n) % n;
+    estaciones.forEach((e, k) => {
+      const on = k === activo;
+      e.userData.aro.visible = on;
+      e.userData.nucleo.material.color.copy(color(on ? "acento" : k < activo ? "acento2" : "texto3"));
+      e.children.find((h) => h.isCSS2DObject)?.element.classList.toggle("on", on);
+    });
+    alCambiar?.(activo);
+  };
+  esc.cada((t) => {
+    estaciones.forEach((e, k) => {
+      e.userData.nucleo.rotation.y = t * (k === activo ? 1.6 : 0.3);
+      const s = k === activo ? 1.25 + Math.sin(t * 4) * 0.05 : 1;
+      e.userData.nucleo.scale.setScalar(s);
+    });
+  });
+  estaciones.forEach((e, k) => esc.tocar(e, () => { manual = true; ir(k); }));
+  ir(0);
+  if (conControles) {
+    controles([
+      { tipo: "boton", etiqueta: "◀", secundario: true, alClick: () => { manual = true; ir(activo - 1); } },
+      { tipo: "boton", etiqueta: "Siguiente paso ▶", alClick: () => { manual = true; ir(activo + 1); } },
+    ]);
+  }
+  if (auto) (async () => { await espera(2.2); while (!manual) { ir(activo + 1); await espera(2.2); } })();
+  return { grupo, estaciones, ir, get activo() { return activo; } };
+}
+
+/**
+ * Barras 3D que crecen (comparación o dato). LG.barras(esc, [{ etiqueta: 'DTF', valor: 30, color: 'acento' }, ...], { unidad: ' s' })
+ * Devuelve { grupo, fijar(i, valor) } para conectarlo a un slider.
+ */
+export function barras(esc, items = [], { unidad = "", alto = 2.4, separacion = 1.1 } = {}) {
+  const grupo = new THREE.Group();
+  const maximo = Math.max(...items.map((i) => Math.abs(+i.valor) || 0), 1e-6);
+  const x0 = (-(items.length - 1) * separacion) / 2;
+  const cols = items.map((it, i) => {
+    const c = it.color ?? ["acento", "cian", "acento2", "texto"][i % 4];
+    const g = new THREE.Group();
+    g.position.x = x0 + i * separacion;
+    const geo = new THREE.BoxGeometry(0.62, 1, 0.62);
+    geo.translate(0, 0.5, 0);
+    const b = contorno(new THREE.Mesh(geo, material(c)), "texto", 0.3);
+    b.scale.y = 0.001;
+    const sombra = pieza("placa", { tam: [0.86, 0.86, 0.01], mat: vidrio("texto", { opacity: 0.08 }) });
+    g.add(sombra, b);
+    const tope = new THREE.Object3D();
+    g.add(tope);
+    const etq = etiqueta(tope, "", [0, 0.25, 0], { color: c });
+    etiqueta(g, it.etiqueta, [0, -0.32, 0.4], { color: c });
+    grupo.add(g);
+    return { b, tope, etq, valor: 0 };
+  });
+  esc.agregar(grupo);
+  const fijar = (i, v) => {
+    const col = cols[i];
+    if (!col) return;
+    col.valor = v;
+    const h = Math.max(0.001, (Math.abs(v) / maximo) * alto);
+    col.b.scale.y = h;
+    col.tope.position.y = h;
+    col.etq.element.firstChild.textContent = `${Math.round(v * 10) / 10}`.replace(".", ",") + unidad;
+  };
+  items.forEach((it, i) => fijar(i, 0));
+  setTimeout(() => tween(1.6, (p) => items.forEach((it, i) => fijar(i, (+it.valor || 0) * p)), (t) => 1 - Math.pow(1 - t, 3)), 700);
+  return { grupo, fijar };
+}
+
+/** Pulso que se expande desde un punto (impacto, calor, señal). Devuelve { disparar() }. */
+export function onda(esc, pos = [0, 0, 0], { color: c = "acento", radio = 1.6, periodo = 2.2, auto = true } = {}) {
+  const anillos = [0, 1, 2].map(() => {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 96), brillo(c, { transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(...pos);
+    m.userData.lgDecorado = true;
+    esc.agregar(m);
+    return m;
+  });
+  let t0 = auto ? 0 : -1e9;
+  let ahora = 0;
+  esc.cada((t) => {
+    ahora = t;
+    anillos.forEach((m, k) => {
+      const f = auto ? ((t - t0) / periodo + k / 3) % 1 : Math.min(1, (t - t0) / periodo - k * 0.15);
+      const v = Math.max(0, f);
+      m.scale.setScalar(0.05 + v * radio);
+      m.material.opacity = v > 0 && v < 1 ? (1 - v) * 0.8 : 0;
+    });
+  });
+  return { disparar: () => { t0 = ahora; } };
 }
 
 export { THREE };

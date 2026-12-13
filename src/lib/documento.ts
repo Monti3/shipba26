@@ -1,26 +1,56 @@
 import type { Brief } from "./brief";
 import type { Slide } from "./lienzo";
 
-/** Tipografía de la marca embebida como data URL (el iframe aislado no puede pedir fuentes). */
-let fuenteDataUrl: string | null = null;
+/** Identidad Ácido (dirección E · Cristal). Reemplaza a la paleta violeta vieja. */
+export const PALETA_ACIDO: Brief["paleta"] = {
+  fondo: "#05060A",
+  texto: "#F3F6F8",
+  acento: "#D4FF3A",
+  acento2: "#2EFFB0",
+};
+
+/** Si llega la paleta violeta vieja (brief guardado antes del cambio), se usa Ácido. */
+function paletaEfectiva(p: Brief["paleta"]): Brief["paleta"] {
+  return !p || /^#8455ff$/i.test(p.acento) ? PALETA_ACIDO : p;
+}
+
+/** Tipografías de la marca embebidas como data URL (el iframe aislado no puede pedir fuentes). */
+const FUENTES = [
+  { familia: "Geologica", url: "/fonts/geologica-latin-wght.woff2", pesos: "100 900" },
+  { familia: "Martian Mono", url: "/fonts/martian-mono-latin-wght.woff2", pesos: "100 800" },
+];
+let fuentesCss: string | null = null;
 let cargando: Promise<void> | null = null;
 
-export function precargarFuente(): Promise<void> {
-  if (fuenteDataUrl) return Promise.resolve();
-  if (cargando) return cargando;
-  cargando = fetch("/fonts/space-grotesk-latin.woff2")
+const aDataUrl = (url: string) =>
+  fetch(url)
     .then((r) => r.blob())
     .then(
       (blob) =>
-        new Promise<void>((resolve) => {
+        new Promise<string>((resolve, reject) => {
           const lector = new FileReader();
-          lector.onload = () => {
-            fuenteDataUrl = String(lector.result);
-            resolve();
-          };
+          lector.onload = () => resolve(String(lector.result));
+          lector.onerror = reject;
           lector.readAsDataURL(blob);
         }),
-    )
+    );
+
+export function precargarFuente(): Promise<void> {
+  if (fuentesCss) return Promise.resolve();
+  if (cargando) return cargando;
+  cargando = Promise.all(
+    FUENTES.map((f) =>
+      aDataUrl(f.url)
+        .then(
+          (d) =>
+            `@font-face{font-family:"${f.familia}";src:url(${d}) format("woff2");font-weight:${f.pesos};font-display:block}`,
+        )
+        .catch(() => ""),
+    ),
+  )
+    .then((css) => {
+      fuentesCss = css.join("");
+    })
     .catch(() => {});
   return cargando;
 }
@@ -35,11 +65,10 @@ const escapar = (s: string) =>
  *
  * Avisa al padre con postMessage: «listo» si renderizó, «error» si algo falló.
  */
-export function documentoSlide(fragmento: string, paleta: Brief["paleta"], token: string): string {
+export function documentoSlide(fragmento: string, paletaBrief: Brief["paleta"], token: string): string {
+  const paleta = paletaEfectiva(paletaBrief);
   const origen = typeof window !== "undefined" ? window.location.origin : "";
-  const fuente = fuenteDataUrl
-    ? `@font-face{font-family:"Space Grotesk";src:url(${fuenteDataUrl}) format("woff2");font-weight:300 700;font-display:block}`
-    : "";
+  const fuente = fuentesCss ?? "";
   const importmap = JSON.stringify({
     imports: {
       three: `${origen}/vendor/three/three.module.js`,
@@ -58,38 +87,52 @@ addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)retur
 </script>
 <script type="importmap">${importmap}</script>
 <style>${fuente}
-:root{--fondo:${paleta.fondo};--texto:${paleta.texto};--acento:${paleta.acento};--acento2:${paleta.acento2};--fuente:"Space Grotesk",ui-sans-serif,system-ui,sans-serif}
+:root{--fondo:${paleta.fondo};--texto:${paleta.texto};--acento:${paleta.acento};--acento2:${paleta.acento2};--cian:#00B2FF;--hondo:#062A4F;--coral:#FF4D6D;--texto2:color-mix(in srgb,var(--texto) 66%,var(--fondo));--texto3:color-mix(in srgb,var(--texto) 42%,var(--fondo));--linea:color-mix(in srgb,var(--texto) 12%,transparent);--fuente:"Geologica",ui-sans-serif,system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1280px;height:720px;overflow:hidden;background:var(--fondo);color:var(--texto);font-family:var(--fuente);-webkit-font-smoothing:antialiased}
+html,body{width:1280px;height:720px;overflow:hidden;background:var(--fondo);color:var(--texto);font-family:var(--fuente);font-weight:300;-webkit-font-smoothing:antialiased}
 #slide{position:relative;width:1280px;height:720px;overflow:hidden}
 </style></head><body><div id="slide">${fragmento}</div></body></html>`;
 }
 
+/** Recorta a una cantidad de caracteres sin cortar palabras. */
+function abreviar(texto: string | undefined, max: number): string {
+  const s = (texto ?? "").replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  const c = s.slice(0, max - 1);
+  const i = c.lastIndexOf(" ");
+  return (i > max * 0.6 ? c.slice(0, i) : c).replace(/[\s,.;:–-]+$/, "") + "…";
+}
+
+const NOMBRE_TIPO: Record<string, string> = { comparacion: "comparación", opinion: "opinión" };
+
 /**
- * Slide base (velocidad 1 de LG-27): sale en el momento con lo que devolvió el
- * director, sin esperar a otra IA. Siempre aparece.
+ * Slide base: placeholder de 1–2 s mientras la IA escribe la slide rica.
+ * Título grande + anillo punteado (= «generado por IA») que gira y un
+ * «generando…» en mono. Sin texto de relleno: la que cuenta es la rica.
  */
 export function htmlBase(s: Slide): string {
-  const puntos = s.puntos
-    .map((p, i) => `<li style="animation-delay:${0.45 + i * 0.12}s">${escapar(p)}</li>`)
-    .join("");
-  const dato = s.dato
-    ? `<div class="d"><b>${escapar(s.dato.valor)}</b><span>${escapar(s.dato.etiqueta)}</span></div>`
-    : "";
+  const titulo = abreviar(s.titulo, 90) || "Idea";
+  const idea = abreviar(s.idea, 150);
+  const kicker = [s.tema, NOMBRE_TIPO[s.tipo] ?? s.tipo].filter(Boolean).map((x) => escapar(abreviar(x, 40))).join(" · ");
+  const tam = titulo.length > 60 ? 64 : titulo.length > 32 ? 80 : 104;
   return `<style>
-.b{position:absolute;inset:0;padding:84px 96px;display:grid;grid-template-columns:${s.dato ? "1.35fr 1fr" : "1fr"};gap:64px;align-content:center}
-.k{font-size:20px;letter-spacing:.2em;text-transform:uppercase;color:var(--acento2);opacity:0;animation:i .5s .05s forwards}
-.t{margin-top:20px;font-size:${s.titulo.length > 28 ? 64 : 80}px;line-height:1.02;font-weight:650;letter-spacing:-.025em;opacity:0;animation:i .6s .15s forwards}
-.x{margin-top:26px;font-size:30px;line-height:1.32;max-width:820px;color:color-mix(in srgb,var(--texto) 78%,transparent);opacity:0;animation:i .6s .3s forwards}
-ul{margin-top:34px;list-style:none;display:grid;gap:14px}
-li{font-size:28px;padding-left:34px;position:relative;opacity:0;animation:i .5s forwards}
-li::before{content:"";position:absolute;left:0;top:.5em;width:16px;height:3px;background:var(--acento)}
-.d{align-self:center;border-left:4px solid var(--acento);padding-left:36px;opacity:0;animation:i .7s .35s forwards}
-.d b{display:block;font-size:132px;line-height:.95;font-weight:700;color:var(--acento2);letter-spacing:-.03em}
-.d span{display:block;margin-top:14px;font-size:26px;line-height:1.3}
-@keyframes i{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.lgb{position:absolute;inset:0;padding:0 96px;display:flex;flex-direction:column;justify-content:center}
+.lgb-k{font:400 14px/1.6 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--texto3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:860px;opacity:0;animation:lgbIn .6s .05s forwards}
+.lgb-t{margin-top:28px;max-width:900px;max-height:${Math.round(tam * 1.04 * 3)}px;overflow:hidden;font-size:${tam}px;line-height:1.04;font-weight:200;letter-spacing:-.035em;opacity:0;animation:lgbIn .8s .12s cubic-bezier(.2,.8,.2,1) forwards}
+.lgb-x{margin-top:28px;max-width:760px;font-size:26px;line-height:1.35;color:var(--texto2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;opacity:0;animation:lgbIn .8s .3s forwards}
+.lgb-a{position:absolute;right:96px;bottom:72px;display:flex;align-items:center;gap:16px;font:400 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--texto2);opacity:0;animation:lgbIn .6s .5s forwards}
+.lgb-a svg{width:44px;height:44px;animation:lgbGira 6s linear infinite}
+.lgb-a .p{animation:lgbLate 1.4s ease-in-out infinite}
+.lgb-l{position:absolute;left:96px;right:96px;bottom:72px;height:1px;background:var(--linea);overflow:hidden;max-width:calc(100% - 192px - 260px)}
+.lgb-l::after{content:"";position:absolute;top:0;bottom:0;width:30%;background:var(--acento);animation:lgbBarre 1.6s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes lgbIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes lgbGira{to{transform:rotate(360deg)}}
+@keyframes lgbLate{50%{opacity:.35}}
+@keyframes lgbBarre{from{left:-30%}to{left:100%}}
 </style>
-<div class="b"><div><div class="k">${escapar(s.tema)} · ${escapar(s.tipo)}</div><div class="t">${escapar(s.titulo)}</div>${s.idea ? `<div class="x">${escapar(s.idea)}</div>` : ""}${puntos ? `<ul>${puntos}</ul>` : ""}</div>${dato}</div>`;
+<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
+<div class="lgb-l"></div>
+<div class="lgb-a"><span class="p">generando</span><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="var(--acento)" stroke-width="1.5" stroke-dasharray="2.5 4" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="var(--acento)"/></svg></div>`;
 }
 
 /** Saca envoltorios que a veces agregan los modelos (```html ... ```, <html>, <body>). */

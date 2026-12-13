@@ -1,0 +1,3538 @@
+{
+  "duration_s": 600.0,
+  "segments": [
+    {
+      "id": 1,
+      "start": 2.0,
+      "end": 8.0,
+      "text": "Buenas tardes a todos, gracias por venir hoy a Ship BA en Buenos Aires.",
+      "words": [
+        {
+          "word": "Buenas",
+          "start": 2.0,
+          "end": 2.6
+        },
+        {
+          "word": "tardes",
+          "start": 2.6,
+          "end": 3.2
+        },
+        {
+          "word": "a",
+          "start": 3.2,
+          "end": 3.371
+        },
+        {
+          "word": "todos,",
+          "start": 3.371,
+          "end": 3.886
+        },
+        {
+          "word": "gracias",
+          "start": 3.886,
+          "end": 4.571
+        },
+        {
+          "word": "por",
+          "start": 4.571,
+          "end": 4.914
+        },
+        {
+          "word": "venir",
+          "start": 4.914,
+          "end": 5.429
+        },
+        {
+          "word": "hoy",
+          "start": 5.429,
+          "end": 5.771
+        },
+        {
+          "word": "a",
+          "start": 5.771,
+          "end": 5.943
+        },
+        {
+          "word": "Ship",
+          "start": 5.943,
+          "end": 6.371
+        },
+        {
+          "word": "BA",
+          "start": 6.371,
+          "end": 6.629
+        },
+        {
+          "word": "en",
+          "start": 6.629,
+          "end": 6.886
+        },
+        {
+          "word": "Buenos",
+          "start": 6.886,
+          "end": 7.486
+        },
+        {
+          "word": "Aires.",
+          "start": 7.486,
+          "end": 8.0
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "start": 9.0,
+      "end": 16.0,
+      "text": "Antes de empezar quiero agradecer a la organización y a todos los equipos que están construyendo.",
+      "words": [
+        {
+          "word": "Antes",
+          "start": 9.0,
+          "end": 9.433
+        },
+        {
+          "word": "de",
+          "start": 9.433,
+          "end": 9.649
+        },
+        {
+          "word": "empezar",
+          "start": 9.649,
+          "end": 10.227
+        },
+        {
+          "word": "quiero",
+          "start": 10.227,
+          "end": 10.732
+        },
+        {
+          "word": "agradecer",
+          "start": 10.732,
+          "end": 11.454
+        },
+        {
+          "word": "a",
+          "start": 11.454,
+          "end": 11.598
+        },
+        {
+          "word": "la",
+          "start": 11.598,
+          "end": 11.814
+        },
+        {
+          "word": "organización",
+          "start": 11.814,
+          "end": 12.753
+        },
+        {
+          "word": "y",
+          "start": 12.753,
+          "end": 12.897
+        },
+        {
+          "word": "a",
+          "start": 12.897,
+          "end": 13.041
+        },
+        {
+          "word": "todos",
+          "start": 13.041,
+          "end": 13.474
+        },
+        {
+          "word": "los",
+          "start": 13.474,
+          "end": 13.763
+        },
+        {
+          "word": "equipos",
+          "start": 13.763,
+          "end": 14.34
+        },
+        {
+          "word": "que",
+          "start": 14.34,
+          "end": 14.629
+        },
+        {
+          "word": "están",
+          "start": 14.629,
+          "end": 15.062
+        },
+        {
+          "word": "construyendo.",
+          "start": 15.062,
+          "end": 16.0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "start": 17.5,
+      "end": 25.0,
+      "text": "Hoy vamos a hablar de cómo construir productos de inteligencia artificial que realmente sirvan.",
+      "words": [
+        {
+          "word": "Hoy",
+          "start": 17.5,
+          "end": 17.816
+        },
+        {
+          "word": "vamos",
+          "start": 17.816,
+          "end": 18.289
+        },
+        {
+          "word": "a",
+          "start": 18.289,
+          "end": 18.447
+        },
+        {
+          "word": "hablar",
+          "start": 18.447,
+          "end": 19.0
+        },
+        {
+          "word": "de",
+          "start": 19.0,
+          "end": 19.237
+        },
+        {
+          "word": "cómo",
+          "start": 19.237,
+          "end": 19.632
+        },
+        {
+          "word": "construir",
+          "start": 19.632,
+          "end": 20.421
+        },
+        {
+          "word": "productos",
+          "start": 20.421,
+          "end": 21.211
+        },
+        {
+          "word": "de",
+          "start": 21.211,
+          "end": 21.447
+        },
+        {
+          "word": "inteligencia",
+          "start": 21.447,
+          "end": 22.474
+        },
+        {
+          "word": "artificial",
+          "start": 22.474,
+          "end": 23.342
+        },
+        {
+          "word": "que",
+          "start": 23.342,
+          "end": 23.658
+        },
+        {
+          "word": "realmente",
+          "start": 23.658,
+          "end": 24.447
+        },
+        {
+          "word": "sirvan.",
+          "start": 24.447,
+          "end": 25.0
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "start": 26.0,
+      "end": 34.0,
+      "text": "Muchos equipos arrancan eligiendo el modelo más grande antes de entender al usuario.",
+      "words": [
+        {
+          "word": "Muchos",
+          "start": 26.0,
+          "end": 26.667
+        },
+        {
+          "word": "equipos",
+          "start": 26.667,
+          "end": 27.429
+        },
+        {
+          "word": "arrancan",
+          "start": 27.429,
+          "end": 28.286
+        },
+        {
+          "word": "eligiendo",
+          "start": 28.286,
+          "end": 29.238
+        },
+        {
+          "word": "el",
+          "start": 29.238,
+          "end": 29.524
+        },
+        {
+          "word": "modelo",
+          "start": 29.524,
+          "end": 30.19
+        },
+        {
+          "word": "más",
+          "start": 30.19,
+          "end": 30.571
+        },
+        {
+          "word": "grande",
+          "start": 30.571,
+          "end": 31.238
+        },
+        {
+          "word": "antes",
+          "start": 31.238,
+          "end": 31.81
+        },
+        {
+          "word": "de",
+          "start": 31.81,
+          "end": 32.095
+        },
+        {
+          "word": "entender",
+          "start": 32.095,
+          "end": 32.952
+        },
+        {
+          "word": "al",
+          "start": 32.952,
+          "end": 33.238
+        },
+        {
+          "word": "usuario.",
+          "start": 33.238,
+          "end": 34.0
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "start": 36.0,
+      "end": 41.5,
+      "text": "¿Sabían que el 90% de los proyectos de IA fracasan por un solo error?",
+      "words": [
+        {
+          "word": "¿Sabían",
+          "start": 36.0,
+          "end": 36.575
+        },
+        {
+          "word": "que",
+          "start": 36.575,
+          "end": 36.903
+        },
+        {
+          "word": "el",
+          "start": 36.903,
+          "end": 37.149
+        },
+        {
+          "word": "90%",
+          "start": 37.149,
+          "end": 37.396
+        },
+        {
+          "word": "de",
+          "start": 37.396,
+          "end": 37.642
+        },
+        {
+          "word": "los",
+          "start": 37.642,
+          "end": 37.97
+        },
+        {
+          "word": "proyectos",
+          "start": 37.97,
+          "end": 38.791
+        },
+        {
+          "word": "de",
+          "start": 38.791,
+          "end": 39.037
+        },
+        {
+          "word": "IA",
+          "start": 39.037,
+          "end": 39.284
+        },
+        {
+          "word": "fracasan",
+          "start": 39.284,
+          "end": 40.022
+        },
+        {
+          "word": "por",
+          "start": 40.022,
+          "end": 40.351
+        },
+        {
+          "word": "un",
+          "start": 40.351,
+          "end": 40.597
+        },
+        {
+          "word": "solo",
+          "start": 40.597,
+          "end": 41.007
+        },
+        {
+          "word": "error?",
+          "start": 41.007,
+          "end": 41.5
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "start": 42.0,
+      "end": 48.0,
+      "text": "Construyen durante tres meses sin hablar con un solo usuario real en la calle.",
+      "words": [
+        {
+          "word": "Construyen",
+          "start": 42.0,
+          "end": 42.846
+        },
+        {
+          "word": "durante",
+          "start": 42.846,
+          "end": 43.462
+        },
+        {
+          "word": "tres",
+          "start": 43.462,
+          "end": 43.846
+        },
+        {
+          "word": "meses",
+          "start": 43.846,
+          "end": 44.308
+        },
+        {
+          "word": "sin",
+          "start": 44.308,
+          "end": 44.615
+        },
+        {
+          "word": "hablar",
+          "start": 44.615,
+          "end": 45.154
+        },
+        {
+          "word": "con",
+          "start": 45.154,
+          "end": 45.462
+        },
+        {
+          "word": "un",
+          "start": 45.462,
+          "end": 45.692
+        },
+        {
+          "word": "solo",
+          "start": 45.692,
+          "end": 46.077
+        },
+        {
+          "word": "usuario",
+          "start": 46.077,
+          "end": 46.692
+        },
+        {
+          "word": "real",
+          "start": 46.692,
+          "end": 47.077
+        },
+        {
+          "word": "en",
+          "start": 47.077,
+          "end": 47.308
+        },
+        {
+          "word": "la",
+          "start": 47.308,
+          "end": 47.538
+        },
+        {
+          "word": "calle.",
+          "start": 47.538,
+          "end": 48.0
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "start": 48.5,
+      "end": 54.5,
+      "text": "Si no lo probás en 48 horas, estás construyendo un museo, no un producto!",
+      "words": [
+        {
+          "word": "Si",
+          "start": 48.5,
+          "end": 48.754
+        },
+        {
+          "word": "no",
+          "start": 48.754,
+          "end": 49.007
+        },
+        {
+          "word": "lo",
+          "start": 49.007,
+          "end": 49.261
+        },
+        {
+          "word": "probás",
+          "start": 49.261,
+          "end": 49.852
+        },
+        {
+          "word": "en",
+          "start": 49.852,
+          "end": 50.106
+        },
+        {
+          "word": "48",
+          "start": 50.106,
+          "end": 50.359
+        },
+        {
+          "word": "horas,",
+          "start": 50.359,
+          "end": 50.866
+        },
+        {
+          "word": "estás",
+          "start": 50.866,
+          "end": 51.373
+        },
+        {
+          "word": "construyendo",
+          "start": 51.373,
+          "end": 52.472
+        },
+        {
+          "word": "un",
+          "start": 52.472,
+          "end": 52.725
+        },
+        {
+          "word": "museo,",
+          "start": 52.725,
+          "end": 53.232
+        },
+        {
+          "word": "no",
+          "start": 53.232,
+          "end": 53.486
+        },
+        {
+          "word": "un",
+          "start": 53.486,
+          "end": 53.739
+        },
+        {
+          "word": "producto!",
+          "start": 53.739,
+          "end": 54.5
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "start": 58.0,
+      "end": 66.0,
+      "text": "Cuando empezamos nuestro primer prototipo cometimos exactamente ese mismo error de manual.",
+      "words": [
+        {
+          "word": "Cuando",
+          "start": 58.0,
+          "end": 58.622
+        },
+        {
+          "word": "empezamos",
+          "start": 58.622,
+          "end": 59.511
+        },
+        {
+          "word": "nuestro",
+          "start": 59.511,
+          "end": 60.222
+        },
+        {
+          "word": "primer",
+          "start": 60.222,
+          "end": 60.844
+        },
+        {
+          "word": "prototipo",
+          "start": 60.844,
+          "end": 61.733
+        },
+        {
+          "word": "cometimos",
+          "start": 61.733,
+          "end": 62.622
+        },
+        {
+          "word": "exactamente",
+          "start": 62.622,
+          "end": 63.689
+        },
+        {
+          "word": "ese",
+          "start": 63.689,
+          "end": 64.044
+        },
+        {
+          "word": "mismo",
+          "start": 64.044,
+          "end": 64.578
+        },
+        {
+          "word": "error",
+          "start": 64.578,
+          "end": 65.111
+        },
+        {
+          "word": "de",
+          "start": 65.111,
+          "end": 65.378
+        },
+        {
+          "word": "manual.",
+          "start": 65.378,
+          "end": 66.0
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "start": 67.5,
+      "end": 76.0,
+      "text": "Pasamos semanas ajustando detalles internos que a nadie le importaban demasiado.",
+      "words": [
+        {
+          "word": "Pasamos",
+          "start": 67.5,
+          "end": 68.35
+        },
+        {
+          "word": "semanas",
+          "start": 68.35,
+          "end": 69.2
+        },
+        {
+          "word": "ajustando",
+          "start": 69.2,
+          "end": 70.262
+        },
+        {
+          "word": "detalles",
+          "start": 70.262,
+          "end": 71.219
+        },
+        {
+          "word": "internos",
+          "start": 71.219,
+          "end": 72.175
+        },
+        {
+          "word": "que",
+          "start": 72.175,
+          "end": 72.6
+        },
+        {
+          "word": "a",
+          "start": 72.6,
+          "end": 72.812
+        },
+        {
+          "word": "nadie",
+          "start": 72.812,
+          "end": 73.45
+        },
+        {
+          "word": "le",
+          "start": 73.45,
+          "end": 73.769
+        },
+        {
+          "word": "importaban",
+          "start": 73.769,
+          "end": 74.937
+        },
+        {
+          "word": "demasiado.",
+          "start": 74.937,
+          "end": 76.0
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "start": 78.0,
+      "end": 88.0,
+      "text": "Después decidimos salir a mostrar la versión rota a diez personas distintas.",
+      "words": [
+        {
+          "word": "Después",
+          "start": 78.0,
+          "end": 79.053
+        },
+        {
+          "word": "decidimos",
+          "start": 79.053,
+          "end": 80.368
+        },
+        {
+          "word": "salir",
+          "start": 80.368,
+          "end": 81.158
+        },
+        {
+          "word": "a",
+          "start": 81.158,
+          "end": 81.421
+        },
+        {
+          "word": "mostrar",
+          "start": 81.421,
+          "end": 82.474
+        },
+        {
+          "word": "la",
+          "start": 82.474,
+          "end": 82.868
+        },
+        {
+          "word": "versión",
+          "start": 82.868,
+          "end": 83.921
+        },
+        {
+          "word": "rota",
+          "start": 83.921,
+          "end": 84.579
+        },
+        {
+          "word": "a",
+          "start": 84.579,
+          "end": 84.842
+        },
+        {
+          "word": "diez",
+          "start": 84.842,
+          "end": 85.5
+        },
+        {
+          "word": "personas",
+          "start": 85.5,
+          "end": 86.684
+        },
+        {
+          "word": "distintas.",
+          "start": 86.684,
+          "end": 88.0
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "start": 95.0,
+      "end": 101.0,
+      "text": "Acá va el secreto que nadie te cuenta sobre la latencia en productos en vivo!",
+      "words": [
+        {
+          "word": "Acá",
+          "start": 95.0,
+          "end": 95.312
+        },
+        {
+          "word": "va",
+          "start": 95.312,
+          "end": 95.545
+        },
+        {
+          "word": "el",
+          "start": 95.545,
+          "end": 95.779
+        },
+        {
+          "word": "secreto",
+          "start": 95.779,
+          "end": 96.403
+        },
+        {
+          "word": "que",
+          "start": 96.403,
+          "end": 96.714
+        },
+        {
+          "word": "nadie",
+          "start": 96.714,
+          "end": 97.182
+        },
+        {
+          "word": "te",
+          "start": 97.182,
+          "end": 97.416
+        },
+        {
+          "word": "cuenta",
+          "start": 97.416,
+          "end": 97.961
+        },
+        {
+          "word": "sobre",
+          "start": 97.961,
+          "end": 98.429
+        },
+        {
+          "word": "la",
+          "start": 98.429,
+          "end": 98.662
+        },
+        {
+          "word": "latencia",
+          "start": 98.662,
+          "end": 99.364
+        },
+        {
+          "word": "en",
+          "start": 99.364,
+          "end": 99.597
+        },
+        {
+          "word": "productos",
+          "start": 99.597,
+          "end": 100.377
+        },
+        {
+          "word": "en",
+          "start": 100.377,
+          "end": 100.61
+        },
+        {
+          "word": "vivo!",
+          "start": 100.61,
+          "end": 101.0
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "start": 101.5,
+      "end": 108.5,
+      "text": "Un modelo 10% más inteligente que tarda 8 segundos pierde siempre contra uno rápido de 1 segundo.",
+      "words": [
+        {
+          "word": "Un",
+          "start": 101.5,
+          "end": 101.719
+        },
+        {
+          "word": "modelo",
+          "start": 101.719,
+          "end": 102.229
+        },
+        {
+          "word": "10%",
+          "start": 102.229,
+          "end": 102.448
+        },
+        {
+          "word": "más",
+          "start": 102.448,
+          "end": 102.74
+        },
+        {
+          "word": "inteligente",
+          "start": 102.74,
+          "end": 103.615
+        },
+        {
+          "word": "que",
+          "start": 103.615,
+          "end": 103.906
+        },
+        {
+          "word": "tarda",
+          "start": 103.906,
+          "end": 104.344
+        },
+        {
+          "word": "8",
+          "start": 104.344,
+          "end": 104.49
+        },
+        {
+          "word": "segundos",
+          "start": 104.49,
+          "end": 105.146
+        },
+        {
+          "word": "pierde",
+          "start": 105.146,
+          "end": 105.656
+        },
+        {
+          "word": "siempre",
+          "start": 105.656,
+          "end": 106.24
+        },
+        {
+          "word": "contra",
+          "start": 106.24,
+          "end": 106.75
+        },
+        {
+          "word": "uno",
+          "start": 106.75,
+          "end": 107.042
+        },
+        {
+          "word": "rápido",
+          "start": 107.042,
+          "end": 107.552
+        },
+        {
+          "word": "de",
+          "start": 107.552,
+          "end": 107.771
+        },
+        {
+          "word": "1",
+          "start": 107.771,
+          "end": 107.917
+        },
+        {
+          "word": "segundo.",
+          "start": 107.917,
+          "end": 108.5
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "start": 109.0,
+      "end": 115.5,
+      "text": "En tiempo real la velocidad no es un detalle técnico, es toda la experiencia!",
+      "words": [
+        {
+          "word": "En",
+          "start": 109.0,
+          "end": 109.257
+        },
+        {
+          "word": "tiempo",
+          "start": 109.257,
+          "end": 109.855
+        },
+        {
+          "word": "real",
+          "start": 109.855,
+          "end": 110.283
+        },
+        {
+          "word": "la",
+          "start": 110.283,
+          "end": 110.539
+        },
+        {
+          "word": "velocidad",
+          "start": 110.539,
+          "end": 111.395
+        },
+        {
+          "word": "no",
+          "start": 111.395,
+          "end": 111.651
+        },
+        {
+          "word": "es",
+          "start": 111.651,
+          "end": 111.908
+        },
+        {
+          "word": "un",
+          "start": 111.908,
+          "end": 112.164
+        },
+        {
+          "word": "detalle",
+          "start": 112.164,
+          "end": 112.849
+        },
+        {
+          "word": "técnico,",
+          "start": 112.849,
+          "end": 113.533
+        },
+        {
+          "word": "es",
+          "start": 113.533,
+          "end": 113.789
+        },
+        {
+          "word": "toda",
+          "start": 113.789,
+          "end": 114.217
+        },
+        {
+          "word": "la",
+          "start": 114.217,
+          "end": 114.474
+        },
+        {
+          "word": "experiencia!",
+          "start": 114.474,
+          "end": 115.5
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "start": 122.0,
+      "end": 132.0,
+      "text": "Pensemos en cómo funciona una conversación humana normal en cualquier escenario.",
+      "words": [
+        {
+          "word": "Pensemos",
+          "start": 122.0,
+          "end": 123.125
+        },
+        {
+          "word": "en",
+          "start": 123.125,
+          "end": 123.5
+        },
+        {
+          "word": "cómo",
+          "start": 123.5,
+          "end": 124.125
+        },
+        {
+          "word": "funciona",
+          "start": 124.125,
+          "end": 125.25
+        },
+        {
+          "word": "una",
+          "start": 125.25,
+          "end": 125.75
+        },
+        {
+          "word": "conversación",
+          "start": 125.75,
+          "end": 127.375
+        },
+        {
+          "word": "humana",
+          "start": 127.375,
+          "end": 128.25
+        },
+        {
+          "word": "normal",
+          "start": 128.25,
+          "end": 129.125
+        },
+        {
+          "word": "en",
+          "start": 129.125,
+          "end": 129.5
+        },
+        {
+          "word": "cualquier",
+          "start": 129.5,
+          "end": 130.75
+        },
+        {
+          "word": "escenario.",
+          "start": 130.75,
+          "end": 132.0
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "start": 134.0,
+      "end": 145.0,
+      "text": "Cuando alguien hace una pausa larga uno siente inmediatamente que algo se rompió.",
+      "words": [
+        {
+          "word": "Cuando",
+          "start": 134.0,
+          "end": 134.951
+        },
+        {
+          "word": "alguien",
+          "start": 134.951,
+          "end": 136.037
+        },
+        {
+          "word": "hace",
+          "start": 136.037,
+          "end": 136.716
+        },
+        {
+          "word": "una",
+          "start": 136.716,
+          "end": 137.259
+        },
+        {
+          "word": "pausa",
+          "start": 137.259,
+          "end": 138.074
+        },
+        {
+          "word": "larga",
+          "start": 138.074,
+          "end": 138.889
+        },
+        {
+          "word": "uno",
+          "start": 138.889,
+          "end": 139.432
+        },
+        {
+          "word": "siente",
+          "start": 139.432,
+          "end": 140.383
+        },
+        {
+          "word": "inmediatamente",
+          "start": 140.383,
+          "end": 142.42
+        },
+        {
+          "word": "que",
+          "start": 142.42,
+          "end": 142.963
+        },
+        {
+          "word": "algo",
+          "start": 142.963,
+          "end": 143.642
+        },
+        {
+          "word": "se",
+          "start": 143.642,
+          "end": 144.049
+        },
+        {
+          "word": "rompió.",
+          "start": 144.049,
+          "end": 145.0
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "start": 147.0,
+      "end": 158.0,
+      "text": "Por eso diseñamos la arquitectura con buffers circulares y decisiones incrementales.",
+      "words": [
+        {
+          "word": "Por",
+          "start": 147.0,
+          "end": 147.524
+        },
+        {
+          "word": "eso",
+          "start": 147.524,
+          "end": 148.048
+        },
+        {
+          "word": "diseñamos",
+          "start": 148.048,
+          "end": 149.357
+        },
+        {
+          "word": "la",
+          "start": 149.357,
+          "end": 149.75
+        },
+        {
+          "word": "arquitectura",
+          "start": 149.75,
+          "end": 151.452
+        },
+        {
+          "word": "con",
+          "start": 151.452,
+          "end": 151.976
+        },
+        {
+          "word": "buffers",
+          "start": 151.976,
+          "end": 153.024
+        },
+        {
+          "word": "circulares",
+          "start": 153.024,
+          "end": 154.464
+        },
+        {
+          "word": "y",
+          "start": 154.464,
+          "end": 154.726
+        },
+        {
+          "word": "decisiones",
+          "start": 154.726,
+          "end": 156.167
+        },
+        {
+          "word": "incrementales.",
+          "start": 156.167,
+          "end": 158.0
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "start": 170.0,
+      "end": 176.5,
+      "text": "¿Por qué el 80% de las charlas técnicas se olvidan a los 5 minutos?",
+      "words": [
+        {
+          "word": "¿Por",
+          "start": 170.0,
+          "end": 170.4
+        },
+        {
+          "word": "qué",
+          "start": 170.4,
+          "end": 170.8
+        },
+        {
+          "word": "el",
+          "start": 170.8,
+          "end": 171.1
+        },
+        {
+          "word": "80%",
+          "start": 171.1,
+          "end": 171.4
+        },
+        {
+          "word": "de",
+          "start": 171.4,
+          "end": 171.7
+        },
+        {
+          "word": "las",
+          "start": 171.7,
+          "end": 172.1
+        },
+        {
+          "word": "charlas",
+          "start": 172.1,
+          "end": 172.9
+        },
+        {
+          "word": "técnicas",
+          "start": 172.9,
+          "end": 173.8
+        },
+        {
+          "word": "se",
+          "start": 173.8,
+          "end": 174.1
+        },
+        {
+          "word": "olvidan",
+          "start": 174.1,
+          "end": 174.9
+        },
+        {
+          "word": "a",
+          "start": 174.9,
+          "end": 175.1
+        },
+        {
+          "word": "los",
+          "start": 175.1,
+          "end": 175.5
+        },
+        {
+          "word": "5",
+          "start": 175.5,
+          "end": 175.7
+        },
+        {
+          "word": "minutos?",
+          "start": 175.7,
+          "end": 176.5
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "start": 177.0,
+      "end": 183.5,
+      "text": "Porque nadie retiene diapositivas llenas de texto plano mientras el orador habla rápido.",
+      "words": [
+        {
+          "word": "Porque",
+          "start": 177.0,
+          "end": 177.517
+        },
+        {
+          "word": "nadie",
+          "start": 177.517,
+          "end": 177.96
+        },
+        {
+          "word": "retiene",
+          "start": 177.96,
+          "end": 178.551
+        },
+        {
+          "word": "diapositivas",
+          "start": 178.551,
+          "end": 179.511
+        },
+        {
+          "word": "llenas",
+          "start": 179.511,
+          "end": 180.028
+        },
+        {
+          "word": "de",
+          "start": 180.028,
+          "end": 180.25
+        },
+        {
+          "word": "texto",
+          "start": 180.25,
+          "end": 180.693
+        },
+        {
+          "word": "plano",
+          "start": 180.693,
+          "end": 181.136
+        },
+        {
+          "word": "mientras",
+          "start": 181.136,
+          "end": 181.801
+        },
+        {
+          "word": "el",
+          "start": 181.801,
+          "end": 182.023
+        },
+        {
+          "word": "orador",
+          "start": 182.023,
+          "end": 182.54
+        },
+        {
+          "word": "habla",
+          "start": 182.54,
+          "end": 182.983
+        },
+        {
+          "word": "rápido.",
+          "start": 182.983,
+          "end": 183.5
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "start": 184.0,
+      "end": 190.0,
+      "text": "Cuando el cerebro ve la idea dibujarse en vivo, la recuerda diez veces más!",
+      "words": [
+        {
+          "word": "Cuando",
+          "start": 184.0,
+          "end": 184.568
+        },
+        {
+          "word": "el",
+          "start": 184.568,
+          "end": 184.811
+        },
+        {
+          "word": "cerebro",
+          "start": 184.811,
+          "end": 185.459
+        },
+        {
+          "word": "ve",
+          "start": 185.459,
+          "end": 185.703
+        },
+        {
+          "word": "la",
+          "start": 185.703,
+          "end": 185.946
+        },
+        {
+          "word": "idea",
+          "start": 185.946,
+          "end": 186.351
+        },
+        {
+          "word": "dibujarse",
+          "start": 186.351,
+          "end": 187.162
+        },
+        {
+          "word": "en",
+          "start": 187.162,
+          "end": 187.405
+        },
+        {
+          "word": "vivo,",
+          "start": 187.405,
+          "end": 187.811
+        },
+        {
+          "word": "la",
+          "start": 187.811,
+          "end": 188.054
+        },
+        {
+          "word": "recuerda",
+          "start": 188.054,
+          "end": 188.784
+        },
+        {
+          "word": "diez",
+          "start": 188.784,
+          "end": 189.189
+        },
+        {
+          "word": "veces",
+          "start": 189.189,
+          "end": 189.676
+        },
+        {
+          "word": "más!",
+          "start": 189.676,
+          "end": 190.0
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "start": 198.0,
+      "end": 210.0,
+      "text": "En los últimos meses probamos esto en clases universitarias y en charlas de tecnología.",
+      "words": [
+        {
+          "word": "En",
+          "start": 198.0,
+          "end": 198.414
+        },
+        {
+          "word": "los",
+          "start": 198.414,
+          "end": 198.966
+        },
+        {
+          "word": "últimos",
+          "start": 198.966,
+          "end": 200.069
+        },
+        {
+          "word": "meses",
+          "start": 200.069,
+          "end": 200.897
+        },
+        {
+          "word": "probamos",
+          "start": 200.897,
+          "end": 202.138
+        },
+        {
+          "word": "esto",
+          "start": 202.138,
+          "end": 202.828
+        },
+        {
+          "word": "en",
+          "start": 202.828,
+          "end": 203.241
+        },
+        {
+          "word": "clases",
+          "start": 203.241,
+          "end": 204.207
+        },
+        {
+          "word": "universitarias",
+          "start": 204.207,
+          "end": 206.276
+        },
+        {
+          "word": "y",
+          "start": 206.276,
+          "end": 206.552
+        },
+        {
+          "word": "en",
+          "start": 206.552,
+          "end": 206.966
+        },
+        {
+          "word": "charlas",
+          "start": 206.966,
+          "end": 208.069
+        },
+        {
+          "word": "de",
+          "start": 208.069,
+          "end": 208.483
+        },
+        {
+          "word": "tecnología.",
+          "start": 208.483,
+          "end": 210.0
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "start": 212.0,
+      "end": 224.0,
+      "text": "La primera versión se trababa cada vez que el hablante corregía una frase sobre la marcha.",
+      "words": [
+        {
+          "word": "La",
+          "start": 212.0,
+          "end": 212.4
+        },
+        {
+          "word": "primera",
+          "start": 212.4,
+          "end": 213.467
+        },
+        {
+          "word": "versión",
+          "start": 213.467,
+          "end": 214.533
+        },
+        {
+          "word": "se",
+          "start": 214.533,
+          "end": 214.933
+        },
+        {
+          "word": "trababa",
+          "start": 214.933,
+          "end": 216.0
+        },
+        {
+          "word": "cada",
+          "start": 216.0,
+          "end": 216.667
+        },
+        {
+          "word": "vez",
+          "start": 216.667,
+          "end": 217.2
+        },
+        {
+          "word": "que",
+          "start": 217.2,
+          "end": 217.733
+        },
+        {
+          "word": "el",
+          "start": 217.733,
+          "end": 218.133
+        },
+        {
+          "word": "hablante",
+          "start": 218.133,
+          "end": 219.333
+        },
+        {
+          "word": "corregía",
+          "start": 219.333,
+          "end": 220.533
+        },
+        {
+          "word": "una",
+          "start": 220.533,
+          "end": 221.067
+        },
+        {
+          "word": "frase",
+          "start": 221.067,
+          "end": 221.867
+        },
+        {
+          "word": "sobre",
+          "start": 221.867,
+          "end": 222.667
+        },
+        {
+          "word": "la",
+          "start": 222.667,
+          "end": 223.067
+        },
+        {
+          "word": "marcha.",
+          "start": 223.067,
+          "end": 224.0
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "start": 226.0,
+      "end": 238.0,
+      "text": "Tuvimos que repensar cómo guardar la memoria de la conversación sin perder contexto.",
+      "words": [
+        {
+          "word": "Tuvimos",
+          "start": 226.0,
+          "end": 227.143
+        },
+        {
+          "word": "que",
+          "start": 227.143,
+          "end": 227.714
+        },
+        {
+          "word": "repensar",
+          "start": 227.714,
+          "end": 229.0
+        },
+        {
+          "word": "cómo",
+          "start": 229.0,
+          "end": 229.714
+        },
+        {
+          "word": "guardar",
+          "start": 229.714,
+          "end": 230.857
+        },
+        {
+          "word": "la",
+          "start": 230.857,
+          "end": 231.286
+        },
+        {
+          "word": "memoria",
+          "start": 231.286,
+          "end": 232.429
+        },
+        {
+          "word": "de",
+          "start": 232.429,
+          "end": 232.857
+        },
+        {
+          "word": "la",
+          "start": 232.857,
+          "end": 233.286
+        },
+        {
+          "word": "conversación",
+          "start": 233.286,
+          "end": 235.143
+        },
+        {
+          "word": "sin",
+          "start": 235.143,
+          "end": 235.714
+        },
+        {
+          "word": "perder",
+          "start": 235.714,
+          "end": 236.714
+        },
+        {
+          "word": "contexto.",
+          "start": 236.714,
+          "end": 238.0
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "start": 250.0,
+      "end": 256.5,
+      "text": "Ojo con esta trampa mortal cuando hacés demos de IA en un hackathon!",
+      "words": [
+        {
+          "word": "Ojo",
+          "start": 250.0,
+          "end": 250.382
+        },
+        {
+          "word": "con",
+          "start": 250.382,
+          "end": 250.765
+        },
+        {
+          "word": "esta",
+          "start": 250.765,
+          "end": 251.243
+        },
+        {
+          "word": "trampa",
+          "start": 251.243,
+          "end": 251.912
+        },
+        {
+          "word": "mortal",
+          "start": 251.912,
+          "end": 252.581
+        },
+        {
+          "word": "cuando",
+          "start": 252.581,
+          "end": 253.25
+        },
+        {
+          "word": "hacés",
+          "start": 253.25,
+          "end": 253.824
+        },
+        {
+          "word": "demos",
+          "start": 253.824,
+          "end": 254.397
+        },
+        {
+          "word": "de",
+          "start": 254.397,
+          "end": 254.684
+        },
+        {
+          "word": "IA",
+          "start": 254.684,
+          "end": 254.971
+        },
+        {
+          "word": "en",
+          "start": 254.971,
+          "end": 255.257
+        },
+        {
+          "word": "un",
+          "start": 255.257,
+          "end": 255.544
+        },
+        {
+          "word": "hackathon!",
+          "start": 255.544,
+          "end": 256.5
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "start": 257.0,
+      "end": 263.5,
+      "text": "Nunca dependas de un solo proveedor en la nube sin un plan B local automático.",
+      "words": [
+        {
+          "word": "Nunca",
+          "start": 257.0,
+          "end": 257.5
+        },
+        {
+          "word": "dependas",
+          "start": 257.5,
+          "end": 258.25
+        },
+        {
+          "word": "de",
+          "start": 258.25,
+          "end": 258.5
+        },
+        {
+          "word": "un",
+          "start": 258.5,
+          "end": 258.75
+        },
+        {
+          "word": "solo",
+          "start": 258.75,
+          "end": 259.167
+        },
+        {
+          "word": "proveedor",
+          "start": 259.167,
+          "end": 260.0
+        },
+        {
+          "word": "en",
+          "start": 260.0,
+          "end": 260.25
+        },
+        {
+          "word": "la",
+          "start": 260.25,
+          "end": 260.5
+        },
+        {
+          "word": "nube",
+          "start": 260.5,
+          "end": 260.917
+        },
+        {
+          "word": "sin",
+          "start": 260.917,
+          "end": 261.25
+        },
+        {
+          "word": "un",
+          "start": 261.25,
+          "end": 261.5
+        },
+        {
+          "word": "plan",
+          "start": 261.5,
+          "end": 261.917
+        },
+        {
+          "word": "B",
+          "start": 261.917,
+          "end": 262.083
+        },
+        {
+          "word": "local",
+          "start": 262.083,
+          "end": 262.583
+        },
+        {
+          "word": "automático.",
+          "start": 262.583,
+          "end": 263.5
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "start": 264.0,
+      "end": 270.0,
+      "text": "El WiFi del evento siempre cae justo dos minutos antes de subir al escenario!",
+      "words": [
+        {
+          "word": "El",
+          "start": 264.0,
+          "end": 264.234
+        },
+        {
+          "word": "WiFi",
+          "start": 264.234,
+          "end": 264.623
+        },
+        {
+          "word": "del",
+          "start": 264.623,
+          "end": 264.935
+        },
+        {
+          "word": "evento",
+          "start": 264.935,
+          "end": 265.481
+        },
+        {
+          "word": "siempre",
+          "start": 265.481,
+          "end": 266.104
+        },
+        {
+          "word": "cae",
+          "start": 266.104,
+          "end": 266.416
+        },
+        {
+          "word": "justo",
+          "start": 266.416,
+          "end": 266.883
+        },
+        {
+          "word": "dos",
+          "start": 266.883,
+          "end": 267.195
+        },
+        {
+          "word": "minutos",
+          "start": 267.195,
+          "end": 267.818
+        },
+        {
+          "word": "antes",
+          "start": 267.818,
+          "end": 268.286
+        },
+        {
+          "word": "de",
+          "start": 268.286,
+          "end": 268.519
+        },
+        {
+          "word": "subir",
+          "start": 268.519,
+          "end": 268.987
+        },
+        {
+          "word": "al",
+          "start": 268.987,
+          "end": 269.221
+        },
+        {
+          "word": "escenario!",
+          "start": 269.221,
+          "end": 270.0
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "start": 278.0,
+      "end": 290.0,
+      "text": "Ahora veamos cómo se organiza el equipo para llegar bien al final de la jornada.",
+      "words": [
+        {
+          "word": "Ahora",
+          "start": 278.0,
+          "end": 278.9
+        },
+        {
+          "word": "veamos",
+          "start": 278.9,
+          "end": 279.95
+        },
+        {
+          "word": "cómo",
+          "start": 279.95,
+          "end": 280.7
+        },
+        {
+          "word": "se",
+          "start": 280.7,
+          "end": 281.15
+        },
+        {
+          "word": "organiza",
+          "start": 281.15,
+          "end": 282.5
+        },
+        {
+          "word": "el",
+          "start": 282.5,
+          "end": 282.95
+        },
+        {
+          "word": "equipo",
+          "start": 282.95,
+          "end": 284.0
+        },
+        {
+          "word": "para",
+          "start": 284.0,
+          "end": 284.75
+        },
+        {
+          "word": "llegar",
+          "start": 284.75,
+          "end": 285.8
+        },
+        {
+          "word": "bien",
+          "start": 285.8,
+          "end": 286.55
+        },
+        {
+          "word": "al",
+          "start": 286.55,
+          "end": 287.0
+        },
+        {
+          "word": "final",
+          "start": 287.0,
+          "end": 287.9
+        },
+        {
+          "word": "de",
+          "start": 287.9,
+          "end": 288.35
+        },
+        {
+          "word": "la",
+          "start": 288.35,
+          "end": 288.8
+        },
+        {
+          "word": "jornada.",
+          "start": 288.8,
+          "end": 290.0
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "start": 292.0,
+      "end": 304.0,
+      "text": "Dividimos el trabajo en piezas pequeñas con contratos claros desde la primera hora.",
+      "words": [
+        {
+          "word": "Dividimos",
+          "start": 292.0,
+          "end": 293.446
+        },
+        {
+          "word": "el",
+          "start": 293.446,
+          "end": 293.88
+        },
+        {
+          "word": "trabajo",
+          "start": 293.88,
+          "end": 295.036
+        },
+        {
+          "word": "en",
+          "start": 295.036,
+          "end": 295.47
+        },
+        {
+          "word": "piezas",
+          "start": 295.47,
+          "end": 296.482
+        },
+        {
+          "word": "pequeñas",
+          "start": 296.482,
+          "end": 297.783
+        },
+        {
+          "word": "con",
+          "start": 297.783,
+          "end": 298.361
+        },
+        {
+          "word": "contratos",
+          "start": 298.361,
+          "end": 299.807
+        },
+        {
+          "word": "claros",
+          "start": 299.807,
+          "end": 300.819
+        },
+        {
+          "word": "desde",
+          "start": 300.819,
+          "end": 301.687
+        },
+        {
+          "word": "la",
+          "start": 301.687,
+          "end": 302.12
+        },
+        {
+          "word": "primera",
+          "start": 302.12,
+          "end": 303.277
+        },
+        {
+          "word": "hora.",
+          "start": 303.277,
+          "end": 304.0
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "start": 306.0,
+      "end": 318.0,
+      "text": "Así cada persona puede probar su parte sin bloquear al resto del grupo.",
+      "words": [
+        {
+          "word": "Así",
+          "start": 306.0,
+          "end": 306.676
+        },
+        {
+          "word": "cada",
+          "start": 306.676,
+          "end": 307.521
+        },
+        {
+          "word": "persona",
+          "start": 307.521,
+          "end": 308.873
+        },
+        {
+          "word": "puede",
+          "start": 308.873,
+          "end": 309.887
+        },
+        {
+          "word": "probar",
+          "start": 309.887,
+          "end": 311.07
+        },
+        {
+          "word": "su",
+          "start": 311.07,
+          "end": 311.577
+        },
+        {
+          "word": "parte",
+          "start": 311.577,
+          "end": 312.592
+        },
+        {
+          "word": "sin",
+          "start": 312.592,
+          "end": 313.268
+        },
+        {
+          "word": "bloquear",
+          "start": 313.268,
+          "end": 314.789
+        },
+        {
+          "word": "al",
+          "start": 314.789,
+          "end": 315.296
+        },
+        {
+          "word": "resto",
+          "start": 315.296,
+          "end": 316.31
+        },
+        {
+          "word": "del",
+          "start": 316.31,
+          "end": 316.986
+        },
+        {
+          "word": "grupo.",
+          "start": 316.986,
+          "end": 318.0
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "start": 330.0,
+      "end": 336.0,
+      "text": "Escuchen este dato real: un clip publicado en 5 segundos tiene 4 veces más alcance!",
+      "words": [
+        {
+          "word": "Escuchen",
+          "start": 330.0,
+          "end": 330.659
+        },
+        {
+          "word": "este",
+          "start": 330.659,
+          "end": 331.024
+        },
+        {
+          "word": "dato",
+          "start": 331.024,
+          "end": 331.39
+        },
+        {
+          "word": "real:",
+          "start": 331.39,
+          "end": 331.756
+        },
+        {
+          "word": "un",
+          "start": 331.756,
+          "end": 331.976
+        },
+        {
+          "word": "clip",
+          "start": 331.976,
+          "end": 332.341
+        },
+        {
+          "word": "publicado",
+          "start": 332.341,
+          "end": 333.073
+        },
+        {
+          "word": "en",
+          "start": 333.073,
+          "end": 333.293
+        },
+        {
+          "word": "5",
+          "start": 333.293,
+          "end": 333.439
+        },
+        {
+          "word": "segundos",
+          "start": 333.439,
+          "end": 334.098
+        },
+        {
+          "word": "tiene",
+          "start": 334.098,
+          "end": 334.537
+        },
+        {
+          "word": "4",
+          "start": 334.537,
+          "end": 334.683
+        },
+        {
+          "word": "veces",
+          "start": 334.683,
+          "end": 335.122
+        },
+        {
+          "word": "más",
+          "start": 335.122,
+          "end": 335.415
+        },
+        {
+          "word": "alcance!",
+          "start": 335.415,
+          "end": 336.0
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "start": 336.5,
+      "end": 343.0,
+      "text": "Si lo subís tres días después, la conversación del evento ya murió por completo.",
+      "words": [
+        {
+          "word": "Si",
+          "start": 336.5,
+          "end": 336.747
+        },
+        {
+          "word": "lo",
+          "start": 336.747,
+          "end": 336.994
+        },
+        {
+          "word": "subís",
+          "start": 336.994,
+          "end": 337.487
+        },
+        {
+          "word": "tres",
+          "start": 337.487,
+          "end": 337.899
+        },
+        {
+          "word": "días",
+          "start": 337.899,
+          "end": 338.31
+        },
+        {
+          "word": "después,",
+          "start": 338.31,
+          "end": 338.968
+        },
+        {
+          "word": "la",
+          "start": 338.968,
+          "end": 339.215
+        },
+        {
+          "word": "conversación",
+          "start": 339.215,
+          "end": 340.285
+        },
+        {
+          "word": "del",
+          "start": 340.285,
+          "end": 340.614
+        },
+        {
+          "word": "evento",
+          "start": 340.614,
+          "end": 341.19
+        },
+        {
+          "word": "ya",
+          "start": 341.19,
+          "end": 341.437
+        },
+        {
+          "word": "murió",
+          "start": 341.437,
+          "end": 341.93
+        },
+        {
+          "word": "por",
+          "start": 341.93,
+          "end": 342.259
+        },
+        {
+          "word": "completo.",
+          "start": 342.259,
+          "end": 343.0
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "start": 343.5,
+      "end": 349.5,
+      "text": "El mejor momento para compartir una gran idea es mientras el público todavía aplaude!",
+      "words": [
+        {
+          "word": "El",
+          "start": 343.5,
+          "end": 343.712
+        },
+        {
+          "word": "mejor",
+          "start": 343.712,
+          "end": 344.135
+        },
+        {
+          "word": "momento",
+          "start": 344.135,
+          "end": 344.7
+        },
+        {
+          "word": "para",
+          "start": 344.7,
+          "end": 345.053
+        },
+        {
+          "word": "compartir",
+          "start": 345.053,
+          "end": 345.759
+        },
+        {
+          "word": "una",
+          "start": 345.759,
+          "end": 346.041
+        },
+        {
+          "word": "gran",
+          "start": 346.041,
+          "end": 346.394
+        },
+        {
+          "word": "idea",
+          "start": 346.394,
+          "end": 346.747
+        },
+        {
+          "word": "es",
+          "start": 346.747,
+          "end": 346.959
+        },
+        {
+          "word": "mientras",
+          "start": 346.959,
+          "end": 347.594
+        },
+        {
+          "word": "el",
+          "start": 347.594,
+          "end": 347.806
+        },
+        {
+          "word": "público",
+          "start": 347.806,
+          "end": 348.371
+        },
+        {
+          "word": "todavía",
+          "start": 348.371,
+          "end": 348.935
+        },
+        {
+          "word": "aplaude!",
+          "start": 348.935,
+          "end": 349.5
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "start": 358.0,
+      "end": 372.0,
+      "text": "También estuvimos mirando cómo editar subtítulos sin depender de programas pesados.",
+      "words": [
+        {
+          "word": "También",
+          "start": 358.0,
+          "end": 359.349
+        },
+        {
+          "word": "estuvimos",
+          "start": 359.349,
+          "end": 361.036
+        },
+        {
+          "word": "mirando",
+          "start": 361.036,
+          "end": 362.386
+        },
+        {
+          "word": "cómo",
+          "start": 362.386,
+          "end": 363.229
+        },
+        {
+          "word": "editar",
+          "start": 363.229,
+          "end": 364.41
+        },
+        {
+          "word": "subtítulos",
+          "start": 364.41,
+          "end": 366.265
+        },
+        {
+          "word": "sin",
+          "start": 366.265,
+          "end": 366.94
+        },
+        {
+          "word": "depender",
+          "start": 366.94,
+          "end": 368.458
+        },
+        {
+          "word": "de",
+          "start": 368.458,
+          "end": 368.964
+        },
+        {
+          "word": "programas",
+          "start": 368.964,
+          "end": 370.651
+        },
+        {
+          "word": "pesados.",
+          "start": 370.651,
+          "end": 372.0
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "start": 374.0,
+      "end": 388.0,
+      "text": "Con ffmpeg y archivos ASS podés renderizar texto nítido con borde grueso en menos de dos segundos.",
+      "words": [
+        {
+          "word": "Con",
+          "start": 374.0,
+          "end": 374.571
+        },
+        {
+          "word": "ffmpeg",
+          "start": 374.571,
+          "end": 375.571
+        },
+        {
+          "word": "y",
+          "start": 375.571,
+          "end": 375.857
+        },
+        {
+          "word": "archivos",
+          "start": 375.857,
+          "end": 377.143
+        },
+        {
+          "word": "ASS",
+          "start": 377.143,
+          "end": 377.714
+        },
+        {
+          "word": "podés",
+          "start": 377.714,
+          "end": 378.571
+        },
+        {
+          "word": "renderizar",
+          "start": 378.571,
+          "end": 380.143
+        },
+        {
+          "word": "texto",
+          "start": 380.143,
+          "end": 381.0
+        },
+        {
+          "word": "nítido",
+          "start": 381.0,
+          "end": 382.0
+        },
+        {
+          "word": "con",
+          "start": 382.0,
+          "end": 382.571
+        },
+        {
+          "word": "borde",
+          "start": 382.571,
+          "end": 383.429
+        },
+        {
+          "word": "grueso",
+          "start": 383.429,
+          "end": 384.429
+        },
+        {
+          "word": "en",
+          "start": 384.429,
+          "end": 384.857
+        },
+        {
+          "word": "menos",
+          "start": 384.857,
+          "end": 385.714
+        },
+        {
+          "word": "de",
+          "start": 385.714,
+          "end": 386.143
+        },
+        {
+          "word": "dos",
+          "start": 386.143,
+          "end": 386.714
+        },
+        {
+          "word": "segundos.",
+          "start": 386.714,
+          "end": 388.0
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "start": 390.0,
+      "end": 404.0,
+      "text": "Lo más importante es no reencodear el video de entrada cuando cortás el segmento.",
+      "words": [
+        {
+          "word": "Lo",
+          "start": 390.0,
+          "end": 390.519
+        },
+        {
+          "word": "más",
+          "start": 390.519,
+          "end": 391.21
+        },
+        {
+          "word": "importante",
+          "start": 391.21,
+          "end": 393.111
+        },
+        {
+          "word": "es",
+          "start": 393.111,
+          "end": 393.63
+        },
+        {
+          "word": "no",
+          "start": 393.63,
+          "end": 394.148
+        },
+        {
+          "word": "reencodear",
+          "start": 394.148,
+          "end": 396.049
+        },
+        {
+          "word": "el",
+          "start": 396.049,
+          "end": 396.568
+        },
+        {
+          "word": "video",
+          "start": 396.568,
+          "end": 397.605
+        },
+        {
+          "word": "de",
+          "start": 397.605,
+          "end": 398.123
+        },
+        {
+          "word": "entrada",
+          "start": 398.123,
+          "end": 399.506
+        },
+        {
+          "word": "cuando",
+          "start": 399.506,
+          "end": 400.716
+        },
+        {
+          "word": "cortás",
+          "start": 400.716,
+          "end": 401.926
+        },
+        {
+          "word": "el",
+          "start": 401.926,
+          "end": 402.444
+        },
+        {
+          "word": "segmento.",
+          "start": 402.444,
+          "end": 404.0
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "start": 415.0,
+      "end": 421.5,
+      "text": "¿La mayor mentira del desarrollo de software hoy en día?",
+      "words": [
+        {
+          "word": "¿La",
+          "start": 415.0,
+          "end": 415.355
+        },
+        {
+          "word": "mayor",
+          "start": 415.355,
+          "end": 416.064
+        },
+        {
+          "word": "mentira",
+          "start": 416.064,
+          "end": 417.009
+        },
+        {
+          "word": "del",
+          "start": 417.009,
+          "end": 417.482
+        },
+        {
+          "word": "desarrollo",
+          "start": 417.482,
+          "end": 418.782
+        },
+        {
+          "word": "de",
+          "start": 418.782,
+          "end": 419.136
+        },
+        {
+          "word": "software",
+          "start": 419.136,
+          "end": 420.2
+        },
+        {
+          "word": "hoy",
+          "start": 420.2,
+          "end": 420.673
+        },
+        {
+          "word": "en",
+          "start": 420.673,
+          "end": 421.027
+        },
+        {
+          "word": "día?",
+          "start": 421.027,
+          "end": 421.5
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "start": 422.0,
+      "end": 428.5,
+      "text": "Creer que necesitás 20 microservicios antes de tener tus primeros 100 usuarios activos.",
+      "words": [
+        {
+          "word": "Creer",
+          "start": 422.0,
+          "end": 422.448
+        },
+        {
+          "word": "que",
+          "start": 422.448,
+          "end": 422.747
+        },
+        {
+          "word": "necesitás",
+          "start": 422.747,
+          "end": 423.494
+        },
+        {
+          "word": "20",
+          "start": 423.494,
+          "end": 423.718
+        },
+        {
+          "word": "microservicios",
+          "start": 423.718,
+          "end": 424.839
+        },
+        {
+          "word": "antes",
+          "start": 424.839,
+          "end": 425.287
+        },
+        {
+          "word": "de",
+          "start": 425.287,
+          "end": 425.511
+        },
+        {
+          "word": "tener",
+          "start": 425.511,
+          "end": 425.96
+        },
+        {
+          "word": "tus",
+          "start": 425.96,
+          "end": 426.259
+        },
+        {
+          "word": "primeros",
+          "start": 426.259,
+          "end": 426.931
+        },
+        {
+          "word": "100",
+          "start": 426.931,
+          "end": 427.23
+        },
+        {
+          "word": "usuarios",
+          "start": 427.23,
+          "end": 427.902
+        },
+        {
+          "word": "activos.",
+          "start": 427.902,
+          "end": 428.5
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "start": 429.0,
+      "end": 435.0,
+      "text": "Un buen script simple en producción vale más que diez arquitecturas en un PowerPoint!",
+      "words": [
+        {
+          "word": "Un",
+          "start": 429.0,
+          "end": 429.212
+        },
+        {
+          "word": "buen",
+          "start": 429.212,
+          "end": 429.565
+        },
+        {
+          "word": "script",
+          "start": 429.565,
+          "end": 430.059
+        },
+        {
+          "word": "simple",
+          "start": 430.059,
+          "end": 430.553
+        },
+        {
+          "word": "en",
+          "start": 430.553,
+          "end": 430.765
+        },
+        {
+          "word": "producción",
+          "start": 430.765,
+          "end": 431.541
+        },
+        {
+          "word": "vale",
+          "start": 431.541,
+          "end": 431.894
+        },
+        {
+          "word": "más",
+          "start": 431.894,
+          "end": 432.176
+        },
+        {
+          "word": "que",
+          "start": 432.176,
+          "end": 432.459
+        },
+        {
+          "word": "diez",
+          "start": 432.459,
+          "end": 432.812
+        },
+        {
+          "word": "arquitecturas",
+          "start": 432.812,
+          "end": 433.8
+        },
+        {
+          "word": "en",
+          "start": 433.8,
+          "end": 434.012
+        },
+        {
+          "word": "un",
+          "start": 434.012,
+          "end": 434.224
+        },
+        {
+          "word": "PowerPoint!",
+          "start": 434.224,
+          "end": 435.0
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "start": 445.0,
+      "end": 460.0,
+      "text": "Cuando el producto empieza a crecer ahí sí medís cuellos de botella con números reales.",
+      "words": [
+        {
+          "word": "Cuando",
+          "start": 445.0,
+          "end": 446.207
+        },
+        {
+          "word": "el",
+          "start": 446.207,
+          "end": 446.724
+        },
+        {
+          "word": "producto",
+          "start": 446.724,
+          "end": 448.276
+        },
+        {
+          "word": "empieza",
+          "start": 448.276,
+          "end": 449.655
+        },
+        {
+          "word": "a",
+          "start": 449.655,
+          "end": 450.0
+        },
+        {
+          "word": "crecer",
+          "start": 450.0,
+          "end": 451.207
+        },
+        {
+          "word": "ahí",
+          "start": 451.207,
+          "end": 451.897
+        },
+        {
+          "word": "sí",
+          "start": 451.897,
+          "end": 452.414
+        },
+        {
+          "word": "medís",
+          "start": 452.414,
+          "end": 453.448
+        },
+        {
+          "word": "cuellos",
+          "start": 453.448,
+          "end": 454.828
+        },
+        {
+          "word": "de",
+          "start": 454.828,
+          "end": 455.345
+        },
+        {
+          "word": "botella",
+          "start": 455.345,
+          "end": 456.724
+        },
+        {
+          "word": "con",
+          "start": 456.724,
+          "end": 457.414
+        },
+        {
+          "word": "números",
+          "start": 457.414,
+          "end": 458.793
+        },
+        {
+          "word": "reales.",
+          "start": 458.793,
+          "end": 460.0
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "start": 462.0,
+      "end": 478.0,
+      "text": "Cada milisegundo que ahorrás en el pipeline se nota directamente en la experiencia final.",
+      "words": [
+        {
+          "word": "Cada",
+          "start": 462.0,
+          "end": 462.899
+        },
+        {
+          "word": "milisegundo",
+          "start": 462.899,
+          "end": 465.056
+        },
+        {
+          "word": "que",
+          "start": 465.056,
+          "end": 465.775
+        },
+        {
+          "word": "ahorrás",
+          "start": 465.775,
+          "end": 467.213
+        },
+        {
+          "word": "en",
+          "start": 467.213,
+          "end": 467.753
+        },
+        {
+          "word": "el",
+          "start": 467.753,
+          "end": 468.292
+        },
+        {
+          "word": "pipeline",
+          "start": 468.292,
+          "end": 469.91
+        },
+        {
+          "word": "se",
+          "start": 469.91,
+          "end": 470.449
+        },
+        {
+          "word": "nota",
+          "start": 470.449,
+          "end": 471.348
+        },
+        {
+          "word": "directamente",
+          "start": 471.348,
+          "end": 473.685
+        },
+        {
+          "word": "en",
+          "start": 473.685,
+          "end": 474.225
+        },
+        {
+          "word": "la",
+          "start": 474.225,
+          "end": 474.764
+        },
+        {
+          "word": "experiencia",
+          "start": 474.764,
+          "end": 476.921
+        },
+        {
+          "word": "final.",
+          "start": 476.921,
+          "end": 478.0
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "start": 480.0,
+      "end": 495.0,
+      "text": "Por eso registramos por separado el tiempo de detección, corte y render de cada clip.",
+      "words": [
+        {
+          "word": "Por",
+          "start": 480.0,
+          "end": 480.714
+        },
+        {
+          "word": "eso",
+          "start": 480.714,
+          "end": 481.429
+        },
+        {
+          "word": "registramos",
+          "start": 481.429,
+          "end": 483.571
+        },
+        {
+          "word": "por",
+          "start": 483.571,
+          "end": 484.286
+        },
+        {
+          "word": "separado",
+          "start": 484.286,
+          "end": 485.893
+        },
+        {
+          "word": "el",
+          "start": 485.893,
+          "end": 486.429
+        },
+        {
+          "word": "tiempo",
+          "start": 486.429,
+          "end": 487.679
+        },
+        {
+          "word": "de",
+          "start": 487.679,
+          "end": 488.214
+        },
+        {
+          "word": "detección,",
+          "start": 488.214,
+          "end": 490.0
+        },
+        {
+          "word": "corte",
+          "start": 490.0,
+          "end": 491.071
+        },
+        {
+          "word": "y",
+          "start": 491.071,
+          "end": 491.429
+        },
+        {
+          "word": "render",
+          "start": 491.429,
+          "end": 492.679
+        },
+        {
+          "word": "de",
+          "start": 492.679,
+          "end": 493.214
+        },
+        {
+          "word": "cada",
+          "start": 493.214,
+          "end": 494.107
+        },
+        {
+          "word": "clip.",
+          "start": 494.107,
+          "end": 495.0
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "start": 510.0,
+      "end": 516.5,
+      "text": "Atención a la regla de oro para ganar cualquier hackathon en 12 horas!",
+      "words": [
+        {
+          "word": "Atención",
+          "start": 510.0,
+          "end": 510.836
+        },
+        {
+          "word": "a",
+          "start": 510.836,
+          "end": 511.021
+        },
+        {
+          "word": "la",
+          "start": 511.021,
+          "end": 511.3
+        },
+        {
+          "word": "regla",
+          "start": 511.3,
+          "end": 511.857
+        },
+        {
+          "word": "de",
+          "start": 511.857,
+          "end": 512.136
+        },
+        {
+          "word": "oro",
+          "start": 512.136,
+          "end": 512.507
+        },
+        {
+          "word": "para",
+          "start": 512.507,
+          "end": 512.971
+        },
+        {
+          "word": "ganar",
+          "start": 512.971,
+          "end": 513.529
+        },
+        {
+          "word": "cualquier",
+          "start": 513.529,
+          "end": 514.457
+        },
+        {
+          "word": "hackathon",
+          "start": 514.457,
+          "end": 515.386
+        },
+        {
+          "word": "en",
+          "start": 515.386,
+          "end": 515.664
+        },
+        {
+          "word": "12",
+          "start": 515.664,
+          "end": 515.943
+        },
+        {
+          "word": "horas!",
+          "start": 515.943,
+          "end": 516.5
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "start": 517.0,
+      "end": 523.5,
+      "text": "Cortá el 70% de las features y dejá funcionando de punta a punta una sola cosa increíble.",
+      "words": [
+        {
+          "word": "Cortá",
+          "start": 517.0,
+          "end": 517.443
+        },
+        {
+          "word": "el",
+          "start": 517.443,
+          "end": 517.665
+        },
+        {
+          "word": "70%",
+          "start": 517.665,
+          "end": 517.886
+        },
+        {
+          "word": "de",
+          "start": 517.886,
+          "end": 518.108
+        },
+        {
+          "word": "las",
+          "start": 518.108,
+          "end": 518.403
+        },
+        {
+          "word": "features",
+          "start": 518.403,
+          "end": 519.068
+        },
+        {
+          "word": "y",
+          "start": 519.068,
+          "end": 519.216
+        },
+        {
+          "word": "dejá",
+          "start": 519.216,
+          "end": 519.585
+        },
+        {
+          "word": "funcionando",
+          "start": 519.585,
+          "end": 520.472
+        },
+        {
+          "word": "de",
+          "start": 520.472,
+          "end": 520.693
+        },
+        {
+          "word": "punta",
+          "start": 520.693,
+          "end": 521.136
+        },
+        {
+          "word": "a",
+          "start": 521.136,
+          "end": 521.284
+        },
+        {
+          "word": "punta",
+          "start": 521.284,
+          "end": 521.727
+        },
+        {
+          "word": "una",
+          "start": 521.727,
+          "end": 522.023
+        },
+        {
+          "word": "sola",
+          "start": 522.023,
+          "end": 522.392
+        },
+        {
+          "word": "cosa",
+          "start": 522.392,
+          "end": 522.761
+        },
+        {
+          "word": "increíble.",
+          "start": 522.761,
+          "end": 523.5
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "start": 524.0,
+      "end": 530.0,
+      "text": "Una demo viva que sorprende siempre le gana a una promesa perfecta en slides!",
+      "words": [
+        {
+          "word": "Una",
+          "start": 524.0,
+          "end": 524.312
+        },
+        {
+          "word": "demo",
+          "start": 524.312,
+          "end": 524.701
+        },
+        {
+          "word": "viva",
+          "start": 524.701,
+          "end": 525.091
+        },
+        {
+          "word": "que",
+          "start": 525.091,
+          "end": 525.403
+        },
+        {
+          "word": "sorprende",
+          "start": 525.403,
+          "end": 526.182
+        },
+        {
+          "word": "siempre",
+          "start": 526.182,
+          "end": 526.805
+        },
+        {
+          "word": "le",
+          "start": 526.805,
+          "end": 527.039
+        },
+        {
+          "word": "gana",
+          "start": 527.039,
+          "end": 527.429
+        },
+        {
+          "word": "a",
+          "start": 527.429,
+          "end": 527.584
+        },
+        {
+          "word": "una",
+          "start": 527.584,
+          "end": 527.896
+        },
+        {
+          "word": "promesa",
+          "start": 527.896,
+          "end": 528.519
+        },
+        {
+          "word": "perfecta",
+          "start": 528.519,
+          "end": 529.221
+        },
+        {
+          "word": "en",
+          "start": 529.221,
+          "end": 529.455
+        },
+        {
+          "word": "slides!",
+          "start": 529.455,
+          "end": 530.0
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "start": 540.0,
+      "end": 555.0,
+      "text": "Muchas gracias a todos por escuchar hasta acá y por compartir esta jornada.",
+      "words": [
+        {
+          "word": "Muchas",
+          "start": 540.0,
+          "end": 541.4
+        },
+        {
+          "word": "gracias",
+          "start": 541.4,
+          "end": 543.0
+        },
+        {
+          "word": "a",
+          "start": 543.0,
+          "end": 543.4
+        },
+        {
+          "word": "todos",
+          "start": 543.4,
+          "end": 544.6
+        },
+        {
+          "word": "por",
+          "start": 544.6,
+          "end": 545.4
+        },
+        {
+          "word": "escuchar",
+          "start": 545.4,
+          "end": 547.2
+        },
+        {
+          "word": "hasta",
+          "start": 547.2,
+          "end": 548.4
+        },
+        {
+          "word": "acá",
+          "start": 548.4,
+          "end": 549.2
+        },
+        {
+          "word": "y",
+          "start": 549.2,
+          "end": 549.6
+        },
+        {
+          "word": "por",
+          "start": 549.6,
+          "end": 550.4
+        },
+        {
+          "word": "compartir",
+          "start": 550.4,
+          "end": 552.4
+        },
+        {
+          "word": "esta",
+          "start": 552.4,
+          "end": 553.4
+        },
+        {
+          "word": "jornada.",
+          "start": 553.4,
+          "end": 555.0
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "start": 557.0,
+      "end": 572.0,
+      "text": "Si quieren probar el repositorio o sumar ideas, vamos a estar acá todo el día.",
+      "words": [
+        {
+          "word": "Si",
+          "start": 557.0,
+          "end": 557.584
+        },
+        {
+          "word": "quieren",
+          "start": 557.584,
+          "end": 559.143
+        },
+        {
+          "word": "probar",
+          "start": 559.143,
+          "end": 560.506
+        },
+        {
+          "word": "el",
+          "start": 560.506,
+          "end": 561.091
+        },
+        {
+          "word": "repositorio",
+          "start": 561.091,
+          "end": 563.429
+        },
+        {
+          "word": "o",
+          "start": 563.429,
+          "end": 563.818
+        },
+        {
+          "word": "sumar",
+          "start": 563.818,
+          "end": 564.987
+        },
+        {
+          "word": "ideas,",
+          "start": 564.987,
+          "end": 566.156
+        },
+        {
+          "word": "vamos",
+          "start": 566.156,
+          "end": 567.325
+        },
+        {
+          "word": "a",
+          "start": 567.325,
+          "end": 567.714
+        },
+        {
+          "word": "estar",
+          "start": 567.714,
+          "end": 568.883
+        },
+        {
+          "word": "acá",
+          "start": 568.883,
+          "end": 569.662
+        },
+        {
+          "word": "todo",
+          "start": 569.662,
+          "end": 570.636
+        },
+        {
+          "word": "el",
+          "start": 570.636,
+          "end": 571.221
+        },
+        {
+          "word": "día.",
+          "start": 571.221,
+          "end": 572.0
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "start": 575.0,
+      "end": 592.0,
+      "text": "Ahora abrimos espacio para preguntas del público antes de pasar al siguiente equipo.",
+      "words": [
+        {
+          "word": "Ahora",
+          "start": 575.0,
+          "end": 576.214
+        },
+        {
+          "word": "abrimos",
+          "start": 576.214,
+          "end": 577.833
+        },
+        {
+          "word": "espacio",
+          "start": 577.833,
+          "end": 579.452
+        },
+        {
+          "word": "para",
+          "start": 579.452,
+          "end": 580.464
+        },
+        {
+          "word": "preguntas",
+          "start": 580.464,
+          "end": 582.488
+        },
+        {
+          "word": "del",
+          "start": 582.488,
+          "end": 583.298
+        },
+        {
+          "word": "público",
+          "start": 583.298,
+          "end": 584.917
+        },
+        {
+          "word": "antes",
+          "start": 584.917,
+          "end": 586.131
+        },
+        {
+          "word": "de",
+          "start": 586.131,
+          "end": 586.738
+        },
+        {
+          "word": "pasar",
+          "start": 586.738,
+          "end": 587.952
+        },
+        {
+          "word": "al",
+          "start": 587.952,
+          "end": 588.56
+        },
+        {
+          "word": "siguiente",
+          "start": 588.56,
+          "end": 590.583
+        },
+        {
+          "word": "equipo.",
+          "start": 590.583,
+          "end": 592.0
+        }
+      ]
+    }
+  ]
+}

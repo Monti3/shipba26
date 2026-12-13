@@ -1,0 +1,11 @@
+[project]
+name = "live-reels"
+version = "0.1.0"
+description = "Generador de reels verticales 9:16 en vivo con subtítulos karaoke y latencia < 5s"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.28.0",
+    "websockets>=13.0",
+]

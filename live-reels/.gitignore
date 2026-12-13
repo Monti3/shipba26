@@ -1,0 +1,7 @@
+.env
+.venv/
+.buffer_hls/
+reels/
+models/
+__pycache__/
+*.pyc

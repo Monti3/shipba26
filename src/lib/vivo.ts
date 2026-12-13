@@ -113,6 +113,8 @@ export type ReelVivo = {
   tipo: string;
   duracionMs: number;
   texto: string;
+  /** El video, para subirlo al público (Supabase Storage). */
+  blob: Blob;
 };
 
 function tipoGrabacion() {
@@ -180,6 +182,7 @@ export class Grabador {
           tipo,
           duracionMs: Math.round(performance.now() - this.inicioTramo),
           texto: this.texto.join(" "),
+          blob,
         });
       }
       if (this.activo) this.nuevoTramo();

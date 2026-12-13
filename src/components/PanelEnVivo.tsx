@@ -2,8 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Microfono, Reel } from "@/design/icons";
+import type { Brief } from "@/lib/brief";
 import type { Director } from "@/lib/director";
+import type { EstadoLienzo } from "@/lib/lienzo";
+import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
 import { Grabador, reconocimientoDisponible, Subtitulador, type ReelVivo } from "@/lib/vivo";
+import { PanelPublico } from "./PanelPublico";
 
 type Props = {
   director: Director;
@@ -14,6 +18,9 @@ type Props = {
   alHerramientas: () => void;
   latenciaMs: number | null;
   slides: number;
+  /** Para emitirle el tablero al público (celulares por QR). */
+  lienzo: EstadoLienzo;
+  paleta: Brief["paleta"];
   log: (texto: string, tipo?: "info" | "error") => void;
 };
 
@@ -36,6 +43,9 @@ export function PanelEnVivo(p: Props) {
   const grab = useRef<Grabador | null>(null);
   const inicio = useRef(0);
   const analizador = useRef<{ ctx: AudioContext; raf: number } | null>(null);
+  const emisor = useRef<Emisor | null>(null);
+  const dejarDeAnunciar = useRef<() => void>(() => {});
+  const ultimaFraseRef = useRef("");
 
   const [camaras, setCamaras] = useState<Dispositivo[]>([]);
   const [mics, setMics] = useState<Dispositivo[]>([]);
@@ -49,6 +59,9 @@ export function PanelEnVivo(p: Props) {
   const [reels, setReels] = useState<ReelVivo[]>([]);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [segundos, setSegundos] = useState(0);
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const [conexion, setConexion] = useState<"apagado" | "conectando" | "conectado" | "error">("apagado");
+  const [verPublico, setVerPublico] = useState(false);
   const [sinVoz] = useState(() => typeof window !== "undefined" && !reconocimientoDisponible());
 
   const medir = useCallback((s: MediaStream) => {
@@ -103,8 +116,15 @@ export function PanelEnVivo(p: Props) {
     return () => clearInterval(id);
   }, [enVivo]);
 
+  // El tablero viaja al público cada vez que cambia (con freno dentro del emisor).
+  useEffect(() => {
+    if (enVivo) emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
+  }, [enVivo, p.lienzo, p.paleta]);
+
   useEffect(
     () => () => {
+      dejarDeAnunciar.current();
+      emisor.current?.cerrar();
       sub.current?.detener();
       grab.current?.detener();
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -119,10 +139,28 @@ export function PanelEnVivo(p: Props) {
     director.reiniciar();
     inicio.current = performance.now();
     setSegundos(0);
+    // Sesión pública: código corto, canal en vivo y anuncio en el vestíbulo.
+    const cod = nuevoCodigo();
+    emisor.current?.cerrar();
+    dejarDeAnunciar.current();
+    const em = new Emisor(cod, setConexion);
+    em.estado({ vivo: true, inicio: Date.now() });
+    emisor.current = em;
+    dejarDeAnunciar.current = anunciarCharla(cod, () => ultimaFraseRef.current);
+    setCodigo(cod);
+    try {
+      localStorage.setItem("lg-charla-vivo", cod);
+    } catch {}
+    ultimaFraseRef.current = "";
     const s = new Subtitulador(`vivo-${Date.now()}`, {
-      alParcial: setParcial,
+      alParcial: (t) => {
+        setParcial(t);
+        emisor.current?.subtitulo({ parcial: t, final: ultimaFraseRef.current });
+      },
       alFinal: (seg) => {
         setUltimaFrase(seg.text);
+        ultimaFraseRef.current = seg.text;
+        emisor.current?.subtitulo({ parcial: "", final: seg.text });
         grab.current?.anotar(seg.text);
         director.recibir(seg);
       },
@@ -131,6 +169,14 @@ export function PanelEnVivo(p: Props) {
     const g = new Grabador(stream.current, (r) => {
       setReels((rs) => [r, ...rs]);
       log(`Reel cortado: «${r.titulo}» (${Math.round(r.duracionMs / 1000)} s)`);
+      // Al público: se sube el video y se avisa. Si falla, el reel queda solo acá.
+      const em2 = emisor.current;
+      if (em2) {
+        void em2.subirReel(r.blob, r.id, r.tipo).then((url) => {
+          if (url) em2.reel({ id: r.id, titulo: r.titulo, url, duracionMs: r.duracionMs, texto: r.texto });
+          else log(`El reel «${r.titulo}» no se pudo subir para el público`, "error");
+        });
+      }
     });
     s.iniciar(inicio.current);
     g.iniciar();
@@ -149,6 +195,12 @@ export function PanelEnVivo(p: Props) {
     grab.current?.detener("Cierre de la charla");
     director.terminar();
     registrarCorte(null);
+    emisor.current?.estado({ vivo: false, inicio: null });
+    dejarDeAnunciar.current();
+    dejarDeAnunciar.current = () => {};
+    try {
+      localStorage.removeItem("lg-charla-vivo");
+    } catch {}
     setEnVivo(false);
     alCambiarVivo(false);
     setParcial("");
@@ -224,6 +276,11 @@ export function PanelEnVivo(p: Props) {
                 ))}
               </select>
             </label>
+            {!publicoDisponible && (
+              <p className="rounded-2xl border border-linea px-4 py-3 text-[14px] text-tinta-2">
+                Público desactivado: faltan claves de Supabase. La charla funciona igual en esta pantalla.
+              </p>
+            )}
             {sinVoz && (
               <p className="rounded-2xl border border-vivo/40 px-4 py-3 text-[14px] text-tinta">
                 Este navegador no transcribe en vivo. Abrí esta página en Chrome de escritorio.
@@ -264,6 +321,12 @@ export function PanelEnVivo(p: Props) {
           <span>{p.slides} slides</span>
           <span>{reels.length} reels</span>
         </span>
+        <button type="button" onClick={() => setVerPublico(true)} className="flex items-center gap-2 text-[14px] text-tinta hover:text-lima">
+          <span
+            className={`size-1.5 rounded-full ${conexion === "conectado" ? "bg-menta" : conexion === "error" ? "bg-vivo" : "bg-tinta-3"}`}
+          />
+          Público{codigo ? ` · ${codigo}` : ""}
+        </button>
         <button type="button" onClick={p.alHerramientas} className="text-[14px] text-tinta-2 hover:text-tinta">
           Herramientas
         </button>
@@ -333,6 +396,8 @@ export function PanelEnVivo(p: Props) {
           <span className="text-tinta underline decoration-lima decoration-2 underline-offset-[7px]">{parcial}</span>
         </p>
       </div>
+
+      {verPublico && <PanelPublico codigo={codigo} conexion={conexion} alCerrar={() => setVerPublico(false)} />}
     </>
   );
 }

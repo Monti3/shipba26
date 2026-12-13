@@ -51,7 +51,7 @@ export function NavEscritorio() {
             <span className="absolute top-2.5 right-3 size-2 rounded-full bg-vivo" />
           </button>
           <Link
-            href="#"
+            href="/vivo"
             className="flex h-11 items-center gap-2 rounded-full bg-lima pr-5 pl-4 text-[15px] font-medium text-noche transition-transform hover:scale-[1.02]"
           >
             <Microfono size={18} />
@@ -102,7 +102,7 @@ export function BarraPestanas() {
         {tabs.map(({ label, icono: Icono, activo, central }) => (
           <li key={label}>
             {central ? (
-              <Link href="#" aria-label="Dar una charla" className="grid size-12 place-items-center rounded-full bg-lima text-noche">
+              <Link href="/vivo" aria-label="Dar una charla" className="grid size-12 place-items-center rounded-full bg-lima text-noche">
                 <Icono size={24} />
               </Link>
             ) : (

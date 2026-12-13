@@ -414,6 +414,8 @@ export function Prototipo() {
         alHerramientas={() => setPaneles((v) => !v)}
         latenciaMs={ultima?.ms ?? null}
         slides={lienzo.orden.length}
+        lienzo={lienzo}
+        paleta={brief.paleta}
         log={log}
       />
 

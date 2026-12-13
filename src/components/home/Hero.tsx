@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Aura } from "@/design/aura/Aura";
 import { Microfono, Play } from "@/design/icons";
 import { SubtitulosVivos } from "./SubtitulosVivos";
+import { VerCharla } from "./VerCharla";
 
 export function Hero() {
   return (
@@ -22,19 +23,18 @@ export function Hero() {
             </p>
             <div className="flex flex-col gap-3 sm:flex-row max-sm:[&>a]:justify-center">
               <Link
-                href="#"
+                href="/vivo"
                 className="flex h-13 items-center gap-2.5 rounded-full bg-lima pr-6 pl-5 text-base font-medium text-noche transition-transform hover:scale-[1.02]"
               >
                 <Microfono size={20} />
                 Dar una charla en vivo
               </Link>
-              <Link
-                href="#en-vivo"
+              <VerCharla
                 className="glass-oscuro hidden h-13 items-center sm:flex gap-2.5 rounded-full pr-6 pl-5 text-base transition-colors hover:bg-white/10"
               >
                 <Play size={18} />
                 Ver una charla
-              </Link>
+              </VerCharla>
             </div>
           </div>
         </div>

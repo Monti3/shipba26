@@ -26,6 +26,13 @@ type Motor = "whisper-local" | "elevenlabs" | "openai";
 const MAX_INTENTOS = 2;
 const ESPERA_PRUEBA_MS = 15000;
 
+/** En la web (Vercel) el cuerpo de una función tiene un límite de ~4,5 MB. */
+const LIMITE_WEB_MB = 4.3;
+
+function esLocal() {
+  return ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+}
+
 export function Prototipo() {
   /* ---------------- estado ---------------- */
   const [segmentos, setSegmentos] = useState<Segmento[] | null>(null);
@@ -33,6 +40,10 @@ export function Prototipo() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [archivoAudio, setArchivoAudio] = useState<File | null>(null);
   const [motor, setMotor] = useState<Motor>("whisper-local");
+  // Whisper local solo existe si la app corre en tu compu; en la web arrancamos con la API.
+  useEffect(() => {
+    if (!esLocal()) setMotor("openai");
+  }, []);
   const [transcribiendo, setTranscribiendo] = useState(false);
 
   const [brief, setBrief] = useState<Brief>(BRIEF_POR_DEFECTO);
@@ -299,9 +310,20 @@ export function Prototipo() {
   const alElegirAudio = (f: File | undefined) => {
     if (!f) return;
     if (audioUrl) URL.revokeObjectURL(audioUrl);
+    // Un audio nuevo invalida la transcripción anterior (por ejemplo, la de la demo).
+    reiniciar();
+    setSegmentos(null);
+    setFuente("");
     setArchivoAudio(f);
     setAudioUrl(URL.createObjectURL(f));
-    log(`Audio: ${f.name}`);
+    const mb = f.size / 1024 / 1024;
+    log(`Audio: ${f.name} (${mb.toFixed(1)} MB). Ahora tocá «Transcribir»: se habilita ▶ Reproducir cuando termina.`);
+    if (!esLocal() && mb > LIMITE_WEB_MB) {
+      log(
+        `En la web el audio puede pesar hasta ~${LIMITE_WEB_MB} MB. Comprimilo, o transcribilo en tu compu y usá «Cargar JSON».`,
+        "error",
+      );
+    }
   };
 
   const alElegirJson = async (f: File | undefined) => {
@@ -322,8 +344,18 @@ export function Prototipo() {
       fd.append("audio", archivoAudio);
       fd.append("motor", motor);
       const res = await fetch("/api/transcribir", { method: "POST", body: fd });
-      const datos = await res.json();
-      if (!res.ok) throw new Error(datos.error);
+      const texto = await res.text();
+      let datos: { error?: string; segmentos: Segmento[]; fuente: string; ms: number };
+      try {
+        datos = JSON.parse(texto);
+      } catch {
+        if (res.status === 413) {
+          throw new Error(`el audio es demasiado grande para la web (máx. ~${LIMITE_WEB_MB} MB). Comprimilo o transcribilo en tu compu.`);
+        }
+        throw new Error(`el servidor respondió ${res.status}: ${texto.slice(0, 200)}`);
+      }
+      if (!res.ok) throw new Error(datos.error ?? `error ${res.status}`);
+      if (!datos.segmentos?.length) throw new Error("no se detectó voz en el audio");
       cargarTranscripcion(datos.segmentos, datos.fuente);
       log(`Transcripto en ${(datos.ms / 1000).toFixed(1)} s`);
     } catch (e) {
@@ -412,7 +444,11 @@ export function Prototipo() {
           <option value="elevenlabs">ElevenLabs</option>
           <option value="openai">Whisper (API OpenAI)</option>
         </select>
-        <button className="boton" disabled={!archivoAudio || transcribiendo} onClick={transcribir}>
+        <button
+          className={archivoAudio && !segmentos && !transcribiendo ? "boton-primario" : "boton"}
+          disabled={!archivoAudio || transcribiendo}
+          onClick={transcribir}
+        >
           {transcribiendo ? "Transcribiendo…" : "Transcribir"}
         </button>
         <label className="boton">
@@ -428,7 +464,12 @@ export function Prototipo() {
 
         <span className="mx-1 h-6 w-px bg-white/15" />
 
-        <button className="boton-primario" disabled={!segmentos} onClick={alternarPlay}>
+        <button
+          className="boton-primario"
+          disabled={!segmentos}
+          onClick={alternarPlay}
+          title={segmentos ? undefined : "Primero transcribí el audio, cargá un JSON o tocá «Demo»"}
+        >
           {reproduciendo ? "Pausa" : "▶ Reproducir"}
         </button>
         <button className="boton" disabled={!segmentos} onClick={reiniciar}>Reiniciar</button>

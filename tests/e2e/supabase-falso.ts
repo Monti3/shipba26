@@ -290,6 +290,10 @@ export async function simularCuentas(page: Page, opciones: { confirmarMail?: boo
     clips,
     pedidos,
     crearUsuario,
+    fragmentoConfirmacion(u: Usuario) {
+      const { access_token, refresh_token, token_type, expires_in } = sesion(u);
+      return new URLSearchParams({ type: "signup", access_token, refresh_token, token_type, expires_in: String(expires_in) }).toString();
+    },
     /** Deja a la página con la sesión de ese usuario ya iniciada (antes de cargarla). */
     async ingresarComo(u: Usuario) {
       await page.addInitScript((s) => localStorage.setItem("sb-kvvpcgvcoheneqvcgtmf-auth-token", JSON.stringify(s)), sesion(u));

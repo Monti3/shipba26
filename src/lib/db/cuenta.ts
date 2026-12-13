@@ -122,8 +122,11 @@ export async function registrar(datos: { nombre: string; email: string; clave: s
     const { data, error } = await sb.auth.signUp({
       email: mailDeCuenta(datos.email),
       password: datos.clave,
-      // El trigger `al_crear_usuario` arma el perfil con esto.
-      options: { data: { nombre: datos.nombre.trim(), rol: datos.rol, usuario: mailDeCuenta(datos.email).split("@")[0] } },
+      options: {
+        emailRedirectTo: new URL("/entrar", window.location.origin).href,
+        // El trigger `al_crear_usuario` arma el perfil con esto.
+        data: { nombre: datos.nombre.trim(), rol: datos.rol, usuario: mailDeCuenta(datos.email).split("@")[0] },
+      },
     });
     if (error) return { ok: false, error: traducir(error.message, error.code) };
     // Con «Confirm email» activado en Supabase no hay sesión hasta abrir el mail.

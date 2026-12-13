@@ -85,7 +85,7 @@ export function Entrar() {
             <p className="dato text-tinta-3">Falta un paso</p>
             <h1 className="mt-4 text-[clamp(34px,6vw,48px)] leading-[1.02] font-extralight tracking-[-0.045em]">Revisá tu mail.</h1>
             <p className="mt-4 text-[16px] leading-relaxed text-tinta-2">
-              Te mandamos un link a <span className="text-tinta">{mailDeCuenta(email)}</span>. Abrilo y después ingresá con tu contraseña.
+              Te mandamos un link a <span className="text-tinta">{mailDeCuenta(email)}</span>. Abrilo para confirmar tu cuenta e ingresar.
             </p>
             <button type="button" onClick={() => cambiarModo("ingresar")} className="boton-primario boton-g mt-8 w-full">
               Ya lo abrí: ingresar

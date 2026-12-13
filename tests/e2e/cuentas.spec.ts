@@ -56,6 +56,29 @@ const captura = async (page: Page, nombre: string, bajar = 0) => {
 };
 if (CAPTURAS) test.use({ deviceScaleFactor: 2 });
 
+test("confirmar el mail vuelve a /entrar del mismo sitio y abre la sesión", async ({ page }) => {
+  await simularSupabase(page);
+  const base = await simularCuentas(page, { confirmarMail: true });
+  await page.goto("/entrar?siguiente=/mis-charlas");
+  const destino = new URL("/entrar", page.url()).href;
+  await page.getByRole("button", { name: "Crear cuenta" }).first().click();
+  await page.getByLabel("Tu nombre").fill("Ana");
+  await page.getByLabel("Mail o usuario").fill("ana@example.com");
+  await page.getByLabel("Contraseña").fill("secreta123");
+  const pedido = page.waitForRequest((req) => req.method() === "POST" && new URL(req.url()).pathname === "/auth/v1/signup");
+  await page.locator("form").getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(page.getByRole("heading", { name: "Revisá tu mail." })).toBeVisible();
+  expect(new URL((await pedido).url()).searchParams.get("redirect_to")).toBe(destino);
+
+  // Abrir el enlace del mail carga la app de nuevo con la sesión en el fragmento.
+  await page.goto("about:blank");
+  await page.goto(destino + "#" + base.fragmentoConfirmacion(base.usuarios[0]));
+  await expect(page.getByRole("heading", { name: "Hola, Ana." })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await page.reload();
+  await expect(page.getByText("Ingresaste con ana@example.com.")).toBeVisible();
+});
+
 test("speaker: crea su cuenta, da una charla, la revisa, aprueba un reel y publica", async ({ page }) => {
   test.setTimeout(120_000);
   const errores = juntarErrores(page);

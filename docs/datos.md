@@ -82,14 +82,16 @@ privacidad real para borradores, el camino es bucket privado + URL firmadas, y c
   todas las pantallas con cuenta son de cliente (el estudio usa cámara y Realtime) y los permisos los decide RLS en la base, no el servidor de Next;
   con `cacheComponents`, leer cookies en el servidor volvería dinámicas esas rutas y obligaría a refrescar tokens en `proxy.ts`, sin ganar seguridad.
   Si más adelante hay rutas de servidor que dependan de la cuenta (o SSR del feed personalizado), ahí sí corresponde `@supabase/ssr`.
-- **Un solo cliente por pestaña:** `supabase()` de `src/lib/publico.ts` (único cambio en ese archivo: `persistSession: true`). La sesión vale también para Realtime y Storage.
+- **Un solo cliente por pestaña:** `supabase()` de `src/lib/publico.ts`. La sesión vale también para Realtime y Storage.
 - `/entrar?siguiente=/ruta` vuelve a esa ruta al ingresar (solo rutas internas).
 
 ### Qué configurar en Supabase (proyecto `kvvpcgvcoheneqvcgtmf`)
 
 1. **Aplicar la migración** `supabase/migrations/20261213120000_cuentas_y_charlas.sql`. Hasta entonces las cuentas ingresan pero nada se guarda (el estudio lo avisa al terminar y sigue andando como sin cuenta).
 2. **Authentication → Sign In / Providers → Email:** proveedor activado y **«Confirm email» desactivado** para la demo (si queda activado, registrarse muestra «Revisá tu mail» y no hay sesión hasta abrir el link; además el SMTP por defecto manda muy pocos mails por hora). «Allow new users to sign up» activado.
-3. **Authentication → URL Configuration:** Site URL = el dominio de producción (solo importa si se reactiva la confirmación por mail).
+3. En **Authentication → URL Configuration**, usar `https://liveguide-seven.vercel.app` como **Site URL** de producción.
+   Para confirmar por mail, agregar a **Redirect URLs** la URL exacta de `/entrar` de cada entorno habilitado, por ejemplo `https://liveguide-seven.vercel.app/entrar` y el alias de la rama de preview terminado en `/entrar`.
+   El registro envía esa ruta del sitio actual en `emailRedirectTo`. Si Supabase no la admite, vuelve a **Site URL**. Al volver a `/entrar`, el cliente procesa la sesión de registro y limpia el fragmento de la URL.
 4. **Storage:** nada a mano; la migración deja el bucket `clips` público, con sus tipos, su límite y las políticas nuevas.
 5. Después de aplicar: correr los *advisors* de seguridad del proyecto y confirmar que no marcan tablas sin RLS.
 

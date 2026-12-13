@@ -27,7 +27,15 @@ let cliente: SupabaseClient | null = null;
 export function supabase(): SupabaseClient | null {
   if (!publicoDisponible) return null;
   // La sesión de la cuenta (src/lib/db/cuenta.ts) vive en este mismo cliente, guardada en localStorage.
-  cliente ??= createClient(URL!, CLAVE!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } });
+  cliente ??= createClient(URL!, CLAVE!, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      // Solo el regreso del mail de registro inicia sesión desde la URL.
+      detectSessionInUrl: (url, params) => url.pathname === "/entrar" && params.type === "signup" && Boolean(params.access_token),
+    },
+    realtime: { params: { eventsPerSecond: 20 } },
+  });
   return cliente;
 }
 

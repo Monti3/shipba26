@@ -61,6 +61,18 @@ const escapar = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /**
+ * De dónde carga cada slide el kit y three.js. Las versiones de prueba de Vercel piden iniciar
+ * sesión, y el iframe aislado no lleva la sesión: ahí los archivos salen del sitio público.
+ * Aporte de Mateo (3a0c391). Solo lo usa el ensayo V2 (`documentoSlide(..., { kitPublico: true })`):
+ * el estudio V1 sigue cargando siempre desde su propio origen. El origen público es una constante
+ * (nunca lo elige el usuario) y solo se usa en previews protegidas del equipo.
+ */
+export const SITIO_PUBLICO = "https://liveguide-seven.vercel.app";
+const PREVIEW_PROTEGIDA = /^[a-z0-9-]+-monti3s-projects\.vercel\.app$/;
+export const origenDelKit = (sitio: { origin: string; hostname: string }) =>
+  PREVIEW_PROTEGIDA.test(sitio.hostname) ? SITIO_PUBLICO : sitio.origin;
+
+/**
  * Documento completo de una slide. Corre en un iframe con sandbox «allow-scripts»
  * (origen opaco: no ve la app) y una CSP que solo deja cargar el kit y three.js
  * desde este mismo servidor: ningún otro pedido a la red.
@@ -75,9 +87,12 @@ export function documentoSlide(
   paletaBrief: Brief["paleta"],
   token: string,
   previa = false,
+  opciones: { kitPublico?: boolean } = {},
 ): string {
   const paleta = paletaEfectiva(paletaBrief);
-  const origen = typeof window !== "undefined" ? window.location.origin : "";
+  // El padre (para la captura de reels) es siempre esta página; el kit puede salir del sitio público (V2).
+  const padre = typeof window === "undefined" ? "" : window.location.origin;
+  const origen = typeof window === "undefined" ? "" : opciones.kitPublico ? origenDelKit(window.location) : padre;
   const fuente = fuentesCss ?? "";
   const importmap = JSON.stringify({
     imports: {
@@ -95,7 +110,7 @@ addEventListener("error",function(e){var m=e.message||(e.target&&e.target.src?"n
 addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
 addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},${previa ? 150 : 400})});
 </script>
-<script>${previa ? "" : scriptDeCaptura(origen)}</script>
+<script>${previa ? "" : scriptDeCaptura(padre)}</script>
 <script type="importmap">${importmap}</script>
 <style>${fuente}
 :root{--fondo:${paleta.fondo};--texto:${paleta.texto};--acento:${paleta.acento};--acento2:${paleta.acento2};--cian:#00B2FF;--hondo:#062A4F;--coral:#FF4D6D;--texto2:color-mix(in srgb,var(--texto) 66%,var(--fondo));--texto3:color-mix(in srgb,var(--texto) 42%,var(--fondo));--linea:color-mix(in srgb,var(--texto) 12%,transparent);--fuente:"Geologica",ui-sans-serif,system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace}
@@ -124,14 +139,25 @@ const NOMBRE_TIPO: Record<string, string> = { comparacion: "comparación", opini
  * Si la slide trae sus puntos (estudio y público), el título va a la columna izquierda,
  * donde lo pone el kit, y a la derecha se arma un boceto según el tipo de idea.
  */
-export function htmlBase(s: Slide): string {
+export function htmlBase(s: Slide, v2 = false): string {
   const titulo = abreviar(s.titulo, 90) || "Idea";
-  const idea = abreviar(s.idea, 150);
+  // V2 (Mateo, 3a0c391): idea más larga y título que se achica un escalón más.
+  const idea = abreviar(s.idea, v2 ? 190 : 150);
   const kicker = [s.tema, NOMBRE_TIPO[s.tipo] ?? s.tipo].filter(Boolean).map((x) => escapar(abreviar(x, 40))).join(" · ");
   const conBoceto = Array.isArray(s.puntos);
   // No se promete «generando» si no hay ninguna slide interactiva en camino.
   const generando = !s.rica || s.rica.estado === "generando" || s.rica.estado === "probando";
-  const tam = conBoceto ? (titulo.length > 34 ? 44 : 54) : titulo.length > 60 ? 64 : titulo.length > 32 ? 80 : 104;
+  const tam = conBoceto
+    ? v2 && titulo.length > 44
+      ? 36
+      : titulo.length > 34
+        ? 44
+        : 54
+    : titulo.length > 60
+      ? 64
+      : titulo.length > 32
+        ? 80
+        : 104;
   return `<style>
 .lgb{position:absolute;inset:0;padding:0 96px;display:flex;flex-direction:column;justify-content:center}
 .lgb-k{font:400 14px/1.6 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--texto3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:860px;opacity:0;animation:lgbIn .6s .05s forwards}
@@ -146,8 +172,8 @@ export function htmlBase(s: Slide): string {
 @keyframes lgbGira{to{transform:rotate(360deg)}}
 @keyframes lgbLate{50%{opacity:.35}}
 @keyframes lgbBarre{from{left:-30%}to{left:100%}}
-${conBoceto ? `.lgb{right:auto;width:502px;padding:64px 0 0 72px;justify-content:flex-start}.lgb-t{margin-top:22px;padding-bottom:.14em}.lgb-x{margin-top:14px;font-size:23px;-webkit-line-clamp:4}${BOCETO_CSS}` : ""}</style>
-${conBoceto ? boceto(s) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
+${conBoceto ? `.lgb{right:auto;width:502px;padding:64px 0 0 72px;justify-content:flex-start}.lgb-t{margin-top:22px;padding-bottom:.14em}.lgb-x{margin-top:14px;font-size:23px;-webkit-line-clamp:${v2 ? 7 : 4}}${BOCETO_CSS}` : ""}</style>
+${conBoceto ? boceto(s, v2) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
 ${generando ? ANILLO : ""}`;
 }
 

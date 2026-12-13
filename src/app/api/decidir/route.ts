@@ -1,3 +1,4 @@
+import { FotoVisual } from "@/core/dominio/visual";
 import { z } from "zod";
 import { BriefSchema } from "@/lib/brief";
 import { leerDirector } from "@/lib/ia";
@@ -5,6 +6,9 @@ import { LecturaSchema } from "@/lib/lienzo";
 import { ErrorConfig } from "@/lib/openai";
 
 const EntradaSchema = z.object({
+  escena: FotoVisual.optional(),
+  // Solo el ensayo (/vivo?motor=v2) lo manda; V1 y escena=1 llegan sin este campo, como siempre.
+  motor: z.literal("v2").optional(),
   brief: BriefSchema,
   lienzo: z.unknown(),
   ventana: z.string().min(1).max(12000),
@@ -25,13 +29,13 @@ export async function POST(req: Request) {
   }
   const t0 = Date.now();
   try {
-    const { crudo, proveedor, modelo, uso } = await leerDirector(entrada.data, entrada.data.proveedor === "gpt" ? "gpt" : "claude");
+    const { crudo, proveedor, modelo, uso } = await leerDirector(
+      entrada.data,
+      entrada.data.proveedor === "gpt" ? "gpt" : "claude",
+    );
     const lectura = LecturaSchema.safeParse(crudo);
     if (!lectura.success) {
-      return Response.json(
-        { error: `La IA devolvió un JSON inválido: ${lectura.error.message}` },
-        { status: 502 },
-      );
+      return Response.json({ error: `La IA devolvió un JSON inválido: ${lectura.error.message}` }, { status: 502 });
     }
     return Response.json({
       lectura: lectura.data,

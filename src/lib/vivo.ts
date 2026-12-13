@@ -16,7 +16,8 @@ type SR = {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
-  start: () => void;
+  /** Sin pista escucha el micrófono; con pista, ese audio (Chrome 135 o más nuevo). */
+  start: (pista?: MediaStreamTrack) => void;
   stop: () => void;
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
   onerror: ((e: { error: string }) => void) | null;
@@ -51,7 +52,8 @@ export class Subtitulador {
     private opciones: { movil?: boolean } = {},
   ) {}
 
-  iniciar(t0 = performance.now()) {
+  iniciar(t0 = performance.now(), pista?: MediaStreamTrack) {
+    const arrancar = (r: SR) => (pista ? r.start(pista) : r.start());
     const w = window as unknown as Record<string, new () => SR>;
     const Clase = w.SpeechRecognition || w.webkitSpeechRecognition;
     if (!Clase) {
@@ -115,11 +117,11 @@ export class Subtitulador {
       comprometidas.clear();
       if (!this.activo) return;
       try {
-        rec.start();
+        arrancar(rec);
       } catch {}
     };
     this.rec = rec;
-    rec.start();
+    arrancar(rec);
   }
 
   detener() {

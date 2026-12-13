@@ -1,7 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
-import { Prototipo } from "@/components/Prototipo";
+import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
 
 /**
  * El estudio arranca de cero en cada visita.
@@ -12,12 +11,12 @@ import { Prototipo } from "@/components/Prototipo";
  * anterior»: la fase «cierre», el tablero y los reels seguían ahí, con la cámara ya apagada.
  *
  * Una charla no es un borrador que convenga conservar: al esconderse la ruta (o desmontarse) se
- * cambia la `key`, y React descarta el estudio entero y monta uno nuevo. El estudio escondido no
- * corre efectos, así que no pide cámara ni abre canales hasta que se lo vuelve a mirar.
- * Ver node_modules/next/dist/docs/app/guides/preserving-ui-state.md.
+ * cambia la `key`, y React descarta lo de adentro (la decisión de motor y el estudio o el ensayo)
+ * y monta uno nuevo. Lo escondido no corre efectos, así que no pide cámara ni abre canales hasta
+ * que se lo vuelve a mirar. Ver node_modules/next/dist/docs/app/guides/preserving-ui-state.md.
  */
-export function EstudioFresco() {
+export function EstudioFresco({ children }: { children: ReactNode }) {
   const [visita, setVisita] = useState(0);
   useLayoutEffect(() => () => setVisita((v) => v + 1), []);
-  return <Prototipo key={visita} />;
+  return <Fragment key={visita}>{children}</Fragment>;
 }

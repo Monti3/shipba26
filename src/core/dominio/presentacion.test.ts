@@ -122,13 +122,11 @@ describe("modo presentación · mensajes", () => {
 
   it("con el motor V2 viaja la escena viva", () => {
     const visual = { ...inicioVisual(7), plano: "canal" as const, rev: 3 };
-    const m = aMensaje({
-      tipo: "foto",
-      foto: { lienzo: lienzoVacio(), paleta: BRIEF_POR_DEFECTO.paleta, fijada: null, codigo: null, qr: false, vivo: true, visual },
-    });
+    const foto = { lienzo: lienzoVacio(), paleta: BRIEF_POR_DEFECTO.paleta, fijada: null, codigo: null, qr: false, vivo: true, visual };
+    const m = aMensaje({ tipo: "foto", foto });
     expect(leerMensaje(structuredClone(m))).toEqual(m);
     // Una escena inválida no entra: la proyección sigue con la foto anterior.
-    expect(leerMensaje({ ...m, foto: { ...m.foto, visual: { ...visual, capas: 99 } } })).toBeNull();
+    expect(leerMensaje({ ...m, foto: { ...foto, visual: { ...visual, capas: 99 } } })).toBeNull();
   });
 
   it("descarta lo que no es suyo", () => {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { Flecha } from "@/design/icons";
-import { useCharlasEnVivo } from "./useCharlasEnVivo";
+import { useCharlas } from "./CharlasContexto";
 
 const leerMia = () => {
   try {
@@ -19,7 +19,7 @@ const sinSuscripcion = () => () => {};
  * Nada de muestra: si no contesta nadie en el vestíbulo, se dice eso.
  */
 export function CharlasEnVivo() {
-  const { charlas, estado } = useCharlasEnVivo();
+  const { charlas, estado } = useCharlas();
   const mia = useSyncExternalStore(sinSuscripcion, leerMia, () => null);
 
   return (
@@ -59,11 +59,16 @@ export function CharlasEnVivo() {
         <div className="rounded-2xl border border-dashed border-linea px-5 py-6">
           {estado === "buscando" ? (
             <p className="text-[15px] text-tinta-2">Buscando charlas en vivo…</p>
+          ) : estado === "apagado" ? (
+            <>
+              <p className="text-[15px] text-tinta">La lista en vivo está apagada en este entorno.</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-tinta-3">Con el código entrás igual.</p>
+            </>
           ) : estado === "listo" ? (
             <>
               <p className="text-[15px] text-tinta">Nadie está dando una charla ahora.</p>
               <p className="mt-1.5 text-[14px] leading-relaxed text-tinta-3">
-                Cuando alguien salga en vivo aparece acá, sin recargar. Si ya tenés el código, escribilo arriba.
+                Cuando alguien salga en vivo aparece acá, sin recargar. Si ya tenés el código, escribilo.
               </p>
             </>
           ) : (

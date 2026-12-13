@@ -1,44 +1,221 @@
+import Link from "next/link";
 import { CharlasEnVivo } from "@/components/home/CharlasEnVivo";
-import { DarCharla } from "@/components/home/DarCharla";
+import { CharlasProveedor } from "@/components/home/CharlasContexto";
+import { Cinta } from "@/components/home/Cinta";
 import { EntrarConCodigo } from "@/components/home/EntrarConCodigo";
+import { Lamina } from "@/components/home/Lamina";
 import { Marca } from "@/components/home/Marca";
-import { TableroDemo } from "@/components/home/TableroDemo";
+import { Nav } from "@/components/home/Nav";
+import { Flecha, Microfono } from "@/design/icons";
 
 /**
- * Inicio: el producto funcionando (demostración guionada del tablero) y las dos
- * entradas, una por rol. En el celular: la idea y la escena primero, enseguida el
- * código para el público, después la lista en vivo y la entrada del speaker.
+ * Inicio. El hero le habla a quien da la charla (una idea, una acción) y muestra el
+ * producto como lo que es: una voz que se vuelve cuatro pistas a la vez. La entrada del
+ * público va aparte, con su propio título. Después, qué ve cada rol y cómo funciona el
+ * tiempo real, contado con los parámetros que usa el código.
  */
+
+const COLUMNA = "mx-auto w-full max-w-[1440px] px-4 md:px-10";
+const TITULO = "text-[clamp(32px,3.6vw,52px)] leading-[1.02] font-extralight tracking-[-0.035em]";
+
+const PUBLICO = [
+  ["La slide de ahora", "No es una imagen: es código que corre en tu celular. Se toca, se gira, se prueba."],
+  ["El subtítulo", "Lo que se está diciendo, palabra por palabra, mientras se dice."],
+  ["Lo que va de la charla", "Volvés a una slide anterior a tu ritmo y retomás el vivo con un toque."],
+  ["Los reels", "Cada idea que se cierra queda como un video corto, en su propia pestaña."],
+];
+
+const SPEAKER = [
+  ["Antes", "Probás cámara y micrófono. Un medidor te confirma que te escucha."],
+  ["En vivo", "Hablás. El tablero, los subtítulos y los reels pasan solos, sin tocar nada."],
+  ["En la pantalla", "El código de cinco letras y el QR quedan a la vista para que la sala entre."],
+];
+
+const PASOS = [
+  [
+    "Voz a texto",
+    "El reconocimiento de voz del navegador entrega el texto parcial mientras hablás y la frase final cuando la cerrás.",
+    "Navegador del speaker",
+  ],
+  [
+    "Director",
+    "Cada 5 a 8 segundos un modelo de lenguaje lee los últimos 45 segundos de charla junto con un resumen del tablero y decide: seguir, ampliar la slide actual o abrir una nueva. Nunca hay más de una lectura en vuelo.",
+    "Servidor",
+  ],
+  ["Slide base", "Título, idea y puntos aparecen apenas el director decide. No espera al dibujo.", "Navegador"],
+  [
+    "Slide rica",
+    "Si lo que explicás es un proceso, un mecanismo, una comparación, un dato o un concepto, un segundo modelo escribe la slide como código: HTML, CSS y JavaScript, en 2D o en 3D con three.js. Llega en streaming y corre en un iframe aislado. Si falla, queda la base.",
+    "Servidor → iframe",
+  ],
+  [
+    "Reel",
+    "La cámara se graba por tramos. Cuando cerrás una idea se corta el archivo, y ese tramo es el reel. No hay edición de video.",
+    "Navegador → Storage",
+  ],
+  [
+    "Público",
+    "Todo sale por Supabase Realtime en modo broadcast, sin tablas. El celular que entra tarde saluda y recibe la foto completa de la charla.",
+    "Supabase Realtime",
+  ],
+];
+
 export default function Inicio() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1440px] flex-col px-4 pt-[max(env(safe-area-inset-top),14px)] pb-[max(env(safe-area-inset-bottom),20px)] md:px-10 md:pt-6 md:pb-10">
-      <header className="flex h-11 items-center md:h-12">
-        <Marca />
-      </header>
+    <CharlasProveedor>
+      <Nav />
 
-      <main className="mt-6 grid flex-1 grid-cols-1 gap-x-14 gap-y-8 [grid-template-areas:'titulo'_'escena'_'publico'_'speaker'] md:mt-8 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:grid-rows-[auto_auto_1fr] md:[grid-template-areas:'titulo_escena'_'speaker_escena'_'publico_escena']">
-        <h1 className="[grid-area:titulo] text-[clamp(56px,7.6vw,128px)] leading-[0.86] font-extralight tracking-[-0.055em] md:pt-6">
-          Hablá.
-          <br />
-          Se dibuja.
-        </h1>
+      <main>
+        {/* ---- Hero: para quien habla ---- */}
+        <section aria-labelledby="t-hero" className="border-b border-linea">
+          <div className={`${COLUMNA} grid gap-x-10 gap-y-6 pt-8 pb-8 md:grid-cols-[minmax(0,1fr)_310px] md:items-end md:pt-14 md:pb-11`}>
+            <h1 id="t-hero" className="text-[clamp(42px,5.3vw,80px)] leading-[0.96] font-extralight tracking-[-0.045em]">
+              Las charlas ya no se escuchan.
+              <br />
+              Se consumen.
+            </h1>
+            <div className="flex flex-col items-start gap-5 md:pb-1.5">
+              <p className="text-[17px] leading-[1.55] text-tinta-2">
+                Mientras hablás, LiveGuide entiende la idea que estás explicando y la dibuja en un tablero que el público toca desde el celular. Cada idea que cerrás sale como reel.
+              </p>
+              <Link
+                href="/vivo"
+                className="flex h-14 items-center gap-2.5 rounded-2xl bg-lima pr-6 pl-5 text-[17px] font-medium text-noche transition-transform hover:scale-[1.02] active:scale-[0.99]"
+              >
+                <Microfono size={20} />
+                Dar una charla
+              </Link>
+            </div>
+          </div>
 
-        <TableroDemo className="[grid-area:escena] aspect-[4/5] md:sticky md:top-6 md:aspect-auto md:h-[calc(100dvh-8.5rem)] md:max-h-[860px] md:min-h-[600px]" />
+          <Cinta className="h-[384px] md:h-[clamp(380px,calc(100dvh-26rem),500px)] border-t border-linea" />
 
-        <section aria-label="Dar una charla" className="[grid-area:speaker]">
-          <DarCharla />
+          <p className={`${COLUMNA} dato border-t border-linea py-3 text-tinta-3`}>
+            Demostración guionada <span className="max-sm:hidden">· una charla de ejemplo sobre por qué vuela un avión</span>
+          </p>
         </section>
 
-        <section aria-labelledby="t-entrar" className="flex flex-col gap-8 [grid-area:publico] md:border-t md:border-linea md:pt-8">
-          <div className="flex flex-col gap-4">
-            <h2 id="t-entrar" className="text-[26px] leading-none font-light tracking-[-0.025em]">
-              Entrar a una charla
-            </h2>
-            <EntrarConCodigo />
+        {/* ---- Público: entrar ---- */}
+        <section aria-labelledby="t-entrar" className="border-b border-linea">
+          <div className={`${COLUMNA} grid gap-x-16 gap-y-12 py-16 md:grid-cols-2 md:py-24`}>
+            <div id="entrar" className="flex scroll-mt-24 flex-col gap-6">
+              <div>
+                <p className="dato mb-4 text-tinta-3">Si estás en la sala</p>
+                <h2 id="t-entrar" className={TITULO}>
+                  Entrar a una charla
+                </h2>
+              </div>
+              <EntrarConCodigo />
+              <p className="max-w-[440px] text-[15px] leading-relaxed text-tinta-3">
+                Sin cuenta y sin instalar nada. Si escaneás el QR de la pantalla, entrás directo.
+              </p>
+            </div>
+            <div id="en-vivo" className="scroll-mt-24 md:pt-[34px]">
+              <CharlasEnVivo />
+            </div>
           </div>
-          <CharlasEnVivo />
+        </section>
+
+        {/* ---- Qué ve el público ---- */}
+        <section id="publico" aria-labelledby="t-publico" className="scroll-mt-16 border-b border-linea">
+          <div className={`${COLUMNA} grid gap-x-16 gap-y-10 py-16 md:grid-cols-2 md:py-24`}>
+            <div>
+              <p className="dato mb-4 text-tinta-3">Para el público · en el celular</p>
+              <h2 id="t-publico" className={TITULO}>
+                La charla en la mano, mientras pasa
+              </h2>
+              <dl className="mt-10 border-t border-linea">
+                {PUBLICO.map(([que, como]) => (
+                  <div key={que} className="grid gap-x-6 gap-y-1 border-b border-linea py-4 sm:grid-cols-[180px_1fr]">
+                    <dt className="text-[16px] font-normal text-tinta">{que}</dt>
+                    <dd className="text-[16px] leading-relaxed text-tinta-2">{como}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="md:pt-[34px]">
+              <Lamina />
+              <p className="dato mt-3 text-tinta-3">Ejemplo hecho a mano · las de una charla las escribe el motor</p>
+            </div>
+          </div>
+        </section>
+
+        {/* ---- Qué ve quien habla ---- */}
+        <section id="speaker" aria-labelledby="t-speaker" className="scroll-mt-16 border-b border-linea">
+          <div className={`${COLUMNA} grid gap-x-16 gap-y-10 py-16 md:grid-cols-2 md:py-24`}>
+            <div className="flex flex-col items-start">
+              <p className="dato mb-4 text-tinta-3">Para quien habla · en la compu</p>
+              <h2 id="t-speaker" className={TITULO}>
+                Vos explicás.
+                <br />
+                Nada más.
+              </h2>
+              <p className="mt-6 max-w-[460px] text-[17px] leading-[1.55] text-tinta-2">
+                No armás slides antes ni las pasás durante. Tampoco editás después: lo que dijiste ya quedó dibujado y cortado.
+              </p>
+              <Link
+                href="/vivo"
+                className="mt-8 flex h-14 items-center gap-2.5 rounded-2xl bg-lima pr-6 pl-5 text-[17px] font-medium text-noche transition-transform hover:scale-[1.02] active:scale-[0.99]"
+              >
+                <Microfono size={20} />
+                Dar una charla
+              </Link>
+              <p className="dato mt-4 text-tinta-3">Cámara y micrófono · Chrome de escritorio</p>
+            </div>
+            <ol className="border-t border-linea md:mt-[34px]">
+              {SPEAKER.map(([cuando, que]) => (
+                <li key={cuando} className="grid gap-x-6 gap-y-1 border-b border-linea py-5 sm:grid-cols-[150px_1fr]">
+                  <span className="dato pt-1 text-tinta-3">{cuando}</span>
+                  <span className="text-[19px] leading-snug font-light text-tinta">{que}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ---- Tiempo real ---- */}
+        <section id="tiempo-real" aria-labelledby="t-real" className="scroll-mt-16">
+          <div className={`${COLUMNA} py-16 md:py-24`}>
+            <p className="dato mb-4 text-tinta-3">Tiempo real · por dentro</p>
+            <h2 id="t-real" className={`${TITULO} max-w-[820px]`}>
+              Seis cosas pasan entre que lo decís y que alguien lo toca
+            </h2>
+            <ol className="mt-12 border-t border-linea">
+              {PASOS.map(([paso, que, donde], i) => (
+                <li key={paso} className="grid gap-x-8 gap-y-2 border-b border-linea py-6 md:grid-cols-[48px_220px_minmax(0,1fr)_200px] md:items-baseline">
+                  <span className="dato text-tinta-3 max-md:hidden">{String(i + 1).padStart(2, "0")}</span>
+                  <h3 className="text-[22px] leading-tight font-light tracking-[-0.015em] text-tinta">{paso}</h3>
+                  <p className="max-w-[640px] text-[16px] leading-relaxed text-tinta-2">{que}</p>
+                  <span className="dato text-tinta-3 md:text-right">{donde}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
       </main>
-    </div>
+
+      <footer className="border-t border-linea pb-[env(safe-area-inset-bottom)]">
+        <div className={`${COLUMNA} flex flex-col gap-8 py-10 md:flex-row md:items-end md:justify-between`}>
+          <div className="flex flex-col gap-3">
+            <Marca />
+            <p className="text-[15px] text-tinta-2">Las charlas ya no se escuchan. Se consumen.</p>
+          </div>
+          <div className="flex flex-col gap-4 md:items-end">
+            <nav aria-label="Pie" className="flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-tinta-2">
+              <a href="#entrar" className="transition-colors hover:text-tinta">
+                Entrar con código
+              </a>
+              <a href="#en-vivo" className="transition-colors hover:text-tinta">
+                En vivo
+              </a>
+              <Link href="/vivo" className="flex items-center gap-1.5 transition-colors hover:text-tinta">
+                Dar una charla <Flecha size={16} />
+              </Link>
+            </nav>
+            <p className="dato text-tinta-3">Ship BA 2026 · Buenos Aires</p>
+          </div>
+        </div>
+      </footer>
+    </CharlasProveedor>
   );
 }

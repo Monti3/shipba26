@@ -30,8 +30,10 @@ Reglas que valen para todas:
 
 ### 1. Inicio · `/` ✅
 - **Objetivo:** entender el producto viéndolo funcionar y elegir rol en un segundo.
-- **Hero:** «Hablá. Se dibuja.» + tablero en acción (globo con cables submarinos y subtítulo en una línea con la palabra actual subrayada en lima). Es un guion fijo y está rotulado «Demostración guionada»; sin coral, porque no es en vivo. Con movimiento reducido queda un cuadro fijo.
-- **Acción principal:** «Dar una charla» (lima) → `/vivo`. En celular el orden es: idea → demostración → código → en vivo → dar una charla.
+- **Barra:** marca · En vivo (punto coral y cantidad solo si hay charlas reales) · Para el público · Para quien habla · Tiempo real · Dar una charla · «Entrar con código» (lleva a `#entrar` y enfoca el campo). En celular: marca + «Entrar con código» + menú.
+- **Hero:** «Las charlas ya no se escuchan. Se consumen.» + la cinta: cuatro pistas (voz, subtítulo, tablero, reels) que se escriben a la vez en el cabezal «ahora». Es un guion fijo (charla de ejemplo sobre por qué vuela un avión) y está rotulado «Demostración guionada»; sin coral, porque no es en vivo. Se pausa fuera de pantalla y con movimiento reducido queda un cuadro fijo.
+- **Acción principal:** «Dar una charla» (lima) → `/vivo`. La entrada del público es una sección aparte, debajo del hero.
+- **Debajo:** entrar con código + en vivo ahora · qué ve el público (con una slide de ejemplo que se toca) · qué ve quien habla · tiempo real por dentro · pie.
 - **Estados:** sin estados propios del speaker. Si este dispositivo tiene una charla en vivo (`localStorage lg-charla-vivo`) y el vestíbulo la confirma, aparece en la lista marcada «Tu charla».
 - **Lleva a:** `/vivo`.
 

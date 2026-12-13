@@ -56,15 +56,40 @@ const captura = async (page: Page, nombre: string, bajar = 0) => {
 };
 if (CAPTURAS) test.use({ deviceScaleFactor: 2 });
 
+async function completarRegistro(page: Page) {
+  await page.getByRole("button", { name: "Crear cuenta" }).first().click();
+  await page.getByLabel("Tu nombre").fill("Ana");
+  await page.getByLabel("Mail o usuario").fill("ana@example.com");
+  await page.getByLabel("Contraseña").fill("secreta123");
+}
+
+test("el registro distingue los límites de envío, de solicitudes y de espera por mail", async ({ page }) => {
+  await simularSupabase(page);
+  const casos = [
+    { error_code: "over_email_send_rate_limit", msg: "Email rate limit exceeded", aviso: /límite de envío de mails/ },
+    { error_code: "over_email_send_rate_limit", msg: "For security purposes, you can only request this after 27 seconds.", aviso: /Esperá 27 segundos/ },
+    { error_code: "over_request_rate_limit", msg: "Too many requests", aviso: /Demasiadas solicitudes/ },
+  ];
+  let intento = 0;
+  await page.route("**/auth/v1/signup**", (ruta) => {
+    const { error_code, msg } = casos[intento++];
+    return ruta.fulfill({ status: 429, json: { error_code, msg } });
+  });
+  await page.goto("/entrar");
+  await completarRegistro(page);
+  for (const { aviso } of casos) {
+    await page.locator("form").getByRole("button", { name: "Crear cuenta" }).click();
+    await expect(page.locator("form").getByRole("alert")).toHaveText(aviso);
+  }
+  expect(intento).toBe(casos.length);
+});
+
 test("confirmar el mail vuelve a /entrar del mismo sitio y abre la sesión", async ({ page }) => {
   await simularSupabase(page);
   const base = await simularCuentas(page, { confirmarMail: true });
   await page.goto("/entrar?siguiente=/mis-charlas");
   const destino = new URL("/entrar", page.url()).href;
-  await page.getByRole("button", { name: "Crear cuenta" }).first().click();
-  await page.getByLabel("Tu nombre").fill("Ana");
-  await page.getByLabel("Mail o usuario").fill("ana@example.com");
-  await page.getByLabel("Contraseña").fill("secreta123");
+  await completarRegistro(page);
   const pedido = page.waitForRequest((req) => req.method() === "POST" && new URL(req.url()).pathname === "/auth/v1/signup");
   await page.locator("form").getByRole("button", { name: "Crear cuenta" }).click();
   await expect(page.getByRole("heading", { name: "Revisá tu mail." })).toBeVisible();

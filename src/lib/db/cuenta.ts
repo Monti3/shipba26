@@ -95,7 +95,13 @@ function traducir(mensaje: string, codigo?: string): string {
   if (codigo === "user_already_exists" || m.includes("already registered")) return "Ya hay una cuenta con ese mail. Probá ingresar.";
   if (codigo === "email_not_confirmed" || m.includes("not confirmed")) return "Falta confirmar el mail: abrí el link que te mandamos.";
   if (codigo === "weak_password" || m.includes("password should")) return "La contraseña es muy corta: usá al menos 6 caracteres.";
-  if (m.includes("rate limit") || m.includes("security purposes")) return "Demasiados intentos seguidos. Esperá un minuto y probá de nuevo.";
+  // Supabase también usa over_email_send_rate_limit para la espera entre dos pedidos del mismo mail.
+  const segundos = m.match(/after (\d+) seconds?\b/)?.[1];
+  if (segundos && m.includes("security purposes")) return `Esperá ${segundos} ${segundos === "1" ? "segundo" : "segundos"} y probá de nuevo.`;
+  if (codigo === "over_email_send_rate_limit" || m.includes("email rate limit"))
+    return "Se alcanzó el límite de envío de mails. Revisá si ya te llegó la confirmación, incluso en spam. Si no llegó, probá más tarde.";
+  if (codigo === "over_request_rate_limit" || m.includes("rate limit") || m.includes("security purposes"))
+    return "Demasiadas solicitudes. Probá de nuevo más tarde.";
   if (m.includes("invalid") && m.includes("email")) return "Ese mail no parece válido.";
   if (m.includes("signups not allowed") || m.includes("signup is disabled")) return "El registro está cerrado en este momento.";
   if (m.includes("failed to fetch") || m.includes("network")) return "No pudimos conectarnos. Revisá tu conexión y probá de nuevo.";

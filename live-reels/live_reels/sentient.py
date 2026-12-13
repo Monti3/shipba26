@@ -383,12 +383,14 @@ class SentientLiveWatcher:
       sobre el clip completo para evitar palabras partidas o incoherentes.
     """
 
-    def __init__(self, pipeline, live_buffer) -> None:
+    def __init__(self, pipeline, live_buffer, broadcaster=None) -> None:
         self.pipeline = pipeline
         self.live_buffer = live_buffer
+        self.broadcaster = broadcaster
         self.tracker = SentientTopicTracker(min_topic_s=30.0, max_topic_s=65.0)
         self._task: Optional[asyncio.Task] = None
         self._last_transcribed_s: float = 0.0
+        self._seg_counter: int = 10000
 
     def start(self) -> None:
         if self._task and not self._task.done():
@@ -463,13 +465,16 @@ class SentientLiveWatcher:
                 chunk_file.unlink(missing_ok=True)
 
                 if words and text.strip():
+                    self._seg_counter += 1
                     seg = TranscriptSegment(
-                        id=0,
+                        id=self._seg_counter,
                         start=words[0].start,
                         end=words[-1].end,
                         text=text.strip(),
                         words=words,
                     )
+                    if self.broadcaster:
+                        await self.broadcaster.publish_segment(seg)
                     decision = await self.tracker.feed_segment_async(seg, current_buffer_end_s=buf_end, from_browser=False)
                     if decision:
                         self._dispatch_sentient_decision(decision, used_browser_transcript=False)

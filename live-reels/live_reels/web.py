@@ -6,9 +6,11 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
+from .bridge import TranscriptBroadcaster
 from .live_ingest import WebSocketVideoBuffer
 from .luts import DEFAULT_LUTS_DIR, list_available_luts
 from .pipeline import LiveReelsPipeline
@@ -1069,9 +1071,21 @@ def create_web_app(
     live_buffer: Optional[WebSocketVideoBuffer] = None,
 ) -> FastAPI:
     app = FastAPI(title="Live Reels Studio & Gallery")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     reels_dir = Path(output_dir).resolve()
     reels_dir.mkdir(parents=True, exist_ok=True)
-    sentient_watcher = SentientLiveWatcher(pipeline, live_buffer) if (pipeline and live_buffer) else None
+    broadcaster = TranscriptBroadcaster(session_id="live-reels")
+    sentient_watcher = (
+        SentientLiveWatcher(pipeline, live_buffer, broadcaster=broadcaster)
+        if (pipeline and live_buffer)
+        else None
+    )
 
     @app.get("/", response_class=HTMLResponse)
     async def index() -> str:
@@ -1166,6 +1180,7 @@ def create_web_app(
             return
         if pipeline:
             pipeline.reset_live_session()
+        broadcaster.reset()
         await live_buffer.start_pipe_ingest()
         if sentient_watcher:
             sentient_watcher.start()
@@ -1196,9 +1211,54 @@ def create_web_app(
             words=payload.words,
             auto_detect=(payload.auto_detect and not sentient_on),
         )
-        if sentient_on and sentient_watcher and pipeline.window.segments:
-            await sentient_watcher.on_browser_segment(pipeline.window.segments[-1])
+        if pipeline.window.segments:
+            latest_seg = pipeline.window.segments[-1]
+            await broadcaster.publish_segment(latest_seg)
+            if sentient_on and sentient_watcher:
+                await sentient_watcher.on_browser_segment(latest_seg)
         return {"ok": True, "auto_triggered": task is not None}
+
+    @app.get("/api/transcript")
+    async def get_transcript_lg26(since_ms: int = 0) -> dict:
+        """Devuelve la transcripción acumulada en formato exacto LG-26 (`TranscripcionSchema`)."""
+        return broadcaster.get_snapshot(since_ms=since_ms)
+
+    @app.get("/api/transcript/stream")
+    async def stream_transcript_sse() -> StreamingResponse:
+        """Stream SSE en vivo de objetos `Segmento` (LG-26) para el motor de diapositivas."""
+        q = broadcaster.subscribe_sse()
+
+        async def _gen():
+            try:
+                for seg in broadcaster.get_snapshot()["segmentos"]:
+                    yield f"data: {json.dumps(seg, ensure_ascii=False)}\n\n"
+                while True:
+                    seg = await q.get()
+                    yield f"data: {json.dumps(seg, ensure_ascii=False)}\n\n"
+            finally:
+                broadcaster.unsubscribe_sse(q)
+
+        return StreamingResponse(
+            _gen(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
+        )
+
+    @app.websocket("/ws/transcript")
+    async def ws_transcript_lg26(websocket: WebSocket) -> None:
+        """WebSocket en vivo que emite cada `Segmento` (LG-26) al motor de diapositivas."""
+        await websocket.accept()
+        broadcaster.add_ws(websocket)
+        try:
+            for seg in broadcaster.get_snapshot()["segmentos"]:
+                await websocket.send_text(json.dumps(seg, ensure_ascii=False))
+            while True:
+                # Mantener la conexión abierta (ignora pings/mensajes del cliente)
+                await websocket.receive_text()
+        except WebSocketDisconnect:
+            pass
+        finally:
+            broadcaster.remove_ws(websocket)
 
     @app.get("/reels/{filename}")
     async def get_reel_file(filename: str) -> FileResponse:

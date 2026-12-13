@@ -1,3 +1,7 @@
+import type { FormatoReel } from "@/core/dominio/encuadre";
+import type { Palabra } from "@/core/dominio/segmento";
+import type { SlideDelReel } from "./reel/slides";
+import { CompositorReel } from "./reel/compositor";
 import type { Segmento } from "./segmento";
 
 /**
@@ -140,6 +144,12 @@ export type ReelVivo = {
   texto: string;
   /** El video, para subirlo al público (Supabase Storage). */
   blob: Blob;
+  /** Primer cuadro del reel (JPEG, URL local), para la bandeja. */
+  miniatura?: string;
+  /** Cuadro del video: los reels armados por el compositor son siempre 9:16. */
+  ancho?: number;
+  alto?: number;
+  formato?: FormatoReel;
 };
 
 function tipoGrabacion() {
@@ -147,7 +157,16 @@ function tipoGrabacion() {
   return opciones.find((t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)) ?? "";
 }
 
-/** Graba la cámara por tramos. `cortar` cierra el tramo actual como reel y arranca otro. */
+/** Cuándo se saca la foto de la bandeja: con el título de la idea ya en pantalla. */
+const MINIATURA_A_LOS_MS = 700;
+
+/**
+ * Graba el reel por tramos. `cortar` cierra el tramo actual como reel y arranca otro.
+ *
+ * Lo que se graba no es la cámara cruda sino el canvas del `CompositorReel` (9:16, encuadrado
+ * en la persona, con subtítulos quemados) más el audio del micrófono. Si el navegador no puede
+ * componer (sin `captureStream`), se graba la cámara tal cual, como antes.
+ */
 export class Grabador {
   private rec: MediaRecorder | null = null;
   private partes: Blob[] = [];
@@ -157,19 +176,35 @@ export class Grabador {
   private activo = false;
   private n = 0;
   private descartar = false;
+  private compositor: CompositorReel | null = null;
+  private miniatura: string | null = null;
+  private esperaMiniatura: ReturnType<typeof setTimeout> | null = null;
+  private tituloPendiente = "";
   readonly tipo = tipoGrabacion();
 
   constructor(
     private stream: MediaStream,
     private alReel: (r: ReelVivo) => void,
+    private opciones: {
+      /** Celular: salida 720×1280 aunque la cámara dé más. */
+      liviano?: boolean;
+      /** Formato elegido. Se lee al empezar cada tramo: un reel es entero de un formato. */
+      formato?: () => FormatoReel;
+      /** La slide de la idea en curso (formato «educativo»). */
+      slide?: () => SlideDelReel | null;
+    } = {},
   ) {}
 
   /**
-   * Cambia la fuente (cámara frontal ↔ trasera) sin cortar la charla: el tramo en curso se
-   * cierra con lo grabado hasta acá y el siguiente arranca con la cámara nueva.
+   * Cambia la fuente (cámara frontal ↔ trasera) sin cortar la charla. Con compositor el reel
+   * sigue de corrido con la cámara nueva; sin él (o si cambió el micrófono), el tramo en curso
+   * se cierra con lo grabado hasta acá y el siguiente arranca con la fuente nueva.
    */
   cambiarStream(stream: MediaStream) {
+    const mismoAudio = stream.getAudioTracks()[0]?.id === this.stream.getAudioTracks()[0]?.id;
     this.stream = stream;
+    this.compositor?.usar(stream);
+    if (this.compositor && mismoAudio) return;
     if (this.rec?.state !== "recording") return;
     // Un tramo de pocos segundos no es un reel: se descarta.
     this.descartar = performance.now() - this.inicioTramo < 6000;
@@ -179,12 +214,32 @@ export class Grabador {
 
   iniciar() {
     this.activo = true;
-    this.nuevoTramo();
+    void CompositorReel.crear(this.stream, { liviano: this.opciones.liviano, formato: this.opciones.formato?.(), slide: this.opciones.slide })
+      .catch(() => null)
+      .then((c) => {
+        if (!this.activo) return c?.cerrar();
+        this.compositor = c;
+        if (c && this.tituloPendiente) c.titular(this.tituloPendiente);
+        this.nuevoTramo();
+      });
   }
 
-  /** Suma una frase al texto del tramo en curso (subtítulos del reel). */
-  anotar(frase: string) {
+  /** Suma una frase al texto del tramo en curso y a los subtítulos quemados. */
+  anotar(frase: string, segmento?: { startMs: number; endMs: number; words?: Palabra[] }) {
     this.texto.push(frase);
+    const ahora = performance.now();
+    this.compositor?.final({ text: frase, startMs: segmento?.startMs ?? ahora, endMs: segmento?.endMs ?? ahora, words: segmento?.words });
+  }
+
+  /** Texto todavía no confirmado: los subtítulos del reel lo muestran palabra por palabra. */
+  parcial(texto: string) {
+    this.compositor?.parcial(texto);
+  }
+
+  /** Título de la idea que empieza: aparece arriba un par de segundos. */
+  titular(titulo: string) {
+    this.tituloPendiente = titulo;
+    this.compositor?.titular(titulo);
   }
 
   /** Cierra el tramo actual. Si duró menos de `minimoMs`, se sigue grabando. */
@@ -201,18 +256,41 @@ export class Grabador {
     if (this.rec?.state === "recording") {
       this.titulo = titulo;
       this.rec.stop();
-    }
+    } else this.soltar();
+  }
+
+  private soltar() {
+    if (this.esperaMiniatura) clearTimeout(this.esperaMiniatura);
+    this.compositor?.cerrar();
+    this.compositor = null;
+  }
+
+  private fotografiar() {
+    void this.compositor?.miniatura().then((foto) => {
+      if (foto && !this.miniatura) this.miniatura = URL.createObjectURL(foto);
+    });
   }
 
   private nuevoTramo() {
-    const rec = new MediaRecorder(this.stream, this.tipo ? { mimeType: this.tipo } : undefined);
-    this.partes = [];
+    const c = this.compositor;
+    const formato = this.opciones.formato?.() ?? "camara";
+    c?.fijarFormato(formato);
+    const fuente = c ? new MediaStream([c.pistaDeVideo(), ...this.stream.getAudioTracks()]) : this.stream;
+    // Texto fino sobre video: un poco más de caudal que el que elige el navegador solo.
+    const caudal = c ? { videoBitsPerSecond: c.tamano.ancho >= 1080 ? 5_500_000 : 3_200_000, audioBitsPerSecond: 128_000 } : {};
+    const rec = new MediaRecorder(fuente, { ...(this.tipo ? { mimeType: this.tipo } : {}), ...caudal });
+    const partes: Blob[] = [];
+    this.partes = partes;
     this.texto = [];
-    this.inicioTramo = performance.now();
-    rec.ondataavailable = (e) => e.data.size && this.partes.push(e.data);
+    this.miniatura = null;
+    const inicio = performance.now();
+    this.inicioTramo = inicio;
+    if (this.esperaMiniatura) clearTimeout(this.esperaMiniatura);
+    this.esperaMiniatura = setTimeout(() => this.fotografiar(), MINIATURA_A_LOS_MS);
+    rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
     rec.onstop = () => {
       const tipo = rec.mimeType || this.tipo || "video/webm";
-      const blob = new Blob(this.partes, { type: tipo });
+      const blob = new Blob(partes, { type: tipo });
       const descartar = this.descartar;
       this.descartar = false;
       if (blob.size > 0 && !descartar) {
@@ -221,12 +299,17 @@ export class Grabador {
           titulo: this.titulo || `Idea ${this.n}`,
           url: URL.createObjectURL(blob),
           tipo,
-          duracionMs: Math.round(performance.now() - this.inicioTramo),
+          duracionMs: Math.round(performance.now() - inicio),
           texto: this.texto.join(" "),
           blob,
+          miniatura: this.miniatura ?? undefined,
+          ancho: c?.tamano.ancho,
+          alto: c?.tamano.alto,
+          formato: c ? formato : undefined,
         });
-      }
+      } else if (this.miniatura) URL.revokeObjectURL(this.miniatura);
       if (this.activo) this.nuevoTramo();
+      else this.soltar();
     };
     rec.start(1000);
     this.rec = rec;

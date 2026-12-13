@@ -6,7 +6,9 @@ import { EXTENSIONES_ACEPTADAS } from "@/lib/audio";
 import { BRIEF_POR_DEFECTO, glosarioDesdeTexto, type Brief } from "@/lib/brief";
 import type { MetricaLectura, Modo } from "@/lib/director";
 import { CONFIANZA_MINIMA, VENTANAS_SEGUIDAS } from "@/lib/lienzo";
+import type { FormatoReel } from "@/core/dominio/encuadre";
 import type { Metricas } from "@/lib/metricas";
+import { fijarFormatoReel, NOMBRE_FORMATO, useFormatoReel } from "@/lib/reel/formato";
 
 /**
  * Mesa de pruebas del motor: cajón en PC, hoja en celular. Solo dibuja y avisa: el estado
@@ -242,6 +244,7 @@ export function MesaPruebas(p: Props) {
   const enMicro = p.micro !== "inactivo";
   const origen: Origen = enMicro ? "micro" : origenElegido;
   const hay = p.segmentos != null;
+  const formato = useFormatoReel();
   const ocupada = p.transcribiendo || enMicro;
   // Una sola acción blanca: cargar la fuente mientras no hay transcripción; después manda el play.
   const tonoFuente: Tono = hay ? "secundario" : "primario";
@@ -561,6 +564,26 @@ export function MesaPruebas(p: Props) {
                 <Reiniciar size={14} />
                 Volver al brief de LiveGuide
               </button>
+            </div>
+          </Seccion>
+
+          {/* ---------- Reels ---------- */}
+          <Seccion titulo="Reels" resumen={NOMBRE_FORMATO[formato].toLowerCase()}>
+            <Segmentado<FormatoReel>
+              etiqueta="Formato de los reels"
+              valor={formato}
+              alCambiar={fijarFormatoReel}
+              opciones={[
+                { valor: "educativo", texto: "Educativo", titulo: "Arriba el speaker, abajo la slide de la idea" },
+                { valor: "camara", texto: "Cámara", titulo: "El speaker a pantalla completa" },
+              ]}
+            />
+            <div className="mt-2.5">
+              <Ayuda>
+                {formato === "educativo"
+                  ? "9:16 partido en dos: arriba el speaker con subtítulos, abajo la slide de la idea. Vale desde el próximo reel."
+                  : "9:16 con el speaker a pantalla completa y subtítulos. Vale desde el próximo reel."}
+              </Ayuda>
             </div>
           </Seccion>
 

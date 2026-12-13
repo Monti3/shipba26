@@ -4,12 +4,16 @@ import { Reiniciar } from "@/design/icons";
 import { pedirPortada, usePortada, type ReelParaPortada } from "@/lib/portadas";
 
 /** Miniatura del reel: la portada generada si ya está; si no, el cuadro del video. */
-export function MiniaturaReel({ id, url }: { id: string; url: string }) {
+export function MiniaturaReel({ id, url, miniatura }: { id: string; url: string; miniatura?: string | null }) {
   const p = usePortada(id);
   const src = p?.estado === "lista" ? p.url : p?.estado === "generando" ? p.anterior : null;
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- blob: o Storage, sin optimizador
     return <img src={src} alt="" className={`h-full w-full object-cover ${p?.estado === "generando" ? "opacity-50" : ""}`} />;
+  }
+  if (miniatura) {
+    // eslint-disable-next-line @next/next/no-img-element -- blob: local, sin optimizador
+    return <img src={miniatura} alt="" className="h-full w-full object-cover opacity-80" />;
   }
   return <video src={`${url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" />;
 }

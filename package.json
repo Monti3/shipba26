@@ -8,12 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-<<<<<<< HEAD
     "test": "node --test src/gestures/gestures.test.ts src/lib/progresivo.test.ts",
-=======
-    "test": "node --test src/gestures/gestures.test.ts",
     "test:qr": "node --test src/lib/qr/qr.test.ts",
->>>>>>> worktree-agent-af1c376b61c4c1eb4
     "postinstall": "node scripts/copiar-vendor.mjs",
     "vendor": "node scripts/copiar-vendor.mjs"
   },

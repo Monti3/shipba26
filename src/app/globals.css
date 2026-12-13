@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+:root {
+  /* Identidad de LiveGuide */
+  --lg-tinta: #101014;
+  --lg-papel: #f5f4f2;
+  --lg-violeta: #8455ff;
+  --lg-violeta-profundo: #4b28be;
+  --lg-lavanda: #beacff;
+  --lg-grafito: #1b1b22;
+}
+
+@theme inline {
+  --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--lg-tinta);
+  color: var(--lg-papel);
+  font-family: var(--font-sans);
+}
+
+@layer components {
+  .boton {
+    @apply cursor-pointer rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 font-medium text-white/85 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .boton-primario {
+    @apply cursor-pointer rounded-lg bg-[var(--lg-violeta)] px-3 py-1.5 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .campo {
+    @apply rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 text-white/90 outline-none focus:border-[var(--lg-violeta)];
+  }
+}
+
+.react-flow__minimap {
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px !important;
+}

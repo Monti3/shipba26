@@ -27,13 +27,27 @@ export default defineConfig({
   projects: [
     {
       name: "escritorio",
-      testIgnore: /publico\.spec\.ts/,
+      testIgnore: /(publico|camara)\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
         permissions: ["camera", "microphone"],
         launchOptions: {
           // Cámara y micrófono de mentira, sin cartel de permisos.
+          args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+        },
+      },
+    },
+    {
+      // Cámara del celular: el test abre dos contextos (PC 1440 y Pixel 7) y los empareja por
+      // WebRTC de verdad, con cámaras de mentira. Se entra por un subdominio de localhost
+      // (contexto seguro, resuelve a esta máquina) para que el QR privado no avise «apunta a localhost».
+      name: "camara",
+      testMatch: /camara\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: `http://liveguide.localhost:${PUERTO}`,
+        launchOptions: {
           args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
         },
       },

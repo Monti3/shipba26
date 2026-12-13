@@ -1,4 +1,4 @@
-import type { Page, WebSocketRoute } from "@playwright/test";
+import type { BrowserContext, Page, WebSocketRoute } from "@playwright/test";
 
 /**
  * Reconocimiento de voz de mentira. El test «habla» con `window.__dictar(texto)`:
@@ -288,3 +288,67 @@ export async function artistaLento(page: Page, codigo: string, duracionMs: numbe
   );
 }
 
+
+/**
+ * Red de Supabase Realtime de mentira para varios contextos a la vez (PC + celulares): lo que
+ * un navegador emite por broadcast le llega a los demás que están en el mismo canal, como en
+ * el servicio real. Nada sale a internet. Devuelve el tráfico para poder afirmar sobre él.
+ */
+export function redSupabase() {
+  type Miembro = { ws: WebSocketRoute; joinRef: string | null };
+  const canales = new Map<string, Set<Miembro>>();
+  const trafico: { canal: string; evento: string; payload: unknown }[] = [];
+
+  const conectar = async (contexto: BrowserContext) => {
+    await contexto.route(/supabase\.co\//, (ruta) => ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ Key: "clips/e2e", Id: "e2e" }) }));
+    await contexto.routeWebSocket(/supabase\.co\/realtime/, (ws) => {
+      const mios = new Map<string, Miembro>();
+      const repartir = (topic: string, evento: string, payload: unknown) => {
+        trafico.push({ canal: topic.replace(/^realtime:/, ""), evento, payload });
+        for (const m of canales.get(topic) ?? []) {
+          if (m.ws !== ws) m.ws.send(JSON.stringify([m.joinRef, null, topic, "broadcast", { type: "broadcast", event: evento, payload }]));
+        }
+      };
+      const salir = (topic: string) => {
+        const yo = mios.get(topic);
+        if (yo) canales.get(topic)?.delete(yo);
+        mios.delete(topic);
+      };
+      ws.onClose(() => [...mios.keys()].forEach(salir));
+      ws.onMessage((crudo) => {
+        if (typeof crudo !== "string") {
+          const m = decodificarBroadcast(crudo);
+          if (m) repartir(m.topic, m.evento, m.payload);
+          return;
+        }
+        let dato: unknown;
+        try {
+          dato = JSON.parse(crudo);
+        } catch {
+          return;
+        }
+        if (!Array.isArray(dato)) return;
+        const [joinRef, ref, topic, event, payload] = dato as [string | null, string | null, string, string, unknown];
+        const responder = (respuesta: unknown) => ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response: respuesta }]));
+        if (event === "phx_join") {
+          salir(topic);
+          const yo = { ws, joinRef };
+          mios.set(topic, yo);
+          canales.set(topic, (canales.get(topic) ?? new Set()).add(yo));
+          return responder({ postgres_changes: [] });
+        }
+        if (event === "phx_leave") {
+          salir(topic);
+          return responder({});
+        }
+        if (event === "heartbeat" || event === "access_token") return responder({});
+        if (event === "broadcast") {
+          const p = payload as { event: string; payload: unknown };
+          repartir(topic, p.event, p.payload);
+        }
+      });
+    });
+  };
+
+  return { conectar, trafico };
+}

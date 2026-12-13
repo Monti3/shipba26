@@ -124,3 +124,19 @@ Reglas que valen para todas:
 3. Confirmación al terminar y errores de permisos visibles en la preparación.
 4. Compartir reel/charla con Web Share API en el celular.
 5. Reintentar en el error de conexión del público.
+
+## Cámara del celular (speaker)
+
+El speaker da la charla desde la PC y usa su teléfono como cámara. Código: reglas puras en `src/core/dominio/camara.ts`, navegador en `src/lib/camara/*`, interfaz en `src/components/estudio/PanelCamaraCelular.tsx` y `src/components/camara/VistaCamaraCelular.tsx`.
+
+1. **PC** (`/vivo`, preparación o en vivo, tecla `C`): «Usar la cámara del celular» muestra un **QR privado** → `/camara/<token>`. Solo existe en el panel del estudio: no está en `PanelPublico`, `/vivo/qr` ni en el protocolo del público. En vivo no aparece solo (primero avisa que es privado) y el speaker confirma el celular antes de que entre su video.
+2. **Token**: vencimiento (5 min) + 128 bits al azar + huella de la clave pública de la PC. De un solo uso: el primer celular que saluda queda atado por su clave; el segundo recibe «usado». La PC es la que decide (el token vive en su memoria, atado a esa pestaña del estudio).
+3. **Señalización**: Supabase Realtime, canal `cam:<sha256 del token>`. Después del saludo (ECDH P-256, el celular verifica la huella de la PC) todo viaja sellado con AES-GCM: quien haya visto el QR no puede leer ni inyectar SDP.
+4. **Video**: WebRTC punto a punto, el celular ofrece. 720p30, techo de 2,5 Mb/s y el control de congestión de WebRTC hacia abajo. Girar la cámara reemplaza la pista sin renegociar. Corte: gracia de 2,5 s → reinicio de ICE (×2) → conexión nueva; a los 9 s sin video la PC vuelve a su cámara y avisa; si el celular vuelve, lo retoma.
+5. **Fuente de cámara** (`src/lib/camara/fuente.ts`): entrega un `MediaStream` (video de la PC o del celular + audio elegido). La vista previa, el medidor, el `Grabador` y la transcripción por servidor lo consumen sin saber de dónde viene; cada cambio cierra el reel en curso y arranca otro.
+
+**ICE**: `GET /api/camara/ice` (pasa por la guardia). STUN público por defecto; TURN opcional con `NEXT_PUBLIC_TURN_URL` + `TURN_SECRET` (o `TURN_USERNAME`/`TURN_CREDENTIAL`), ver `.env.example`.
+
+**Cuentas (gancho)**: `src/lib/camara/cuenta.ts`. Si hay sesión de Supabase Auth en la PC y en el celular, el celular manda su JWT por el canal sellado, la PC lo verifica con `auth.getUser` y exige la misma cuenta (`mismaCuenta`). Hoy el cliente compartido no guarda sesión, así que la regla no se aplica: cuando entren las cuentas alcanza con que `supabase()` devuelva el cliente con la sesión del speaker.
+
+**Límites conocidos**: el micrófono del celular va a los reels y a la transcripción por servidor; el reconocimiento de voz de Chrome siempre usa el micrófono de la PC. El canal de Realtime no es privado a nivel Supabase (sin Auth no hay RLS de canales): la protección es el sellado.

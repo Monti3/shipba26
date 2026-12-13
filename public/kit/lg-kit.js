@@ -344,12 +344,14 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // Los estilos van antes de setSize: si no, pisan el ancho y alto CSS del canvas y en
+  // pantallas de densidad 2 o más la escena se dibuja al doble y descentrada.
+  renderer.domElement.style.cssText = "display:block;touch-action:none;cursor:grab";
   renderer.setSize(ancho, alto);
   renderer.localClippingEnabled = true;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.domElement.style.cssText = "display:block;touch-action:none;cursor:grab";
   cont.appendChild(renderer.domElement);
 
   const etiquetas = new CSS2DRenderer();

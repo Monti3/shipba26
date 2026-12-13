@@ -8,11 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test src/gestures/gestures.test.ts",
+    "test": "node --test src/gestures/gestures.test.ts src/lib/progresivo.test.ts",
     "postinstall": "node scripts/copiar-vendor.mjs",
     "vendor": "node scripts/copiar-vendor.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@mediapipe/tasks-vision": "^1.4.0",
     "@supabase/supabase-js": "^2.120.0",

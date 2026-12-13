@@ -56,8 +56,8 @@ export class Subtitulador {
     rec.continuous = true;
     rec.interimResults = true;
     // Chrome junta mucho texto en un solo resultado «parcial» que recién cierra al final.
-    // Para que el motor reciba la charla de a poco, se «compromete» lo estable cada ~12
-    // palabras (todo menos las últimas 4, que todavía pueden cambiar).
+    // Para que el motor reciba la charla de a poco, se «compromete» lo estable cada ~8
+    // palabras (todo menos las últimas 3, que todavía pueden cambiar): ~3 s de habla.
     const comprometidas = new Map<number, number>();
     const emitir = (palabras: string[], cierra: boolean) => {
       if (!palabras.length) return;
@@ -83,8 +83,8 @@ export class Subtitulador {
         if (r.isFinal) {
           emitir(palabras.slice(ya), true);
           comprometidas.set(i, palabras.length);
-        } else if (palabras.length - ya >= 12) {
-          const corte = palabras.length - 4;
+        } else if (palabras.length - ya >= 8) {
+          const corte = palabras.length - 3;
           emitir(palabras.slice(ya, corte), false);
           comprometidas.set(i, corte);
           parcial += `${palabras.slice(corte).join(" ")} `;

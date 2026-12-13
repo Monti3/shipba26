@@ -2,10 +2,11 @@
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { AnimatePresence, motion } from "motion/react";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import type { Brief } from "@/lib/brief";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import { SLIDE_H, SLIDE_W, type Slide } from "@/lib/lienzo";
+import { VistaPrevia } from "./VistaPrevia";
 
 export type DatosSlide = {
   slide: Slide;
@@ -64,6 +65,8 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
     [rica.html, rica.version, slide.id, paleta],
   );
   const ricaVisible = rica.estado === "lista";
+  // Dibujo progresivo: hay una vista previa de la slide interactiva en pantalla.
+  const [dibujando, setDibujando] = useState(false);
 
   const lineas = parcial ? parcial.split("\n").slice(-12).join("\n") : "";
 
@@ -95,6 +98,19 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
         }}
       >
         <Marco srcDoc={docBase} visible={!ricaVisible} interactiva={false} titulo={slide.titulo} />
+        {/* La slide interactiva se va dibujando mientras llega el código */}
+        {(rica.estado === "generando" || rica.estado === "probando" || rica.estado === "lista") && (
+          <VistaPrevia
+            key={`${slide.id}:${rica.version}`}
+            id={slide.id}
+            version={rica.version}
+            estado={rica.estado}
+            parcial={parcial}
+            paleta={paleta}
+            titulo={slide.titulo}
+            alCambiar={setDibujando}
+          />
+        )}
         {docRica && (
           <Marco
             srcDoc={docRica}
@@ -126,7 +142,12 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
                 ? `Escribiendo slide interactiva${rica.intentos > 1 ? " (reintento)" : ""}…`
                 : "Probando que no rompa…"}
             </div>
-            <pre className="h-[170px] overflow-hidden whitespace-pre-wrap break-all opacity-80">{lineas}</pre>
+            {/* Con la slide ya dibujándose, el código ocupa menos para no taparla. */}
+            <pre
+              className={`${dibujando ? "h-[60px]" : "h-[170px]"} overflow-hidden whitespace-pre-wrap break-all opacity-80`}
+            >
+              {dibujando ? lineas.split("\n").slice(-4).join("\n") : lineas}
+            </pre>
           </div>
         )}
 

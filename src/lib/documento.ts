@@ -34,8 +34,16 @@ const escapar = (s: string) =>
  * desde este mismo servidor: ningún otro pedido a la red.
  *
  * Avisa al padre con postMessage: «listo» si renderizó, «error» si algo falló.
+ * Los errores que aparezcan después de «listo» también se avisan (el padre reintenta).
+ *
+ * `previa`: vista previa del dibujo progresivo (código todavía incompleto); avisa antes.
  */
-export function documentoSlide(fragmento: string, paleta: Brief["paleta"], token: string): string {
+export function documentoSlide(
+  fragmento: string,
+  paleta: Brief["paleta"],
+  token: string,
+  previa = false,
+): string {
   const origen = typeof window !== "undefined" ? window.location.origin : "";
   const fuente = fuenteDataUrl
     ? `@font-face{font-family:"Space Grotesk";src:url(${fuenteDataUrl}) format("woff2");font-weight:300 700;font-display:block}`
@@ -54,7 +62,7 @@ window.__lgToken=${JSON.stringify(token)};window.__lgErr=null;
 function __lgAvisar(t,d){try{parent.postMessage({lg:true,token:window.__lgToken,tipo:t,detalle:d},"*")}catch(e){}}
 addEventListener("error",function(e){var m=e.message||(e.target&&e.target.src?"no cargó "+e.target.src:"error");if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}},true);
 addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
-addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},900)});
+addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},${previa ? 150 : 400})});
 </script>
 <script type="importmap">${importmap}</script>
 <style>${fuente}

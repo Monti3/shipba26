@@ -1,4 +1,5 @@
 import type { Brief } from "./brief";
+import { boceto, BOCETO_CSS } from "./boceto";
 import type { Slide } from "./lienzo";
 
 /** Identidad Ácido (dirección E · Cristal). Reemplaza a la paleta violeta vieja. */
@@ -117,12 +118,18 @@ const NOMBRE_TIPO: Record<string, string> = { comparacion: "comparación", opini
  * Slide base: placeholder de 1–2 s mientras la IA escribe la slide rica.
  * Título grande + anillo punteado (= «generado por IA») que gira y un
  * «generando…» en mono. Sin texto de relleno: la que cuenta es la rica.
+ *
+ * Si la slide trae sus puntos (estudio y público), el título va a la columna izquierda,
+ * donde lo pone el kit, y a la derecha se arma un boceto según el tipo de idea.
  */
 export function htmlBase(s: Slide): string {
   const titulo = abreviar(s.titulo, 90) || "Idea";
   const idea = abreviar(s.idea, 150);
   const kicker = [s.tema, NOMBRE_TIPO[s.tipo] ?? s.tipo].filter(Boolean).map((x) => escapar(abreviar(x, 40))).join(" · ");
-  const tam = titulo.length > 60 ? 64 : titulo.length > 32 ? 80 : 104;
+  const conBoceto = Array.isArray(s.puntos);
+  // No se promete «generando» si no hay ninguna slide interactiva en camino.
+  const generando = !s.rica || s.rica.estado === "generando" || s.rica.estado === "probando";
+  const tam = conBoceto ? (titulo.length > 34 ? 44 : 54) : titulo.length > 60 ? 64 : titulo.length > 32 ? 80 : 104;
   return `<style>
 .lgb{position:absolute;inset:0;padding:0 96px;display:flex;flex-direction:column;justify-content:center}
 .lgb-k{font:400 14px/1.6 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--texto3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:860px;opacity:0;animation:lgbIn .6s .05s forwards}
@@ -137,11 +144,13 @@ export function htmlBase(s: Slide): string {
 @keyframes lgbGira{to{transform:rotate(360deg)}}
 @keyframes lgbLate{50%{opacity:.35}}
 @keyframes lgbBarre{from{left:-30%}to{left:100%}}
-</style>
-<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
-<div class="lgb-l"></div>
-<div class="lgb-a"><span class="p">generando</span><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="var(--acento)" stroke-width="1.5" stroke-dasharray="2.5 4" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="var(--acento)"/></svg></div>`;
+${conBoceto ? `.lgb{right:auto;width:502px;padding:64px 0 0 72px;justify-content:flex-start}.lgb-t{margin-top:22px;padding-bottom:.14em}.lgb-x{margin-top:14px;font-size:23px;-webkit-line-clamp:4}${BOCETO_CSS}` : ""}</style>
+${conBoceto ? boceto(s) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
+${generando ? ANILLO : ""}`;
 }
+
+const ANILLO = `<div class="lgb-l"></div>
+<div class="lgb-a"><span class="p">generando</span><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="var(--acento)" stroke-width="1.5" stroke-dasharray="2.5 4" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="var(--acento)"/></svg></div>`;
 
 /** Saca envoltorios que a veces agregan los modelos (```html ... ```, <html>, <body>). */
 export function limpiarFragmento(texto: string): string {

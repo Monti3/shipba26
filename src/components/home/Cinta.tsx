@@ -51,7 +51,7 @@ type Medidas = { W: number; H: number; sans: string; mono: string };
 
 function dibujar(ctx: CanvasRenderingContext2D, t: number, { W, H, sans, mono }: Medidas) {
   const chico = W < 768;
-  const V = chico ? 80 : 92; // píxeles de cinta por segundo
+  const V = chico ? 52 : 92; // píxeles de cinta por segundo (en celular más lento: entra slide y texto)
   const margen = chico ? 0 : Math.max(40, (W - 1360) / 2); // alinea con la columna de la página
   const canal = chico ? 0 : margen + 104; // ancho de la columna de rótulos
   const cabezal = Math.round(chico ? W - 44 : W - margen - 150);

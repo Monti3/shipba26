@@ -15,7 +15,7 @@ const martian = Martian_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LiveGuide · Las charlas ya no se escuchan. Se consumen.",
+  title: "LiveGuide · La presentación se arma a la velocidad de tu voz",
   description:
     "Mientras hablás, LiveGuide genera slides interactivas, corta cada idea en un reel y publica la charla entera.",
 };

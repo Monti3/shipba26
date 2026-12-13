@@ -39,13 +39,13 @@ const PASOS = [
   ],
   [
     "Director",
-    "Cada 5 a 8 segundos un modelo de lenguaje lee los últimos 45 segundos de charla junto con un resumen del tablero y decide: seguir, ampliar la slide actual o abrir una nueva. Nunca hay más de una lectura en vuelo.",
+    "Cada 5 a 8 segundos Claude Haiku lee los últimos 45 segundos de charla junto con un resumen del tablero y decide: seguir, ampliar la slide actual o abrir una nueva. Nunca hay más de una lectura en vuelo.",
     "Servidor",
   ],
   ["Slide base", "Título, idea y puntos aparecen apenas el director decide. No espera al dibujo.", "Navegador"],
   [
     "Slide rica",
-    "Si lo que explicás es un proceso, un mecanismo, una comparación, un dato o un concepto, un segundo modelo escribe la slide como código: HTML, CSS y JavaScript, en 2D o en 3D con three.js. Llega en streaming y corre en un iframe aislado. Si falla, queda la base.",
+    "Si lo que explicás es un proceso, un mecanismo, una comparación, un dato o un concepto, Claude Opus escribe la slide como código: HTML, CSS y JavaScript, en 2D o en 3D con three.js. Llega en streaming y corre en un iframe aislado. Si falla, queda la base.",
     "Servidor → iframe",
   ],
   [
@@ -70,13 +70,13 @@ export default function Inicio() {
         <section aria-labelledby="t-hero" className="border-b border-linea">
           <div className={`${COLUMNA} grid gap-x-10 gap-y-6 pt-8 pb-8 md:grid-cols-[minmax(0,1fr)_310px] md:items-end md:pt-14 md:pb-11`}>
             <h1 id="t-hero" className="text-[clamp(42px,5.3vw,80px)] leading-[0.96] font-extralight tracking-[-0.045em]">
-              Las charlas ya no se escuchan.
+              La presentación se arma
               <br />
-              Se consumen.
+              a la velocidad de tu voz.
             </h1>
             <div className="flex flex-col items-start gap-5 md:pb-1.5">
               <p className="text-[17px] leading-[1.55] text-tinta-2">
-                Mientras hablás, LiveGuide entiende la idea que estás explicando y la dibuja en un tablero que el público toca desde el celular. Cada idea que cerrás sale como reel.
+                Lo que explicás aparece en pantalla mientras lo explicás. LiveGuide entiende la idea, no las palabras, y la dibuja en vivo: en el proyector y en el celular de cada uno.
               </p>
               <Link
                 href="/vivo"
@@ -198,7 +198,7 @@ export default function Inicio() {
         <div className={`${COLUMNA} flex flex-col gap-8 py-10 md:flex-row md:items-end md:justify-between`}>
           <div className="flex flex-col gap-3">
             <Marca />
-            <p className="text-[15px] text-tinta-2">Las charlas ya no se escuchan. Se consumen.</p>
+            <p className="text-[15px] text-tinta-2">La presentación se arma a la velocidad de tu voz.</p>
           </div>
           <div className="flex flex-col gap-4 md:items-end">
             <nav aria-label="Pie" className="flex flex-wrap gap-x-7 gap-y-2 text-[15px] text-tinta-2">

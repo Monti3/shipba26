@@ -7,13 +7,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
     "test": "node --test src/gestures/gestures.test.ts src/lib/progresivo.test.ts",
     "test:qr": "node --test src/lib/qr/qr.test.ts",
-    "test:unit": "vitest run",
     "test:todo": "pnpm test && pnpm test:qr && pnpm test:unit",
     "postinstall": "node scripts/copiar-vendor.mjs",
-    "vendor": "node scripts/copiar-vendor.mjs"
+    "vendor": "node scripts/copiar-vendor.mjs",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "lint:ci": "node scripts/lint-ci.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
@@ -31,8 +33,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "^4.3.5",
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",

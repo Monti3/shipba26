@@ -47,3 +47,7 @@ next-env.d.ts
 
 # copias de trabajo de los subagentes
 /.claude/worktrees/
+
+# tests e2e (Playwright)
+/test-results/
+/playwright-report/

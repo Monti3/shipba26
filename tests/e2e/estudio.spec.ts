@@ -1,0 +1,162 @@
+import { expect, test, type Request } from "@playwright/test";
+import { dictar, juntarErrores, simularSupabase, simularVoz } from "./apoyo";
+
+/** Lo que devolvería el director: una idea nueva que pide slide interactiva. */
+const LECTURA = {
+  tema: "Bypass",
+  tipo: "proceso",
+  accion: "nueva",
+  titulo: "Un puente para la sangre",
+  idea: "Se usa otra arteria para saltear el tramo tapado.",
+  puntos: ["Arteria tapada", "Puente", "Vuelve el flujo"],
+  dato: null,
+  visual_rico: true,
+  visual_idea: "un puente sobre una arteria",
+  confianza: 0.92,
+};
+
+/** Lo que devolvería el artista: usa three.js y el kit, así prueba el CORS de /vendor y /kit desde el iframe aislado. */
+const SLIDE_RICA = `<script type="module">
+import * as THREE from 'three';
+import * as LG from 'lg-kit';
+LG.titulo('Kit cargado', 'three r' + THREE.REVISION);
+</script>`;
+
+test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un reel", async ({ page }) => {
+  const errores = juntarErrores(page);
+  await simularVoz(page);
+  const supabase = await simularSupabase(page);
+
+  const pedidos: { ruta: string; cuerpo: Record<string, unknown> }[] = [];
+  const anotar = (ruta: string, req: Request) => pedidos.push({ ruta, cuerpo: req.postDataJSON() });
+  await page.route("**/api/decidir", async (ruta) => {
+    anotar("decidir", ruta.request());
+    await ruta.fulfill({ json: { lectura: LECTURA, modelo: "e2e", ms: 12 } });
+  });
+  await page.route("**/api/artista", async (ruta) => {
+    anotar("artista", ruta.request());
+    await ruta.fulfill({ contentType: "text/plain; charset=utf-8", body: SLIDE_RICA });
+  });
+
+  // 1. Inicio
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Las charlas ya no se escuchan.");
+  await page.getByRole("link", { name: "Dar una charla en vivo" }).first().click();
+
+  // 2. Preparación
+  await expect(page).toHaveURL(/\/vivo$/);
+  await expect(page.getByRole("heading", { name: "Antes de salir en vivo" })).toBeVisible();
+  const iniciar = page.getByRole("button", { name: "Iniciar transmisión" });
+  await expect(iniciar).toBeDisabled();
+  await page.getByRole("button", { name: "Permitir cámara y micrófono" }).click();
+  await expect(iniciar).toBeEnabled();
+  await expect(page.getByLabel("Cámara").locator("option")).not.toHaveCount(1);
+
+  // 3. En vivo
+  await iniciar.click();
+  await expect(page.locator("header").getByText(/En vivo · \d\d:\d\d/)).toBeVisible();
+  await expect(page.getByText("Empezá a hablar.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Público · [A-Z]{5}/ })).toBeVisible();
+
+  // El director lee recién a los 5 s de charla si cerró una frase.
+  await page.waitForTimeout(5500);
+  await dictar(page, "Cuando una arteria del corazón se tapa, se le hace un puente con otra arteria.");
+  await expect(page.getByText("puente con otra arteria.")).toBeVisible();
+
+  // 4. La slide aparece y la interactiva pasa la prueba dentro del iframe aislado
+  await expect(page.getByText("1 slides")).toBeVisible();
+  const base = page.frameLocator('iframe[title="Un puente para la sangre"]');
+  await expect(base.getByText("Un puente para la sangre")).toBeVisible();
+  await expect(page.getByText("● interactiva")).toBeVisible({ timeout: 20_000 });
+  const rica = page.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]');
+  await expect(rica.getByText("Kit cargado")).toBeVisible();
+  await expect(rica.getByText(/three r\d+/)).toBeVisible();
+
+  expect(pedidos.map((p) => p.ruta)).toEqual(["decidir", "artista"]);
+  expect(String(pedidos[0].cuerpo.ventana)).toContain("se le hace un puente");
+  expect(pedidos[1].cuerpo).toMatchObject({ titulo: LECTURA.titulo, visualIdea: LECTURA.visual_idea });
+
+  // 5. Cortar un reel
+  await page.getByRole("button", { name: "Cortar ahora" }).click();
+  await expect(page.getByText("1 reels")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Corte manual/ })).toBeVisible();
+  await page.getByRole("button", { name: /Corte manual/ }).click();
+  await expect(page.locator("aside video[controls]")).toHaveAttribute("src", /^blob:/);
+  await expect.poll(() => supabase.subidas.length).toBeGreaterThan(0);
+
+  // 6. Terminar
+  await page.getByRole("button", { name: "Terminar" }).click();
+  await expect(page.getByRole("heading", { name: "Antes de salir en vivo" })).toBeVisible();
+  await expect(page.getByText(/La última charla dejó \d reels\./)).toBeVisible();
+
+  expect(errores).toEqual([]);
+});
+
+test("la guardia de /api corre de verdad en el build", async ({ page, playwright, baseURL }) => {
+  await page.goto("/vivo");
+  const cuerpo = JSON.stringify({});
+  const pedir = () =>
+    page.evaluate(async (body) => {
+      const r = await fetch("/api/artista", { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      return r.status;
+    }, cuerpo);
+
+  // Desde la app, con la cookie que entregó el proxy: pasa la guardia y recién falla la validación (400).
+  expect(await pedir()).toBe(400);
+
+  // Desde afuera (sin Origin ni cookie): ni llega a la ruta.
+  const externo = await playwright.request.newContext({ baseURL });
+  const sinOrigen = await externo.post("/api/artista", { data: {} });
+  expect(sinOrigen.status()).toBe(403);
+  const sinSesion = await externo.post("/api/artista", { data: {}, headers: { Origin: baseURL! } });
+  expect(sinSesion.status()).toBe(401);
+  expect(await sinSesion.json()).toMatchObject({ codigo: "sesion" });
+  await externo.dispose();
+
+  // La cookie no se puede leer desde JavaScript.
+  expect(await page.evaluate(() => document.cookie)).not.toContain("lg_sesion");
+
+  // Y el límite de tasa corta una ráfaga (12 por minuto por sesión).
+  const estados: number[] = [];
+  for (let i = 0; i < 14; i++) estados.push(await pedir());
+  expect(estados.filter((e) => e === 429).length).toBeGreaterThan(0);
+  expect(estados[0]).toBe(400);
+});
+
+test("headers de seguridad, sin romper el CORS de las slides", async ({ request }) => {
+  const pagina = await request.get("/");
+  const h = pagina.headers();
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["x-frame-options"]).toBe("SAMEORIGIN");
+  expect(h["content-security-policy"]).toContain("frame-ancestors 'self'");
+  expect(h["permissions-policy"]).toContain("camera=(self)");
+  expect(h["x-powered-by"]).toBeUndefined();
+  for (const archivo of ["/kit/lg-kit.js", "/vendor/three/three.module.js"]) {
+    const r = await request.get(archivo);
+    expect(r.status(), archivo).toBe(200);
+    expect(r.headers()["access-control-allow-origin"], archivo).toBe("*");
+  }
+});
+
+test("una dirección que no existe muestra el 404 de LiveGuide", async ({ page }) => {
+  const r = await page.goto("/no-existe");
+  expect(r?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Acá no hay ninguna charla." })).toBeVisible();
+  await page.getByRole("link", { name: "Ir al inicio" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("el registro del navegador junta latencias y se lee en /diagnostico", async ({ page }) => {
+  await page.goto("/vivo");
+  await page.evaluate(() => fetch("/api/artista", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+  await page.evaluate(() => void Promise.reject(new Error("falla de prueba e2e")));
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __lg: { registro: () => { nombre: string }[] } }).__lg.registro().map((e) => e.nombre)))
+    .toEqual(expect.arrayContaining(["/api/artista", "promesa"]));
+  // Queda guardado y se puede leer después, en otra página.
+  await page.waitForTimeout(1000);
+  await page.goto("/diagnostico");
+  await expect(page.getByRole("heading", { name: "Qué pasó en este navegador" })).toBeVisible();
+  await expect(page.getByText("falla de prueba e2e")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "/api/artista" })).toBeVisible();
+});

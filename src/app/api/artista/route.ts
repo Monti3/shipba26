@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BriefSchema } from "@/lib/brief";
 import { escribirArtista } from "@/lib/ia";
 import { ErrorConfig } from "@/lib/openai";
+import { limitarSalida } from "@/server/salida";
 
 const EntradaSchema = z.object({
   brief: BriefSchema,
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   }
   try {
     const { stream, proveedor, modelo, rapido } = await escribirArtista(entrada.data, req.signal);
-    return new Response(stream, {
+    return new Response(limitarSalida(stream), {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-store, no-transform",

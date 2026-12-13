@@ -1,0 +1,72 @@
+name: CI
+
+# Que nada se rompa sin que nos enteremos: tipos, lint, tests unitarios, build y e2e de humo.
+# No usa secretos: los e2e simulan la IA y Supabase, así que también corre en PRs de forks.
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  calidad:
+    name: Tipos, lint y tests unitarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # toma la versión de «packageManager» en package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tipos
+        run: pnpm typecheck
+      # Los errores viejos de src/components/Prototipo.tsx salen como advertencias (scripts/lint-ci.mjs);
+      # un error de lint en cualquier otro archivo frena el pipeline.
+      - name: Lint
+        run: pnpm lint:ci
+      - name: Tests unitarios (vitest)
+        run: pnpm test:unit
+      - name: Tests de gestos (node:test)
+        run: pnpm test
+
+  build-e2e:
+    name: Build y e2e de humo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Chromium para Playwright
+        run: pnpm exec playwright install --with-deps chromium
+      # Levanta `next start` sobre el build de arriba (playwright.config.ts).
+      - name: E2E de humo
+        run: pnpm test:e2e
+      - name: Guardar el reporte si algo falló
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

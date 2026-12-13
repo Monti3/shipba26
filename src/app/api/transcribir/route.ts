@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { segmentosDesdeJson } from "@/lib/importar";
+import { revisarTranscripcion } from "@/server/transcripcion";
 
 /**
  * Transcribe un audio grabado y lo devuelve como segmentos con tiempos (LG-26).
@@ -22,6 +23,8 @@ export async function POST(req: Request) {
   if (!(audio instanceof File)) {
     return Response.json({ error: "Falta el archivo «audio»" }, { status: 400 });
   }
+  const invalida = revisarTranscripcion(audio, motor);
+  if (invalida) return invalida;
   const t0 = Date.now();
   try {
     let crudo: unknown;

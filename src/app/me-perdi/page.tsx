@@ -86,7 +86,7 @@ export default function PruebaMePerdi() {
         </p>
       </main>
       <div className="px-5 pb-[max(env(safe-area-inset-bottom),20px)]">
-        <button type="button" onClick={() => setAbierto(true)} className="h-16 w-full rounded-full bg-lima text-[19px] font-medium text-noche">
+        <button type="button" onClick={() => setAbierto(true)} className="boton-primario boton-g h-16 w-full text-[19px]">
           Me perdí
         </button>
       </div>

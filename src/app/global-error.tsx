@@ -52,7 +52,7 @@ export default function ErrorGlobal({ error, retry }: { error: unknown; retry: (
               padding: "0 24px",
               border: 0,
               borderRadius: 999,
-              background: "#d4ff3a",
+              background: "#f3f6f8",
               color: "#05060a",
               font: `500 16px ${fuente}`,
               cursor: "pointer",

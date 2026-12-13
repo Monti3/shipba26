@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Ambiente } from "@/design/aura/Ambiente";
 import { LETRAS_CODIGO, normalizarCodigo } from "@/lib/qr/qr";
 import { QrCharla } from "./QrCharla";
 
@@ -84,15 +85,16 @@ function FaltaCodigo({ crudo }: { crudo: string | null }) {
   const [valor, setValor] = useState("");
   const listo = normalizarCodigo(valor);
   return (
-    <main className="grid h-dvh place-items-center bg-noche p-8">
+    <main className="relative grid h-dvh place-items-center overflow-hidden bg-noche p-4">
+      <Ambiente seed={3.3} />
       <form
-        className="flex w-full max-w-[560px] flex-col gap-6"
+        className="glass relative flex w-full max-w-[600px] flex-col gap-6 rounded-[32px] p-7 md:p-10"
         onSubmit={(e) => {
           e.preventDefault();
           if (listo) router.replace(`/vivo/qr?codigo=${listo}`);
         }}
       >
-        <p className="dato text-vivo">{crudo ? `«${crudo.slice(0, 12)}» no es un código de charla` : "Falta el código de la charla"}</p>
+        <p className="dato text-tinta-2">{crudo ? `«${crudo.slice(0, 12)}» no es un código de charla` : "Falta el código de la charla"}</p>
         <h1 className="text-[clamp(34px,5vw,56px)] leading-none font-extralight tracking-[-0.04em]">¿Qué charla proyectamos?</h1>
         <p className="text-tinta-2">
           Esta pantalla muestra el QR para que el público entre desde el celular. Abrila desde el estudio con «Proyectar», o escribí el código de 5 letras que aparece
@@ -117,13 +119,13 @@ function FaltaCodigo({ crudo }: { crudo: string | null }) {
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            className="h-16 w-[250px] rounded-2xl border border-linea bg-noche-2 px-5 font-mono text-[32px] tracking-[0.18em] text-tinta outline-none placeholder:text-tinta-3/50 focus:border-lima"
+            className="campo h-16 w-[250px] rounded-[20px] px-5 font-mono text-[32px] tracking-[0.18em] placeholder:text-tinta-3/50"
           />
-          <button type="submit" disabled={!listo} className="h-16 rounded-full bg-lima px-7 font-medium text-noche transition disabled:opacity-35">
+          <button type="submit" disabled={!listo} className="boton-primario boton-g h-16">
             Mostrar QR
           </button>
         </div>
-        <p className="dato text-tinta-3">5 letras · sin I, L ni O</p>
+        <p className="dato text-tinta-2">5 letras · sin I, L ni O</p>
       </form>
     </main>
   );

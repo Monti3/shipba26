@@ -211,7 +211,7 @@ export function Escenario({ className = "" }: { className?: string }) {
         ref={marco}
         onPointerEnter={(e) => e.pointerType === "mouse" && setSobre(true)}
         onPointerLeave={() => setSobre(false)}
-        className="relative aspect-[24/25] w-full overflow-hidden rounded-[20px] border border-linea bg-noche md:aspect-video md:rounded-[26px]"
+        className="relative aspect-[24/25] w-full overflow-hidden rounded-[20px] border border-white/15 bg-noche shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)] md:aspect-video md:rounded-[26px]"
       >
         {escala > 0 && fuentes && (
           <div className="absolute top-0 left-0" style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${escala})`, transformOrigin: "top left" }}>
@@ -269,7 +269,7 @@ export function Escenario({ className = "" }: { className?: string }) {
           En vivo
         </p>
         <p className="dato flex h-[1.5rem] items-center justify-end gap-2 text-tinta-2 md:order-3 md:h-[1.85rem] md:w-[290px]" aria-hidden>
-          <Generado size={15} className={`shrink-0 text-lima ${generando ? "motion-safe:animate-[spin_3s_linear_infinite]" : ""}`} />
+          <Generado size={15} className={`shrink-0 text-tinta ${generando ? "generando" : ""}`} />
           {estado}
         </p>
         <div className="col-span-2 md:order-2 md:col-span-1">

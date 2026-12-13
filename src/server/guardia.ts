@@ -57,6 +57,16 @@ export const POLITICAS: Record<string, Politica> = {
       { nombre: "hora", porSesion: 30, ventanaMs: HORA },
     ],
   },
+  // Voz en vivo por tramos (celulares y respaldo): un tramo de pocos segundos cada 2–5 s.
+  "/api/transcribir/vivo": {
+    rol: "e",
+    ia: true,
+    maxCuerpo: 700 * KB,
+    limites: () => [
+      { nombre: "minuto", porSesion: 45, ventanaMs: MIN },
+      { nombre: "hora", porSesion: 1500, ventanaMs: HORA },
+    ],
+  },
   "/api/registro": {
     rol: null,
     ia: false,

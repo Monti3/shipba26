@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import {
+  esAlucinacion,
+  escuchaInicial,
+  LIMITE_SIN_TEXTO_MS,
+  motorActivo,
+  ordenDeMotores,
+  reducirEscucha,
+  saludDe,
+  SILENCIO_SIN_VOZ_MS,
+  vistaEscucha,
+  type EstadoEscucha,
+  type MotorVoz,
+} from "./escucha";
+
+/** Simula al speaker hablando: muestras del medidor cada 100 ms con voz. */
+function hablar(e: EstadoEscucha, desde: number, ms: number, nivel = 0.4) {
+  let estado = e;
+  const cambios: MotorVoz[] = [];
+  for (let t = desde; t <= desde + ms; t += 100) {
+    const r = reducirEscucha(estado, { tipo: "nivel", nivel, ahora: t });
+    estado = r.estado;
+    if (r.cambiarA) cambios.push(r.cambiarA);
+  }
+  return { estado, cambios, fin: desde + ms };
+}
+
+describe("orden de motores por plataforma", () => {
+  it("en celular va primero el servidor: el navegador pierde el micrófono contra la grabación", () => {
+    expect(ordenDeMotores({ movil: true, reconocimiento: true, servidor: true })).toEqual(["servidor", "navegador"]);
+  });
+  it("en escritorio con Chrome va primero el navegador, con el servidor de respaldo", () => {
+    expect(ordenDeMotores({ movil: false, reconocimiento: true, servidor: true })).toEqual(["navegador", "servidor"]);
+  });
+  it("Safari y Firefox (sin reconocimiento) transcriben por servidor", () => {
+    expect(ordenDeMotores({ movil: false, reconocimiento: false, servidor: true })).toEqual(["servidor"]);
+  });
+  it("sin clave en el servidor queda solo el navegador, y sin nada lo dice", () => {
+    expect(ordenDeMotores({ movil: true, reconocimiento: true, servidor: false })).toEqual(["navegador"]);
+    const e = escuchaInicial(ordenDeMotores({ movil: true, reconocimiento: false, servidor: false }), 0);
+    expect(motorActivo(e)).toBeNull();
+    expect(vistaEscucha(e, 100)).toMatchObject({ salud: "sin-transcripcion", tono: "aviso" });
+  });
+});
+
+describe("vigía: hay voz pero el motor no devuelve texto", () => {
+  it("el caso de Android: el navegador se queda mudo y a los 4 s de voz se pasa al servidor", () => {
+    const e0 = escuchaInicial(["navegador", "servidor"], 0);
+    const antes = hablar(e0, 0, LIMITE_SIN_TEXTO_MS.navegador - 200);
+    expect(antes.cambios).toEqual([]);
+    const { estado, cambios } = hablar(antes.estado, antes.fin, 600);
+    expect(cambios).toEqual(["servidor"]);
+    expect(motorActivo(estado)).toBe("servidor");
+    expect(estado.respaldo).toBe(true);
+    expect(vistaEscucha(estado, antes.fin + 600).detalle).toBe("Usando transcripción del servidor");
+  });
+
+  it("si el texto llega, no cambia nunca de motor", () => {
+    let e = escuchaInicial(["navegador", "servidor"], 0);
+    const cambios: MotorVoz[] = [];
+    for (let t = 0; t < 60000; t += 3000) {
+      const h = hablar(e, t, 2900);
+      cambios.push(...h.cambios);
+      e = reducirEscucha(h.estado, { tipo: "texto", ahora: t + 2950 }).estado;
+    }
+    expect(cambios).toEqual([]);
+    expect(motorActivo(e)).toBe("navegador");
+    expect(e.respaldo).toBe(false);
+  });
+
+  it("el silencio no cuenta: callarse medio minuto no tumba el motor", () => {
+    const e0 = escuchaInicial(["navegador", "servidor"], 0);
+    const { cambios, estado } = hablar(e0, 0, 30000, 0.01);
+    expect(cambios).toEqual([]);
+    expect(estado.vozSinTextoMs).toBe(0);
+  });
+
+  it("una pestaña dormida no suma minutos de voz de golpe", () => {
+    let e = escuchaInicial(["navegador", "servidor"], 0);
+    e = reducirEscucha(e, { tipo: "nivel", nivel: 0.5, ahora: 0 }).estado;
+    const r = reducirEscucha(e, { tipo: "nivel", nivel: 0.5, ahora: 60000 });
+    expect(r.cambiarA).toBeNull();
+    expect(r.estado.vozSinTextoMs).toBeLessThanOrEqual(300);
+  });
+
+  it("el último motor no se apaga por falta de texto: avisa y se recupera si vuelve", () => {
+    const e0 = escuchaInicial(["servidor"], 0);
+    const h = hablar(e0, 0, LIMITE_SIN_TEXTO_MS.servidor + 500);
+    expect(h.cambios).toEqual([]);
+    expect(motorActivo(h.estado)).toBe("servidor");
+    expect(saludDe(h.estado, h.fin + 3000)).toBe("sin-transcripcion");
+    const e = reducirEscucha(h.estado, { tipo: "texto", ahora: h.fin + 3100 }).estado;
+    expect(saludDe(e, h.fin + 3200)).toBe("te-escucho");
+  });
+});
+
+describe("fallas explícitas del motor", () => {
+  it("permiso denegado en el navegador: pasa al servidor al instante", () => {
+    const e0 = escuchaInicial(["navegador", "servidor"], 0);
+    const r = reducirEscucha(e0, { tipo: "falla", motor: "navegador", motivo: "not-allowed", ahora: 500 });
+    expect(r.cambiarA).toBe("servidor");
+    expect(r.estado).toMatchObject({ respaldo: true, motivo: "not-allowed", inicioMs: 500 });
+  });
+
+  it("en celular, si el servidor falla, prueba el navegador; si falla también, lo dice con el motivo", () => {
+    const e0 = escuchaInicial(["servidor", "navegador"], 0);
+    const r1 = reducirEscucha(e0, { tipo: "falla", motor: "servidor", motivo: "Este estudio pide llave", ahora: 1000 });
+    expect(r1.cambiarA).toBe("navegador");
+    const r2 = reducirEscucha(r1.estado, { tipo: "falla", motor: "navegador", motivo: "audio-capture", ahora: 2000 });
+    expect(r2.cambiarA).toBeNull();
+    expect(motorActivo(r2.estado)).toBeNull();
+    expect(vistaEscucha(r2.estado, 2100)).toMatchObject({ salud: "sin-transcripcion", titulo: "Sin subtítulos", detalle: "audio-capture" });
+  });
+
+  it("ignora la falla tardía de un motor que ya no es el activo", () => {
+    const e0 = escuchaInicial(["navegador", "servidor"], 0);
+    const r1 = reducirEscucha(e0, { tipo: "falla", motor: "navegador", motivo: "network", ahora: 100 });
+    const r2 = reducirEscucha(r1.estado, { tipo: "falla", motor: "navegador", motivo: "network", ahora: 200 });
+    expect(r2.cambiarA).toBeNull();
+    expect(r2.estado).toBe(r1.estado);
+  });
+});
+
+describe("lo que se le dice al speaker", () => {
+  it("«Te escucho» mientras hay voz y un rato después; «Escuchando» en la pausa", () => {
+    const h = hablar(escuchaInicial(["servidor"], 0), 0, 1000);
+    expect(vistaEscucha(h.estado, 1100)).toMatchObject({ titulo: "Te escucho", detalle: "Transcripción por servidor", tono: "ok" });
+    const callado = hablar(h.estado, 1100, 4000, 0);
+    expect(vistaEscucha(callado.estado, 5100).titulo).toBe("Escuchando");
+  });
+
+  it("«No llega tu voz» si el medidor corre y no hay voz en 10 s", () => {
+    const h = hablar(escuchaInicial(["navegador"], 0), 0, SILENCIO_SIN_VOZ_MS + 500, 0);
+    expect(vistaEscucha(h.estado, h.fin)).toMatchObject({ salud: "sin-voz", titulo: "No llega tu voz", tono: "aviso" });
+    // Y se va en cuanto vuelve la voz.
+    const vuelve = hablar(h.estado, h.fin, 300);
+    expect(vistaEscucha(vuelve.estado, vuelve.fin).salud).toBe("te-escucho");
+  });
+
+  it("si el medidor no corre (audio suspendido) no acusa falta de voz", () => {
+    const e = escuchaInicial(["navegador"], 0);
+    expect(saludDe(e, 500)).toBe("iniciando");
+    expect(saludDe(e, 60000)).toBe("escuchando");
+  });
+
+  it("el texto manda sobre el medidor: si llegan frases, te escucha aunque el nivel sea bajo", () => {
+    const h = hablar(escuchaInicial(["navegador"], 0), 0, SILENCIO_SIN_VOZ_MS + 500, 0.02);
+    const e = reducirEscucha(h.estado, { tipo: "texto", ahora: h.fin }).estado;
+    expect(saludDe(e, h.fin + 100)).toBe("te-escucho");
+  });
+});
+
+describe("alucinaciones de Whisper sobre silencio", () => {
+  it("descarta los rellenos conocidos", () => {
+    for (const t of [
+      "Subtítulos realizados por la comunidad de Amara.org",
+      "Subtítulos por la comunidad de Amara.org",
+      "¡Gracias por ver el video!",
+      "Gracias.",
+      "Suscríbete al canal",
+      " ... ",
+      "",
+    ]) {
+      expect(esAlucinacion(t), t).toBe(true);
+    }
+  });
+  it("no toca frases reales, aunque agradezcan", () => {
+    for (const t of ["Gracias por venir a Ship BA, hoy vamos a hablar de puentes.", "El corazón bombea cinco litros por minuto.", "Suscribirse cuesta diez dólares."]) {
+      expect(esAlucinacion(t), t).toBe(false);
+    }
+  });
+});

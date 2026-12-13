@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Play, Reel } from "@/design/icons";
 import type { ReelVivo } from "@/lib/vivo";
 import { Cerrar, Descargar, extension, seg, Tecla } from "./comun";
-import { ALTO_FRANJA } from "./Escenario";
+import { ALTO_FRANJA } from "./pantalla";
 
 export type Subida = "subiendo" | "publicado" | "local";
 
@@ -12,12 +12,14 @@ type Props = {
   reels: ReelVivo[];
   subidas: Record<string, Subida>;
   publicoActivo: boolean;
+  /** Celular: hoja que sube desde abajo, en vez de panel bajo la cámara. */
+  compacto?: boolean;
   alCortar: () => void;
   alCerrar: () => void;
 };
 
 /** Bandeja de reels, a demanda: baja debajo de la cámara, sobre el tablero, sin moverlo. */
-export function BandejaReels({ reels, subidas, publicoActivo, alCortar, alCerrar }: Props) {
+export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, alCortar, alCerrar }: Props) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [cortado, setCortado] = useState(false);
 
@@ -30,8 +32,12 @@ export function BandejaReels({ reels, subidas, publicoActivo, alCortar, alCerrar
   return (
     <aside
       aria-label="Reels de la charla"
-      className="glass-oscuro absolute top-[163px] right-5 z-30 flex w-[360px] flex-col overflow-hidden rounded-[24px]"
-      style={{ maxHeight: `calc(100% - 163px - ${ALTO_FRANJA + 20}px)` }}
+      className={
+        compacto
+          ? "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-white/12 bg-noche-2 pb-[env(safe-area-inset-bottom,0px)]"
+          : "glass-oscuro absolute top-[163px] right-5 z-30 flex w-[360px] flex-col overflow-hidden rounded-[24px]"
+      }
+      style={compacto ? undefined : { maxHeight: `calc(100% - 163px - ${ALTO_FRANJA + 20}px)` }}
     >
       <header className="flex items-center gap-3 border-b border-white/10 py-3 pr-3 pl-5">
         <p className="text-[15px] font-medium">Reels</p>
@@ -42,12 +48,12 @@ export function BandejaReels({ reels, subidas, publicoActivo, alCortar, alCerrar
             alCortar();
             setCortado(true);
           }}
-          className="dato ml-auto rounded-full px-3 py-2 text-tinta-2 transition-colors hover:text-lima"
+          className="dato ml-auto rounded-full bg-white/10 px-3.5 py-2.5 text-tinta transition-colors hover:bg-white/15"
         >
           {cortado ? "Cortando…" : "Cortar ahora"}
         </button>
-        <button type="button" onClick={alCerrar} aria-label="Cerrar reels (R)" className="flex items-center gap-1.5 rounded-full p-1.5 text-tinta-2 hover:text-tinta">
-          <Tecla>R</Tecla>
+        <button type="button" onClick={alCerrar} aria-label="Cerrar reels (R)" className="flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-full p-1.5 text-tinta-2 hover:text-tinta">
+          {!compacto && <Tecla>R</Tecla>}
           <Cerrar />
         </button>
       </header>
@@ -74,7 +80,7 @@ export function BandejaReels({ reels, subidas, publicoActivo, alCortar, alCerrar
                   className="group relative h-[86px] w-[48px] shrink-0 overflow-hidden rounded-xl bg-black"
                 >
                   <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" />
-                  <span className="absolute inset-0 grid place-items-center text-tinta transition-colors group-hover:text-lima">
+                  <span className="absolute inset-0 grid place-items-center text-tinta transition-colors group-hover:text-white">
                     <Play size={18} />
                   </span>
                 </button>
@@ -88,7 +94,7 @@ export function BandejaReels({ reels, subidas, publicoActivo, alCortar, alCerrar
                   href={r.url}
                   download={`${r.id}.${extension(r.tipo)}`}
                   aria-label={`Descargar «${r.titulo}»`}
-                  className="grid size-9 shrink-0 place-items-center rounded-full text-tinta-2 transition-colors hover:bg-white/8 hover:text-lima"
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-tinta-2 transition-colors hover:bg-white/10 hover:text-tinta"
                 >
                   <Descargar />
                 </a>

@@ -23,7 +23,8 @@ import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
 import { Proyeccion } from "./estudio/Proyeccion";
-import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
+import { useCompacto, zonaEscenario } from "./estudio/pantalla";
+import { Aura } from "@/design/aura/Aura";
 import { PanelEnVivo } from "./PanelEnVivo";
 
 type Log = { t: number; texto: string; tipo: "info" | "error" };
@@ -104,7 +105,12 @@ export function Prototipo() {
   const [brief, setBrief] = useState<Brief>(BRIEF_POR_DEFECTO);
   const [verBrief, setVerBrief] = useState(false);
   const [modo, setModo] = useState<Modo>("claude");
-  const [proveedores, setProveedores] = useState<Record<"gpt" | "claude", { disponible: boolean; director: string }> | null>(null);
+  const [proveedores, setProveedores] = useState<
+    (Record<"gpt" | "claude", { disponible: boolean; director: string }> & { voz?: { servidor: boolean } }) | null
+  >(null);
+  /** Último error del motor de slides en vivo: se le muestra al speaker, no queda en un registro escondido. */
+  const [errorMotor, setErrorMotor] = useState<string | null>(null);
+  const compacto = useCompacto();
 
   const [lienzo, setLienzo] = useState<EstadoLienzo>(lienzoVacio);
   const [parciales, setParciales] = useState<Record<string, string>>({});
@@ -312,10 +318,14 @@ export function Prototipo() {
           if (r.pedirRica) void lanzarRica(r.pedirRica);
         },
         alMedir: (m) => {
+          setErrorMotor(null);
           setUltima(m);
           setLatencias((l) => [...l.slice(-19), m.ms]);
         },
-        alLog: log,
+        alLog: (texto, tipo) => {
+          log(texto, tipo);
+          if (tipo === "error" && texto.startsWith("Director: ")) setErrorMotor(texto.slice("Director: ".length));
+        },
       }),
   );
 
@@ -369,6 +379,7 @@ export function Prototipo() {
     setReproduciendo(false);
     setTMs(0);
     setUltima(null);
+    setErrorMotor(null);
     setLatencias([]);
     setInteractiva(null);
     setSeguir(true);
@@ -563,9 +574,16 @@ export function Prototipo() {
         <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
-                <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? { top: ALTO_FILA, bottom: ALTO_FRANJA } : { top: 0, bottom: 0 }}>
+        {/* En vivo, el aura de la charla respira detrás de la slide y del cristal. */}
+        {vivo && (
+          <>
+            <Aura className="absolute inset-0" depth={0.95} speed={0.5} seed={7.3} />
+            <div aria-hidden className={`absolute inset-0 ${compacto ? "bg-noche/55" : "bg-noche/70"}`} />
+          </>
+        )}
+        <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? zonaEscenario(compacto) : { top: 0, bottom: 0 }}>
           {vivo ? (
-            <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} />
+            <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />
           ) : (
             <ReactFlowProvider>
               <Lienzo
@@ -597,6 +615,8 @@ export function Prototipo() {
           contexto={brief.contexto}
           alCambiarContexto={(contexto) => setBrief((b) => ({ ...b, contexto }))}
           latenciaMs={ultima?.ms ?? null}
+          vozServidor={proveedores?.voz?.servidor ?? true}
+          errorMotor={errorMotor}
           slides={lienzo.orden.length}
           lienzo={lienzo}
           paleta={brief.paleta}
@@ -615,9 +635,11 @@ export function Prototipo() {
       <aside
         aria-label="Mesa de pruebas del motor"
         inert={!paneles}
-        className={`relative z-[70] h-full shrink-0 overflow-hidden bg-noche-2 transition-[width] duration-300 ease-salida ${paneles ? "w-[400px] border-l border-linea" : "w-0"}`}
+        className={`z-[70] overflow-hidden bg-noche-2 ease-salida max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-[74dvh] max-md:rounded-t-[28px] max-md:border-t max-md:border-linea max-md:pb-[env(safe-area-inset-bottom,0px)] max-md:transition-transform max-md:duration-300 md:relative md:h-full md:shrink-0 md:transition-[width] md:duration-300 ${
+          paneles ? "max-md:translate-y-0 md:w-[400px] md:border-l md:border-linea" : "max-md:translate-y-full md:w-0"
+        }`}
       >
-        <div className="flex h-full w-[400px] flex-col text-sm">
+        <div className="flex h-full w-full flex-col text-sm md:w-[400px]">
           <header className="flex h-16 shrink-0 items-center gap-3 border-b border-linea pr-3 pl-5">
             <div className="min-w-0">
               <p className="text-[15px] font-medium">Mesa de pruebas</p>
@@ -629,7 +651,7 @@ export function Prototipo() {
               aria-label="Cerrar la mesa de pruebas (H)"
               className="ml-auto flex items-center gap-2 rounded-full py-2 pr-2 pl-3 text-tinta-2 transition-colors hover:bg-white/5 hover:text-tinta"
             >
-              <kbd className="grid h-5 min-w-5 place-items-center rounded-md border border-white/15 px-1 font-mono text-[10px] text-tinta-3">H</kbd>
+              <kbd className="grid h-5 min-w-5 place-items-center rounded-md border border-white/15 px-1 font-mono text-[10px] text-tinta-3 max-md:hidden">H</kbd>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden>
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
@@ -704,7 +726,7 @@ export function Prototipo() {
                 </select>
               </div>
               <div className="mt-3 h-1 w-full overflow-hidden rounded bg-white/10">
-                <div className="h-full bg-lima" style={{ width: `${duracion ? (100 * tMs) / duracion : 0}%` }} />
+                <div className="h-full bg-tinta" style={{ width: `${duracion ? (100 * tMs) / duracion : 0}%` }} />
               </div>
               <p className="mt-2 truncate text-white/50">{fuente || "Sin transcripción"}</p>
             </Seccion>

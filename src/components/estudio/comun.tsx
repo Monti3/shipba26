@@ -14,7 +14,7 @@ export function Isotipo({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
       <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2.6" />
-      <circle cx="12" cy="12" r="4" fill="var(--color-lima)" />
+      <circle cx="12" cy="12" r="4" fill="currentColor" />
     </svg>
   );
 }
@@ -29,7 +29,9 @@ export function Tecla({ children }: { children: ReactNode }) {
 }
 
 export function PuntoConexion({ conexion }: { conexion: Conexion }) {
-  const color = conexion === "conectado" ? "bg-menta" : conexion === "error" ? "bg-vivo" : "bg-tinta-3";
+  // Monocromo: blanco = conectado, gris = conectando o apagado, anillo hueco = error.
+  if (conexion === "error") return <span className="size-2 shrink-0 rounded-full border border-tinta-2" />;
+  const color = conexion === "conectado" ? "bg-tinta" : "bg-tinta-3";
   return <span className={`size-1.5 shrink-0 rounded-full ${color} ${conexion === "conectando" ? "animate-pulse" : ""}`} />;
 }
 
@@ -53,6 +55,47 @@ export function Atras({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M19 12H5M11 6l-6 6 6 6" />
+    </svg>
+  );
+}
+
+/** Acción principal: blanco sólido con texto noche. Una sola por pantalla. */
+export const PRINCIPAL =
+  "flex items-center justify-center gap-2.5 rounded-full bg-tinta font-medium text-noche transition-[background-color,opacity] hover:bg-white active:opacity-85 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-tinta-3";
+/** Acción secundaria: cristal (va siempre sobre algo vivo: aura, video o slide). */
+export const CRISTAL = "glass-oscuro flex items-center justify-center gap-2 rounded-full text-tinta transition-colors hover:bg-white/10 active:bg-white/15";
+
+export function Girar({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 9a8.5 8.5 0 0 1 15-2.5L20.5 8M20 15a8.5 8.5 0 0 1-15 2.5L3.5 16" />
+      <path d="M20.5 4v4h-4M3.5 20v-4h4" />
+    </svg>
+  );
+}
+
+export function Ajustes({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </svg>
+  );
+}
+
+export function Qr({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM20 14v6h-3.5M14 20h0" />
+    </svg>
+  );
+}
+
+export function Camara({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3.5 8.5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2zM15.5 10.5l5-2.5v8l-5-2.5" />
     </svg>
   );
 }

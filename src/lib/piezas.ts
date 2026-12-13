@@ -34,12 +34,22 @@ export const cambiosDeRica = (s: Pick<Slide, "puntos"> & ConRica) => ({
 });
 
 /** Deja solo el cuerpo: los modelos a veces agregan ```, <script> o imports que el kit ya da. */
-export const limpiarPieza = (texto: string) =>
-  texto
+export function limpiarPieza(texto: string): string {
+  const bloque = texto.match(/```[a-zA-Z]*\s*\n([\s\S]*?)```/)?.[1] ?? texto;
+  const codigo = bloque
     .replace(/^\s*```[a-zA-Z]*\s*$/gm, "")
     .replace(/<\/?script[^>]*>/gi, "")
     .replace(/^\s*import\s.*$/gm, "")
     .trim();
+  if (!errorDeSintaxis(codigo)) return codigo;
+  // Notas del modelo antes del código: se saltean las líneas de arriba hasta que lo que queda se entienda.
+  const lineas = codigo.split("\n");
+  for (let i = 1; i < lineas.length; i++) {
+    const resto = lineas.slice(i).join("\n").trim();
+    if (resto.includes("esc.") && !errorDeSintaxis(resto)) return resto;
+  }
+  return codigo;
+}
 
 /**
  * Si el código está mal escrito, devuelve el error. Solo lo analiza, nunca lo ejecuta: un error

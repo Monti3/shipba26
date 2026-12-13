@@ -1,3 +1,4 @@
+import type { Dibujo } from "@/core/dominio/dibujo";
 import type { Slide } from "./lienzo";
 
 /**
@@ -11,7 +12,7 @@ import type { Slide } from "./lienzo";
 const W = 720;
 const H = 560;
 
-type Datos = Pick<Slide, "tipo" | "puntos" | "dato"> & { id?: string };
+type Datos = Pick<Slide, "tipo" | "puntos" | "dato" | "dibujo"> & { id?: string };
 
 const escapar = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -44,9 +45,9 @@ const svg = (contenido: string) =>
 
 /** Pasos en orden: estaciones unidas por un camino que se recorre. */
 function proceso(puntos: string[]) {
-  const n = Math.max(3, puntos.length);
-  const paso = (W - 160) / (n - 1);
-  const nodos = Array.from({ length: n }, (_, i) => ({ x: 80 + i * paso, y: i % 2 ? 330 : 190 }));
+  const n = puntos.length || 3;
+  const paso = n > 1 ? (W - 160) / (n - 1) : 0;
+  const nodos = Array.from({ length: n }, (_, i) => ({ x: n > 1 ? 80 + i * paso : W / 2, y: i % 2 ? 330 : 190 }));
   const camino = nodos.reduce((d, p, i) => {
     if (!i) return `M${p.x} ${p.y}`;
     const a = nodos[i - 1];
@@ -72,7 +73,7 @@ function proceso(puntos: string[]) {
           )
           .join(""),
     ) +
-    viajera(camino, n * 0.9, 1) +
+    (n > 1 ? viajera(camino, n * 0.9, 1) : "") +
     puntos.map((t, i) => etiqueta(t, nodos[i].x, nodos[i].y + 62, 0.5 + i * 0.22, i + 1)).join("")
   );
 }
@@ -229,19 +230,199 @@ function momentos(puntos: string[]) {
   );
 }
 
+/* ---------------- formas de la idea ---------------- */
+// Cada punto tiene su lugar: no hay nodos vacíos, y lo que se suma no mueve de más a lo que ya está.
+
+const COLORES = ["var(--cian)", "var(--acento2)", "var(--acento)", "var(--coral)"];
+const r1 = (n: number) => n.toFixed(1);
+
+/** Punto que recorre un camino cerrado sin apagarse. */
+const satelite = (camino: string, color: string, tam: number, dura: number, clave: string) =>
+  `<i data-k="${clave}" class="bz-s" style="offset-path:path('${camino}');width:${tam}px;height:${tam}px;background:${color};animation-duration:${dura}s,.6s"></i>`;
+
+/** Como `fila`, con el color de lo que nombra. */
+const filaDeColor = (puntos: string[], y: number) =>
+  puntos
+    .map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.6 + i * 0.15).replace('">', `"><s style="background:${COLORES[i % 4]}"></s>`))
+    .join("");
+
+/** Algo que gira alrededor de otra cosa. */
+function orbita(puntos: string[]) {
+  const n = Math.max(1, puntos.length);
+  const cx = W / 2;
+  const cy = 220;
+  const radios = Array.from({ length: n }, (_, i) => ({ x: 130 + i * 70, y: 52 + i * 42 }));
+  const elipse = ({ x, y }: { x: number; y: number }) => `M${cx - x} ${cy} A${x} ${y} 0 1 1 ${cx + x} ${cy} A${x} ${y} 0 1 1 ${cx - x} ${cy}`;
+  return (
+    svg(
+      radios.map((r, i) => trazo(`path d="${elipse(r)}"`, 0.1 + i * 0.2, "var(--texto3)", `o${i}`)).join("") +
+        `<circle data-k="halo" class="bz-h" cx="${cx}" cy="${cy}" r="66" stroke="var(--acento)"/><circle data-k="sol" class="bz-i" cx="${cx}" cy="${cy}" r="44" fill="var(--acento)"/>`,
+    ) +
+    radios.map((r, i) => satelite(elipse(r), COLORES[i % 4], 26 - i * 2, 9 + i * 5, `s${i}`)).join("") +
+    filaDeColor(puntos, 455)
+  );
+}
+
+/** Algo que termina donde empezó. */
+function ciclo(puntos: string[]) {
+  const n = puntos.length || 3;
+  const cx = W / 2;
+  const cy = 270;
+  const r = 135;
+  const en = (i: number) => -Math.PI / 2 + (i / n) * Math.PI * 2;
+  const vuelta = `M${cx} ${cy - r} A${r} ${r} 0 1 1 ${cx} ${cy + r} A${r} ${r} 0 1 1 ${cx} ${cy - r}`;
+  return (
+    svg(
+      trazo(`path d="${vuelta}"`, 0.1, "var(--acento2)", "v") +
+        `<g data-k="g" class="bz-g" style="transform-origin:${cx}px ${cy}px;animation-duration:24s"><circle cx="${cx}" cy="${cy}" r="92" stroke="var(--texto3)" stroke-dasharray="2 12"/></g>` +
+        Array.from({ length: n }, (_, i) => {
+          const c = `cx="${r1(cx + Math.cos(en(i)) * r)}" cy="${r1(cy + Math.sin(en(i)) * r)}" r="20"`;
+          return `<circle data-k="f${i}" class="bz-f" ${c}/>${trazo(`circle ${c}`, 0.4 + i * 0.2, COLORES[i % 4], `t${i}`)}`;
+        }).join(""),
+    ) +
+    satelite(vuelta, "var(--acento)", 16, 6, "s") +
+    puntos
+      .map((t, i) => etiqueta(t, cx + Math.cos(en(i)) * 275, cy + Math.sin(en(i)) * 208, 0.6 + i * 0.2).replace("bz-e", "bz-e bz-m"))
+      .join("")
+  );
+}
+
+/** Varias cosas que terminan en una. */
+function convergencia(puntos: string[]) {
+  const n = puntos.length || 3;
+  const y = (i: number) => 270 + (i - (n - 1) / 2) * 112;
+  const via = (i: number) => `M250 ${y(i)} C400 ${y(i)} 400 270 520 270`;
+  return (
+    svg(
+      Array.from({ length: n }, (_, i) => trazo(`path d="${via(i)}"`, 0.2 + i * 0.2, COLORES[i % 4], `t${i}`)).join("") +
+        `<circle data-k="halo" class="bz-h" cx="590" cy="270" r="92" stroke="var(--acento)"/><circle data-k="cf" class="bz-f" cx="590" cy="270" r="70"/>` +
+        trazo('circle cx="590" cy="270" r="70"', 0.7, "var(--acento)", "ct") +
+        '<circle class="bz-p" cx="590" cy="270" r="24" style="animation-delay:1s"/>',
+    ) +
+    Array.from({ length: n }, (_, i) => viajera(via(i), 2.2, 0.9 + i * 0.4)).join("") +
+    puntos.map((t, i) => etiqueta(t, 0, y(i), 0.4 + i * 0.2).replace("bz-e", "bz-e bz-l")).join("")
+  );
+}
+
+/** Una cosa adentro de otra. */
+function nucleo(puntos: string[]) {
+  const n = Math.max(2, puntos.length);
+  const cx = puntos.length ? 220 : W / 2;
+  const cy = 270;
+  const radio = (i: number) => 70 + (i * 140) / (n - 1);
+  const y = (i: number) => cy + (i - (puntos.length - 1) / 2) * 104;
+  return (
+    svg(
+      Array.from({ length: n }, (_, k) => n - 1 - k)
+        .map((i) => `<circle data-k="r${i}" class="bz-c" cx="${cx}" cy="${cy}" r="${r1(radio(i))}" stroke="${COLORES[i % 4]}" fill="${COLORES[i % 4]}" style="transform-origin:${cx}px ${cy}px;animation-delay:${seg(i * 0.35)}"/>`)
+        .join("") +
+        `<circle data-k="p" class="bz-p" cx="${cx}" cy="${cy}" r="26" style="animation-delay:.6s"/>`,
+    ) + puntos.map((t, i) => etiqueta(t, 478, y(i), 0.6 + i * 0.2).replace("bz-e", "bz-e bz-l").replace('">', `"><s style="background:${COLORES[i % 4]}"></s>`)).join("")
+  );
+}
+
+/** Algo que se propaga. */
+function ondas(puntos: string[]) {
+  const onda = (alto: number) => `M-360 230 ${Array.from({ length: 6 }, (_, i) => `Q${-270 + i * 180} ${230 + (i % 2 ? alto : -alto)} ${-180 + i * 180} 230`).join(" ")} T900 230 T1080 230`;
+  return (
+    `<div class="bz-x">${svg(
+      [190, 130, 70]
+        .map((alto, i) => `<path data-k="w${i}" class="bz-w" d="${onda(alto)}" stroke="${COLORES[i]}" style="animation-duration:${3.2 + i * 1.3}s"/>`)
+        .join(""),
+    )}</div>` + filaDeColor(puntos, 430)
+  );
+}
+
+/** Algo que sube o se acumula. */
+function crecimiento(puntos: string[]) {
+  const n = puntos.length || 3;
+  const x = (i: number) => (W * (i + 0.5)) / n;
+  const y = (px: number) => 390 - 320 * Math.pow(px / W, 1.7);
+  const pasos = Array.from({ length: 13 }, (_, i) => `${i * 60} ${r1(y(i * 60))}`);
+  const curva = `M${pasos.join(" L")}`;
+  return (
+    svg(
+      `<path data-k="area" class="bz-i" d="${curva} L${W} 410 L0 410 Z" fill="color-mix(in srgb,var(--acento2) 12%,transparent)"/>` +
+        trazo(`path d="M0 410 H${W}"`, 0, "var(--texto3)", "base") +
+        trazo(`path d="${curva}"`, 0.2, "var(--acento2)", "curva") +
+        Array.from({ length: n }, (_, i) => {
+          const c = `cx="${r1(x(i))}" cy="${r1(y(x(i)))}" r="13"`;
+          return `<circle data-k="f${i}" class="bz-f" ${c}/>${trazo(`circle ${c}`, 0.5 + i * 0.2, "var(--acento)", `t${i}`)}`;
+        }).join(""),
+    ) +
+    viajera(curva, 3.4, 1) +
+    fila(puntos, 432)
+  );
+}
+
+/** Una cosa conectada con otras: un lugar fijo para cada punto. */
+function red(puntos: string[]) {
+  const cx = W / 2;
+  const cy = 235;
+  const lugares = [{ x: 610, y: 110 }, { x: 110, y: 110 }, { x: 610, y: 365 }, { x: 110, y: 365 }];
+  const sat = puntos.length ? lugares.slice(0, puntos.length) : lugares;
+  return (
+    svg(
+      sat.map((p, i) => trazo(`path d="M${cx} ${cy} L${p.x} ${p.y}"`, 0.3 + i * 0.15, "var(--texto3)", `l${i}`)).join("") +
+        sat
+          .map((p, i) => `<circle data-k="f${i}" class="bz-f" cx="${p.x}" cy="${p.y}" r="34"/>${trazo(`circle cx="${p.x}" cy="${p.y}" r="34"`, 0.5 + i * 0.15, COLORES[i % 4], `t${i}`)}`)
+          .join("") +
+        `<circle data-k="halo" class="bz-h" cx="${cx}" cy="${cy}" r="98" stroke="var(--acento)"/><circle data-k="cf" class="bz-f" cx="${cx}" cy="${cy}" r="76"/>` +
+        trazo(`circle cx="${cx}" cy="${cy}" r="76"`, 0.1, "var(--acento)", "ct") +
+        `<circle class="bz-p" cx="${cx}" cy="${cy}" r="22" style="animation-delay:.8s"/>`,
+    ) +
+    sat.map((p, i) => viajera(`M${cx} ${cy} L${p.x} ${p.y}`, 2.4, 1 + i * 0.5)).join("") +
+    puntos.map((t, i) => etiqueta(t, sat[i].x, sat[i].y + 48, 0.7 + i * 0.15)).join("")
+  );
+}
+
+const FORMAS: Record<Dibujo, (puntos: string[]) => string> = {
+  orbita,
+  ciclo,
+  convergencia,
+  nucleo,
+  ondas,
+  crecimiento,
+  red,
+  capas,
+  camino: proceso,
+  engranajes: mecanismo,
+  balanza: comparacion,
+  momentos: (p) => (p.length > 1 ? momentos(p) : relato(p)),
+  voz: relato,
+};
+
+/** Si el director no eligió: formas que no afirman de más, y dos slides seguidas nunca salen iguales. */
+const POR_TIPO: Record<Slide["tipo"], Dibujo[]> = {
+  concepto: ["nucleo", "red", "ondas"],
+  proceso: ["camino"],
+  mecanismo: ["engranajes", "capas"],
+  comparacion: ["balanza"],
+  dato: ["crecimiento"],
+  historia: ["momentos"],
+  opinion: ["voz"],
+};
+
+function elegir({ tipo, dibujo, id }: Datos): Dibujo {
+  const opciones = POR_TIPO[tipo];
+  return dibujo ?? opciones[(Number(id?.match(/\d+/)?.[0] ?? 1) - 1) % opciones.length];
+}
+
 /** Puntos en una fila, cuando el dibujo no tiene un lugar propio para cada uno. */
 const fila = (puntos: string[], y: number) =>
   puntos.map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.7 + i * 0.15)).join("");
 
-/** Una slide sí y otra no (s1, s2, …), para que dos seguidas del mismo tipo no se vean iguales. */
-const alterna = (id = "") => Number(id.match(/\d+/)?.[0] ?? 1) % 2 === 0;
-
 /**
- * `v2`: etiquetas de hasta 72 caracteres, mecanismo que alterna con capas y relato con momentos.
+ * `v2`: etiquetas de hasta 72 caracteres y el dibujo que pide la forma de la idea (`FORMAS`).
  * Sin `v2` (/vivo?escena=1 y la home), el boceto de siempre.
  */
-export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
+export function boceto(datos: Datos, v2 = false): string {
+  const { tipo, puntos, dato } = datos;
   const p = puntos.map((t) => (v2 ? t.trim() : corto(t, 52))).filter(Boolean).slice(0, 4);
+  if (v2 && !(tipo === "dato" && dato?.valor.trim())) {
+    const forma = elegir(datos);
+    return `<div class="bz" data-k="${forma}" aria-hidden="true">${FORMAS[forma](p)}</div>`;
+  }
   // `forma` identifica al dibujo: si la slide crece con la misma forma, solo se mueve lo que cambia.
   const [forma, dibujo] =
     tipo === "dato" && dato?.valor.trim()
@@ -249,16 +430,12 @@ export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
       : tipo === "proceso"
         ? ["proceso", proceso(p)]
         : tipo === "mecanismo"
-          ? v2 && alterna(id)
-            ? ["capas", capas(p)]
-            : ["mecanismo", mecanismo(p)]
+          ? ["mecanismo", mecanismo(p)]
           : tipo === "comparacion"
             ? ["comparacion", comparacion(p)]
-            : v2 && tipo === "historia" && p.length > 1
-              ? ["momentos", momentos(p)]
-              : tipo === "historia" || tipo === "opinion"
-                ? ["relato", relato(p)]
-                : ["concepto", concepto(p)];
+            : tipo === "historia" || tipo === "opinion"
+              ? ["relato", relato(p)]
+              : ["concepto", concepto(p)];
   return `<div class="bz" data-k="${forma}" aria-hidden="true">${dibujo}</div>`;
 }
 
@@ -278,13 +455,26 @@ export const BOCETO_CSS = `
 .bz-e b{display:block;margin-bottom:4px;font:400 13px var(--mono);color:var(--acento)}
 .bz-l{width:232px;text-align:left;transform:translateY(-50%)}
 .bz-n{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;line-height:1;font-weight:200;letter-spacing:-.04em;opacity:0;animation:bzI .6s .2s forwards}
+.bz-e s{display:block;width:10px;height:10px;margin:0 auto 8px;border-radius:50%}
+.bz-l s{margin:0 0 6px}
+.bz-m{transform:translate(-50%,-50%)}
+.bz-i{opacity:0;animation:bzI .8s .3s forwards}
+.bz-h{opacity:.2;transform-box:fill-box;transform-origin:center;animation:bzH 3s ease-out infinite}
+.bz-c{fill-opacity:.07;animation:bzC 5s ease-in-out infinite}
+.bz-s{position:absolute;left:0;top:0;border-radius:50%;animation:bzS linear infinite,bzI .6s .5s both}
+.bz-x{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.bz-w{animation:bzW linear infinite}
+@keyframes bzH{0%{opacity:.5;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
+@keyframes bzC{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes bzS{to{offset-distance:100%}}
+@keyframes bzW{to{transform:translateX(360px)}}
 @keyframes bzT{to{stroke-dashoffset:0}}
 @keyframes bzA{to{stroke-dashoffset:var(--hasta)}}
-@keyframes bzI{to{opacity:1}}
+@keyframes bzI{from{opacity:0}to{opacity:1}}
 @keyframes bzP{0%,100%{opacity:.25;transform:scale(.8)}35%{opacity:1;transform:scale(1.15)}}
 @keyframes bzG{to{transform:rotate(360deg)}}
 @keyframes bzB{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
 @keyframes bzO{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
 @keyframes bzV{0%{offset-distance:0%;opacity:0}12%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
-@media (prefers-reduced-motion:reduce){.bz *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.bz-p,.bz-v{animation:none!important}.bz-p{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bz *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.bz-p,.bz-v{animation:none!important}.bz-p{opacity:1}.bz-w,.bz-s,.bz-h{animation:none!important}}
 `;

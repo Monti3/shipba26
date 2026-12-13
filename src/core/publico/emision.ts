@@ -141,6 +141,7 @@ export function emitirTablero(s: EstadoEmision, fuente: TableroFuente, paleta: P
       idea: f.idea,
       puntos: f.puntos,
       dato: f.dato,
+      ...(f.dibujo ? { dibujo: f.dibujo } : {}),
       versionBase: f.versionBase,
       rica: { estado: r.estado, version: r.version, largo: c.texto.length },
       sumas: sumasDe(f),

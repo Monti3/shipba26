@@ -1,72 +1,112 @@
 /**
- * Slides ricas escritas a mano con el kit. Sirven de ejemplo dentro del prompt
- * del artista y para la galería de desarrollo (/dev/slides).
+ * Slides ricas escritas a mano con el kit. Muestran PATRONES reutilizables
+ * (metáfora, proceso, comparación, causa-efecto, parte de un todo) con textos
+ * genéricos de charla: no son un tema. Sirven de ejemplo dentro del prompt del
+ * artista y para la galería de desarrollo (/dev/slides).
  */
 
-export const RICA_CAPAS = `<script type="module">
+/** Idea abstracta → metáfora visual: piezas sueltas que, juntas, forman una estructura. */
+export const RICA_METAFORA = `<script type="module">
 import * as LG from 'lg-kit';
-LG.titulo('Qué hay dentro de un transfer DTF', 'Cinco capas que se funden en la tela.');
-const info = LG.nota('Tocá una capa.', { destacado: true });
-const esc = LG.escena3d({ camara: [3, 2.4, 5], piso: true });
-const capas = LG.capas([
-  { nombre: 'Tela', color: 'hondo', alto: 0.22 },
-  { nombre: 'Adhesivo', color: 'acento2', alto: 0.06 },
-  { nombre: 'Tinta blanca', color: 'texto', alto: 0.05 },
-  { nombre: 'Tinta color', color: 'cian', alto: 0.05 },
-  { nombre: 'Film PET', color: 'texto', alto: 0.04, vidrio: true },
-], { ancho: 2.6, fondo: 1.8 });
-esc.agregar(capas);
-LG.particulas(esc, { cantidad: 300, radio: 3 });
-const ex = LG.explotar(capas, { factor: 3, auto: false });
-const que = {
-  'Tela': 'La prenda: algodón, poliéster o mezcla.',
-  'Adhesivo': 'Polvo que se derrite con calor y pega.',
-  'Tinta blanca': 'Base opaca para colores vivos en tela oscura.',
-  'Tinta color': 'La imagen, impresa al revés.',
-  'Film PET': 'Soporte que se despega al final.',
-};
-capas.children.forEach((c) => esc.tocar(c, () => { info.textContent = c.name + ': ' + que[c.name]; ex.abrir(); }));
-LG.conmutador(['Armado', 'Explotado'], (p) => ex.fijar(p));
+LG.titulo('Juntos pesa más', 'El valor está en cómo se conectan las partes.');
+const info = LG.nota('Tocá una pieza.', { destacado: true });
+const esc = LG.escena3d({ camara: [3, 3.4, 6], piso: true });
+const roles = ['Idea', 'Datos', 'Diseño', 'Código', 'Ventas', 'Soporte'];
+const piezas = roles.map((r, i) => {
+  const a = (i / roles.length) * Math.PI * 2;
+  const p = LG.pieza('icosaedro', { tam: [0.32], color: i % 2 ? 'acento2' : 'cian', borde: true });
+  const rad = [1.9, 0.8, 1.6, 0.6, 2, 1.2][i], alt = [1, -0.8, 0.4, -1.1, 0.7, -0.3][i];
+  p.userData = { suelta: [Math.cos(a + i) * rad, alt, Math.sin(a + i) * rad], junta: [Math.cos(a) * 1.8, 0, Math.sin(a) * 1.8] };
+  LG.etiqueta(p, r, [0, 0.5, 0]);
+  esc.tocar(p, () => { info.textContent = r + ': sola no alcanza.'; });
+  return esc.agregar(p);
+});
+const nucleo = esc.agregar(LG.pieza('esfera', { tam: [0.35], mat: LG.brillo('acento') }));
+const lazos = esc.agregar(LG.pieza('anillo', { tam: [1.8, 0.012], mat: LG.brillo('acento'), rot: [Math.PI / 2, 0, 0] }));
+LG.conmutador(['Por separado', 'Juntos'], (p) => {
+  for (const s of piezas) {
+    const [a, b] = [s.userData.suelta, s.userData.junta];
+    s.position.set(a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p, a[2] + (b[2] - a[2]) * p);
+  }
+  nucleo.scale.setScalar(0.2 + 0.6 * p);
+  lazos.scale.setScalar(Math.max(0.01, p));
+});
+esc.cada((t) => piezas.forEach((s, i) => (s.rotation.y = t * 0.6 + i)));
 </script>`;
 
-export const RICA_PASOS = `<script type="module">
+/** Proceso genérico en pasos, con flujo entre estaciones. */
+export const RICA_PROCESO = `<script type="module">
 import * as LG from 'lg-kit';
-LG.titulo('Del archivo a la remera', 'El proceso DTF en cuatro pasos.');
+LG.titulo('De la idea al lanzamiento', 'Cuatro pasos que se repiten.');
 const info = LG.nota('');
 const esc = LG.escena3d({ camara: [0, 2.2, 6], piso: true, autoRotar: false });
 const que = [
-  'La impresora pone color y blanco sobre el film.',
-  'El polvo adhesivo se pega a la tinta húmeda.',
-  'El horno derrite el polvo: queda un gel.',
-  'Calor y presión transfieren todo a la tela.',
+  'Una hipótesis clara de qué problema resolvés.',
+  'La versión más chica que se pueda probar.',
+  'Gente real usándolo: medís, no opinás.',
+  'Sale lo que funcionó; lo demás vuelve al paso 1.',
 ];
-const calor = LG.onda(esc, [2.25, 0.05, 0], { color: 'coral', auto: false });
-LG.pasos(esc, ['Imprimir', 'Empolvar', 'Curar', 'Prensar'], {
-  formas: ['caja', 'esfera', 'cilindro', 'placa'],
-  alCambiar: (i) => { info.textContent = que[i]; if (i === 3) calor.disparar(); },
+LG.pasos(esc, ['Idea', 'Prototipo', 'Prueba', 'Lanzamiento'], {
+  formas: ['icosaedro', 'caja', 'esfera', 'cono'],
+  alCambiar: (i) => { info.textContent = que[i]; },
 });
-LG.particulas(esc, { cantidad: 200, radio: 4, color: 'cian' });
 </script>`;
 
-export const RICA_BARRAS = `<script type="module">
+/** Comparación manipulable: un slider cambia el escenario y las barras responden. */
+export const RICA_COMPARACION = `<script type="module">
 import * as LG from 'lg-kit';
-LG.titulo('¿Cuándo conviene DTF?', 'Costo por prenda según la tirada (ejemplo).');
-const cifra = LG.cifra('DTF', 'conviene hasta ~150 prendas');
+LG.titulo('¿A mano o automático?', 'Horas por mes según el volumen (ejemplo).');
+const gana = LG.cifra('A mano', 'conviene con poco volumen');
 const esc = LG.escena3d({ camara: [2.5, 2.4, 6], piso: true, autoRotar: false });
+const horas = (n) => [n * 0.5, 20 + n * 0.05];
 const b = LG.barras(esc, [
-  { etiqueta: 'DTF', valor: 3, color: 'acento' },
-  { etiqueta: 'Serigrafía', valor: 8.8, color: 'cian' },
-], { unidad: ' US$' });
-LG.particulas(esc, { cantidad: 160, radio: 3.5 });
-const costo = (n) => [3, Math.max(1.2, 40 / Math.sqrt(n) + 0.8)];
-LG.controles([{ tipo: 'slider', etiqueta: 'Prendas', min: 10, max: 500, valor: 25, alCambiar: (n) => {
-  const [dtf, seri] = costo(n);
-  b.fijar(0, dtf); b.fijar(1, seri);
-  cifra.el.textContent = dtf <= seri ? 'DTF' : 'Serigrafía';
+  { etiqueta: 'A mano', valor: horas(20)[0], color: 'acento' },
+  { etiqueta: 'Automático', valor: horas(20)[1], color: 'cian' },
+], { unidad: ' h' });
+LG.controles([{ tipo: 'slider', etiqueta: 'Tareas por mes', min: 10, max: 200, valor: 20, alCambiar: (n) => {
+  const [mano, auto] = horas(n);
+  b.fijar(0, mano); b.fijar(1, auto);
+  gana.el.textContent = mano <= auto ? 'A mano' : 'Automático';
 } }]);
 </script>`;
 
-export const RICA_FLUJO_2D = `<style>
+/** Causa y efecto: mover la causa cambia el efecto en vivo (velocidad del flujo + obstáculo). */
+export const RICA_CAUSA = `<script type="module">
+import * as LG from 'lg-kit';
+LG.titulo('Menos fricción, más flujo', 'Cada traba frena todo lo que viene detrás.');
+const c = LG.cifra('64%', 'del flujo pasa');
+const esc = LG.escena3d({ camara: [0, 1.6, 6], autoRotar: false });
+const camino = [[-2.6, 0, 0], [-1, 0.25, 0], [0, 0, 0], [1, -0.25, 0], [2.6, 0, 0]];
+const f = LG.flujo(esc, camino, { cantidad: 60, velocidad: 0.25, grosor: 0.06 });
+const traba = esc.agregar(LG.pieza('caja', { tam: [0.18, 0.6, 0.6], color: 'coral', borde: true }));
+const aplicar = (v) => {
+  f.velocidad(0.25 * (1 - v / 110));
+  traba.scale.set(1, 0.05 + v / 100, 0.05 + v / 100);
+  c.el.textContent = Math.round(100 - v * 0.9) + '%';
+};
+LG.controles([{ tipo: 'slider', etiqueta: 'Fricción', min: 0, max: 100, valor: 40, unidad: ' %', alCambiar: aplicar }]);
+aplicar(40);
+</script>`;
+
+/** Parte de un todo: una grilla de 100 unidades que se encienden según la proporción. */
+export const RICA_PROPORCION = `<script type="module">
+import * as LG from 'lg-kit';
+LG.titulo('Una de cada cuatro', 'La proporción, a escala humana (ejemplo).');
+const c = LG.cifra('25%', 'del total');
+const esc = LG.escena3d({ camara: [0, 5, 5], piso: true, autoRotar: false });
+const cubos = [];
+for (let i = 0; i < 100; i++) cubos.push(esc.agregar(LG.pieza('caja', { tam: [0.2, 0.2, 0.2], color: 'texto3', pos: [(i % 10) * 0.28 - 1.26, 0.1, Math.floor(i / 10) * 0.28 - 1.26] })));
+const pintar = (n) => cubos.forEach((q, i) => {
+  q.material.color.set(i < n ? '#D4FF3A' : '#2A2F3A');
+  q.scale.y = i < n ? 2 : 1;
+  q.position.y = i < n ? 0.2 : 0.1;
+});
+LG.tween(1.6, (p) => pintar(Math.round(25 * p)));
+LG.controles([{ tipo: 'slider', etiqueta: 'Proporción', min: 0, max: 100, valor: 25, paso: 1, unidad: ' %', alCambiar: (v) => { pintar(v); c.el.textContent = v + '%'; } }]);
+</script>`;
+
+/** 2D sin escena: una secuencia que se recorre con un selector. */
+export const RICA_2D = `<style>
 .carril{position:absolute;left:520px;right:72px;top:170px;display:grid;gap:18px}
 .fila{display:flex;align-items:center;gap:18px;padding:18px 22px;border-radius:18px;border:1px solid var(--lg-linea);font-size:26px;font-weight:300;opacity:.35;transition:opacity .5s,border-color .5s,transform .5s}
 .fila b{font:400 14px var(--lg-mono);color:var(--lg-t3)}
@@ -75,17 +115,18 @@ export const RICA_FLUJO_2D = `<style>
 <div class="carril"></div>
 <script type="module">
 import * as LG from 'lg-kit';
-LG.titulo('Cómo viaja un pedido', 'De la web a tu casa.');
-const pasos = ['Comprás en la web', 'Se imprime el transfer', 'Se prensa en la prenda', 'Sale el envío'];
+LG.titulo('Cómo se toma una decisión', 'Del ruido a la acción.');
+const pasos = ['Juntar lo que sabemos', 'Separar hechos de opiniones', 'Elegir con un criterio', 'Revisar en un mes'];
 const c = document.querySelector('.carril');
 const filas = pasos.map((p, i) => { const d = document.createElement('div'); d.className = 'fila'; d.innerHTML = '<b>0' + (i + 1) + '</b>' + p; c.append(d); return d; });
 LG.conmutador(['1', '2', '3', '4'], (p) => filas.forEach((f, i) => f.classList.toggle('on', Math.round(p) === i)));
-LG.listo();
 </script>`;
 
 export const EJEMPLOS_RICAS = [
-  { nombre: "Capas DTF (explotar + tocar)", html: RICA_CAPAS },
-  { nombre: "Proceso en pasos 3D", html: RICA_PASOS },
-  { nombre: "Comparación con slider", html: RICA_BARRAS },
-  { nombre: "Proceso 2D (sin 3D)", html: RICA_FLUJO_2D },
+  { nombre: "Metáfora (idea abstracta)", html: RICA_METAFORA },
+  { nombre: "Proceso en pasos 3D", html: RICA_PROCESO },
+  { nombre: "Comparación con slider", html: RICA_COMPARACION },
+  { nombre: "Causa y efecto", html: RICA_CAUSA },
+  { nombre: "Parte de un todo", html: RICA_PROPORCION },
+  { nombre: "Secuencia 2D (sin 3D)", html: RICA_2D },
 ];

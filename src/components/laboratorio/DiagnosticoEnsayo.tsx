@@ -35,7 +35,7 @@ export function DiagnosticoEnsayo({ lab, ensayo, alCerrar }: { lab: EstadoLab; e
     <section
       aria-label="Diagnóstico del ensayo"
       data-testid="diagnostico"
-      className="absolute top-4 left-4 z-20 max-h-[calc(100%-2rem)] w-[min(560px,calc(100%-2rem))] overflow-auto rounded-xl border border-linea bg-noche-2/95 p-4 font-mono text-[11px] text-tinta-2 backdrop-blur"
+      className="absolute top-4 left-4 z-20 max-h-[calc(100%-2rem)] w-[min(720px,calc(100%-2rem))] overflow-auto rounded-xl border border-linea bg-noche-2/95 p-4 font-mono text-[11px] text-tinta-2 backdrop-blur"
     >
       <header className="mb-3 flex items-center gap-2">
         <h2 className="text-[12px] font-medium text-tinta">Diagnóstico</h2>
@@ -57,7 +57,7 @@ export function DiagnosticoEnsayo({ lab, ensayo, alCerrar }: { lab: EstadoLab; e
         <table className="w-full border-collapse text-left" data-testid="tabla-diagnostico">
           <thead className="text-tinta-3">
             <tr>
-              <th className="py-1 pr-2 font-normal">p50 · p95 · máx · n</th>
+              <th className="w-[150px] py-1 pr-2 font-normal">p50 · p95 · máx · n</th>
               {resumenes.map((r) => (
                 <th key={r.corrida} className="py-1 pr-2 font-normal">
                   {r.corrida === "A" ? "A · V1" : r.corrida === "B" ? "B · V2" : r.corrida}
@@ -104,7 +104,7 @@ function Fila({ t, r, f }: { t: string; r: ResumenCorrida[]; f: (x: ResumenCorri
     <tr>
       <th scope="row">{t}</th>
       {r.map((x) => (
-        <td key={x.corrida} className="text-tinta">
+        <td key={x.corrida} className="whitespace-nowrap text-tinta">
           {f(x)}
         </td>
       ))}

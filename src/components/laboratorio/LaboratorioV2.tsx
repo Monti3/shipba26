@@ -214,14 +214,14 @@ export function LaboratorioV2() {
         <div className="relative min-h-0 flex-1" data-testid="escenario-ensayo" data-escena={escenaVisible}>
           <PoliticaVisual.Provider value={{ v2: canal.modo === "v2" }}>
             {hayEscena ? (
-              <EscenarioVisual key={visual.mundo ?? 0} foto={foto} pausa={s.estado === "pausada"} alDibujo={alDibujo} />
+              <EscenarioVisual key={visual.mundo ?? 0} foto={foto} pausa={s.estado === "pausada"} alDibujo={alDibujo} secuencial />
             ) : actual ? (
               <Proyeccion estado={canal.lienzo} paleta={lab.brief.paleta} parciales={canal.parciales} fuenteLista margen={28} />
             ) : null}
           </PoliticaVisual.Provider>
 
           {!hayAlgo && (
-            <div className="absolute inset-0 grid place-items-center p-6">
+            <div className={`absolute inset-0 grid place-items-center p-6 ${lab.rango ? "md:pr-[min(520px,44%)]" : ""}`}>
               {escuchando || corriendoAB ? (
                 <div className="max-w-3xl text-center">
                   <p className="dato mb-4 text-tinta-3">{corriendoAB ? `Comparación · corrida ${lab.comparacion.corrida}` : "Escuchando"}</p>

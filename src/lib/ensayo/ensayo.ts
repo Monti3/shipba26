@@ -330,11 +330,13 @@ export class Ensayo {
         break;
       }
       case "estado": {
+        const previo = rp.estado;
         this.relojYT = { s: this.tiempoYT(), t: performance.now(), corriendo: m.estado === "reproduciendo" };
+        if (m.estado === previo) break;
         this.fijar({ reproductor: { ...this.e.reproductor, estado: m.estado, autoplayBloqueado: m.estado === "reproduciendo" ? false : this.e.reproductor.autoplayBloqueado } });
         if (!ocupado) break;
         if (m.estado === "reproduciendo") {
-          this.sesion.despachar({ tipo: "aviso", aviso: null });
+          if (this.s.aviso?.startsWith("Si el video") || this.s.aviso?.startsWith("El navegador bloqueó")) this.sesion.despachar({ tipo: "aviso", aviso: null });
           if (this.s.estado === "pausada") this.sesion.despachar({ tipo: "fuente/reanudada" });
         } else if (m.estado === "pausa") this.sesion.despachar({ tipo: "fuente/pausada" });
         else if (m.estado === "fin") this.detener("Terminó el video.");

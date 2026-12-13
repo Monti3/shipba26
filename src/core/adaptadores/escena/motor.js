@@ -4,7 +4,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { esMotor, esCanal, faseEn, posicionBiela } from "../../dominio/visual";
 
 // El eje de profundidad de cámara es espacial. Nunca consulta la posición de la charla.
-export function crearMotor(canvas) {
+/**
+ * `opciones.secuencial` (solo el ensayo V2): al achicarse, primero se achica la persona con los
+ * pies anclados y el referente a la vista; recién después se acerca la cámara. Sin la opción,
+ * el comportamiento de Codex (las dos cosas a la vez) no cambia.
+ */
+export function crearMotor(canvas, opciones = {}) {
   const C = T.Color,
     V = T.Vector3,
     PI = Math.PI,
@@ -835,7 +840,8 @@ export function crearMotor(canvas) {
       if (name === "interior" && origin < 30) origin = 38;
       if (Math.abs(dest - origin) > 50 || dest >= 190 || origin >= 190) origin = dest;
     }
-    depth = mix(origin, dest, ease(reduced ? 1 : (s - begin) / 1.82));
+    const esperaCamara = opciones.secuencial && name === "reducir" ? 1.4 : 0;
+    depth = mix(origin, dest, ease(reduced ? 1 : (s - begin - esperaCamara) / 1.82));
     const time = depth;
     let active = f.abierto;
     if (f.ciclo) active = Math.floor(Math.max(0, now - f.desde) / 1900) % 2 === 0;

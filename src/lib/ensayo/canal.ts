@@ -177,7 +177,13 @@ export class Canal {
     const previoLienzo = this.estado.lienzo;
     const previa = previoLienzo.actual ? previoLienzo.slides[previoLienzo.actual] : null;
     const r = aplicarLectura(previoLienzo, l, tMs, ventana, politica);
-    const transicion = clasificarTransicion({ efecto: r.efecto, previa, lectura: l, tMs, politica });
+    // V1 no conoce la transición editorial: toda «nueva» es una idea nueva (y en el vivo corta el reel).
+    const transicion: Transicion =
+      this.o.modo === "v1"
+        ? r.efecto === "nueva"
+          ? "idea"
+          : "continua"
+        : clasificarTransicion({ efecto: r.efecto, previa, lectura: l, tMs, politica });
     if (r.efecto === "nueva" && previa) {
       if (transicion === "pagina") this.contar("paginas");
       // En el vivo, V1 corta el reel en toda «nueva». V2 solo cierra la idea en idea/tema; nunca por paginar.

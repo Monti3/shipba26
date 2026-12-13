@@ -75,12 +75,22 @@ function esquema(c: CanvasRenderingContext2D, f: FotoVisual, now: number) {
 }
 type Motor = ReturnType<typeof import("@/core/adaptadores/escena/motor").crearMotor>;
 /** `alDibujo` (opcional, solo el ensayo V2): avisa si el mundo corre en 3D o cayó a 2D. */
-export function EscenarioVisual(props: { foto: FotoVisual; pausa?: boolean; alDibujo?: (m: "3D" | "2D") => void }) {
+export function EscenarioVisual(props: { foto: FotoVisual; pausa?: boolean; alDibujo?: (m: "3D" | "2D") => void; secuencial?: boolean }) {
   if (props.foto.plano === "mapa" && props.foto.mapa)
     return <MapaVivo mapa={props.foto.mapa} foto={props.foto} pausa={props.pausa} />;
   return <Mundo {...props} />;
 }
-function Mundo({ foto, pausa = false, alDibujo }: { foto: FotoVisual; pausa?: boolean; alDibujo?: (m: "3D" | "2D") => void }) {
+function Mundo({
+  foto,
+  pausa = false,
+  alDibujo,
+  secuencial = false,
+}: {
+  foto: FotoVisual;
+  pausa?: boolean;
+  alDibujo?: (m: "3D" | "2D") => void;
+  secuencial?: boolean;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null),
     fallback = useRef<HTMLCanvasElement>(null);
   const [modo, setModo] = useState<"3D" | "2D" | null>(null);
@@ -168,7 +178,7 @@ function Mundo({ foto, pausa = false, alDibujo }: { foto: FotoVisual; pausa?: bo
     import("@/core/adaptadores/escena/motor")
       .then(({ crearMotor }) => {
         if (cerrado) return;
-        motor = crearMotor(el);
+        motor = crearMotor(el, { secuencial });
         resize();
       })
       .catch(() => {
@@ -195,6 +205,8 @@ function Mundo({ foto, pausa = false, alDibujo }: { foto: FotoVisual; pausa?: bo
       el.removeEventListener("webglcontextlost", perder);
       motor?.dispose();
     };
+    // La opción se fija al montar: el ensayo vuelve a montar el host en cada mundo nuevo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const nombre = foto.plano ? titulos[foto.plano] : "";
   const detalle = esCanal(foto.plano)

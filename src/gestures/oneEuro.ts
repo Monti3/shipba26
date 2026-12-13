@@ -16,7 +16,8 @@ export class OneEuroFilter {
     this.config = config;
   }
 
-  filter(value: number, tMs: number): number {
+  /** `gain` multiplies the speed, for values whose movements are small for being far away. */
+  filter(value: number, tMs: number, gain = 1): number {
     if (this.t === null) {
       this.t = tMs;
       return (this.x = value);
@@ -26,7 +27,7 @@ export class OneEuroFilter {
     this.t = tMs;
     const { minCutoff, beta, dCutoff } = this.config;
     this.dx += alpha(dCutoff, dt) * ((value - this.x) / dt - this.dx);
-    this.x += alpha(minCutoff + beta * Math.abs(this.dx), dt) * (value - this.x);
+    this.x += alpha(minCutoff + beta * gain * Math.abs(this.dx), dt) * (value - this.x);
     return this.x;
   }
 }

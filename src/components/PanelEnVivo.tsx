@@ -1,13 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Microfono, Reel } from "@/design/icons";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Brief } from "@/lib/brief";
-import type { Director } from "@/lib/director";
+import type { Director, Modo } from "@/lib/director";
 import type { EstadoLienzo } from "@/lib/lienzo";
 import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
 import { Grabador, reconocimientoDisponible, Subtitulador, type ReelVivo } from "@/lib/vivo";
+import { BandejaReels, type Subida } from "./estudio/BandejaReels";
+import { Cierre } from "./estudio/Cierre";
+import { Atras, Isotipo, seg, type Conexion } from "./estudio/comun";
+import { Escenario } from "./estudio/Escenario";
+import { Preparacion, type Permiso } from "./estudio/Preparacion";
 import { PanelPublico } from "./PanelPublico";
+import { CarrilRapido } from "./rapido";
+import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
 
 type Props = {
   director: Director;
@@ -16,6 +22,11 @@ type Props = {
   alIniciar: () => void;
   alCambiarVivo: (vivo: boolean) => void;
   alHerramientas: () => void;
+  /** La mesa de pruebas está abierta: en la preparación se muestra el tablero (ensayo). */
+  mesaAbierta: boolean;
+  modo: Modo;
+  contexto: string;
+  alCambiarContexto: (t: string) => void;
   latenciaMs: number | null;
   slides: number;
   /** Para emitirle el tablero al público (celulares por QR). */
@@ -25,20 +36,20 @@ type Props = {
 };
 
 type Dispositivo = { id: string; nombre: string };
+type Fase = "preparacion" | "vivo" | "cierre";
 
-const reloj = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+const sinSuscripcion = () => () => {};
 
 /**
- * Estudio en vivo. Dos estados:
- * - Preparación: cámara grande, elección de dispositivos, nivel del micrófono e inicio.
- * - En vivo: el tablero del motor manda; barra superior mínima, columna derecha
- *   con la cámara y los reels, subtítulos grandes abajo.
+ * Estudio del speaker en tres momentos:
+ * - Preparación: verse, oírse, motor y público listos, una sola acción.
+ * - En vivo («Tablero total»): el tablero manda; cámara chica, subtítulos y carriles.
+ * - Cierre: duración, ideas, reels y el link público.
  */
 export function PanelEnVivo(p: Props) {
   const { director, registrarCorte, alIniciar, alCambiarVivo, log } = p;
-  const vistaPrevia = useRef<HTMLVideoElement>(null);
-  const vistaVivo = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
+  const videos = useRef(new Set<HTMLVideoElement>());
   const sub = useRef<Subtitulador | null>(null);
   const grab = useRef<Grabador | null>(null);
   const inicio = useRef(0);
@@ -46,23 +57,56 @@ export function PanelEnVivo(p: Props) {
   const emisor = useRef<Emisor | null>(null);
   const dejarDeAnunciar = useRef<() => void>(() => {});
   const ultimaFraseRef = useRef("");
+  const faseRef = useRef<Fase>("preparacion");
+  const inicioRica = useRef(new Map<string, number>());
+  const lienzoRef = useRef(p.lienzo);
 
+  const [fase, setFase] = useState<Fase>("preparacion");
+  const [permiso, setPermiso] = useState<Permiso>("pendiente");
+  const [errorPermiso, setErrorPermiso] = useState("");
   const [camaras, setCamaras] = useState<Dispositivo[]>([]);
   const [mics, setMics] = useState<Dispositivo[]>([]);
   const [camara, setCamara] = useState("");
   const [mic, setMic] = useState("");
-  const [conectada, setConectada] = useState(false);
   const [nivel, setNivel] = useState(0);
-  const [enVivo, setEnVivo] = useState(false);
+  const [oido, setOido] = useState(false);
   const [parcial, setParcial] = useState("");
   const [ultimaFrase, setUltimaFrase] = useState("");
+  /** Carril rápido: toda la charla confirmada, cuándo llegó el último texto y su latencia. */
+  const [charla, setCharla] = useState("");
+  const [marca, setMarca] = useState(0);
+  const [rapidoMs, setRapidoMs] = useState<number | null>(null);
   const [reels, setReels] = useState<ReelVivo[]>([]);
-  const [abierto, setAbierto] = useState<string | null>(null);
-  const [segundos, setSegundos] = useState(0);
+  const [subidas, setSubidas] = useState<Record<string, Subida>>({});
+  const [aviso, setAviso] = useState<ReelVivo | null>(null);
+  const [bandeja, setBandeja] = useState(false);
+  const [ahora, setAhora] = useState(0);
+  const [inicioVivo, setInicioVivo] = useState(0);
+  const [carril, setCarril] = useState({ texto: "En espera", activo: false });
+  const [duracion, setDuracion] = useState(0);
+  const [sesion, setSesion] = useState(0);
   const [codigo, setCodigo] = useState<string | null>(null);
-  const [conexion, setConexion] = useState<"apagado" | "conectando" | "conectado" | "error">("apagado");
+  const [conexion, setConexion] = useState<Conexion>("apagado");
   const [verPublico, setVerPublico] = useState(false);
-  const [sinVoz] = useState(() => typeof window !== "undefined" && !reconocimientoDisponible());
+  const [verTablero, setVerTablero] = useState(false);
+  const [cortandoUltimo, setCortandoUltimo] = useState(false);
+  // En el servidor no se sabe; en el navegador se lee una vez (sin desfasaje de hidratación).
+  const sinVoz = useSyncExternalStore(
+    sinSuscripcion,
+    () => !reconocimientoDisponible(),
+    () => false,
+  );
+  useEffect(() => void (faseRef.current = fase), [fase]);
+
+  /* ---------------- cámara y micrófono ---------------- */
+
+  /** Todo <video> del estudio se engancha solo al stream (preparación, vivo, ensayo). */
+  const adjuntar = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) return;
+    videos.current.add(el);
+    if (stream.current && el.srcObject !== stream.current) el.srcObject = stream.current;
+    return () => void videos.current.delete(el);
+  }, []);
 
   const medir = useCallback((s: MediaStream) => {
     if (analizador.current) {
@@ -75,11 +119,17 @@ export function PanelEnVivo(p: Props) {
     ctx.createMediaStreamSource(s).connect(an);
     const datos = new Uint8Array(an.fftSize);
     const estado = { ctx, raf: 0 };
-    const ciclo = () => {
-      an.getByteTimeDomainData(datos);
-      let pico = 0;
-      for (const v of datos) pico = Math.max(pico, Math.abs(v - 128));
-      setNivel(Math.min(1, pico / 64));
+    let ultimo = 0;
+    const ciclo = (t: number) => {
+      // En vivo el medidor no se ve: no hace falta re-renderizar 60 veces por segundo.
+      if (faseRef.current === "preparacion" && t - ultimo > 60) {
+        ultimo = t;
+        an.getByteTimeDomainData(datos);
+        let pico = 0;
+        for (const v of datos) pico = Math.max(pico, Math.abs(v - 128));
+        setNivel(Math.min(1, pico / 64));
+        if (pico / 64 > 0.06) setOido(true);
+      }
       estado.raf = requestAnimationFrame(ciclo);
     };
     estado.raf = requestAnimationFrame(ciclo);
@@ -88,6 +138,7 @@ export function PanelEnVivo(p: Props) {
 
   const conectar = useCallback(
     async (cam = camara, m = mic) => {
+      setPermiso((s) => (s === "concedido" ? s : "pidiendo"));
       try {
         stream.current?.getTracks().forEach((t) => t.stop());
         const s = await navigator.mediaDevices.getUserMedia({
@@ -95,36 +146,106 @@ export function PanelEnVivo(p: Props) {
           audio: m ? { deviceId: { exact: m } } : true,
         });
         stream.current = s;
-        if (vistaPrevia.current) vistaPrevia.current.srcObject = s;
-        if (vistaVivo.current) vistaVivo.current.srcObject = s;
-        setConectada(true);
+        videos.current.forEach((v) => (v.srcObject = s));
+        setPermiso("concedido");
         medir(s);
         const todos = await navigator.mediaDevices.enumerateDevices();
         const nombre = (d: MediaDeviceInfo, i: number, base: string) => ({ id: d.deviceId, nombre: d.label || `${base} ${i + 1}` });
         setCamaras(todos.filter((d) => d.kind === "videoinput").map((d, i) => nombre(d, i, "Cámara")));
         setMics(todos.filter((d) => d.kind === "audioinput").map((d, i) => nombre(d, i, "Micrófono")));
       } catch (e) {
-        log(`No pude abrir la cámara o el micrófono: ${(e as Error).message}`, "error");
+        const err = e as DOMException;
+        if (err.name === "NotAllowedError" || err.name === "SecurityError") setPermiso("denegado");
+        else if (err.name === "NotFoundError" || err.name === "OverconstrainedError") setPermiso("sin-dispositivo");
+        else {
+          setPermiso("error");
+          setErrorPermiso(err.message);
+        }
+        log(`No pude abrir la cámara o el micrófono: ${err.message}`, "error");
       }
     },
     [camara, mic, medir, log],
   );
 
+  // Si el permiso ya estaba dado, la cámara se prende sola; si estaba bloqueado, se avisa.
   useEffect(() => {
-    if (!enVivo) return;
-    const id = setInterval(() => setSegundos(Math.floor((performance.now() - inicio.current) / 1000)), 500);
+    let vigente = true;
+    navigator.permissions
+      ?.query({ name: "camera" as PermissionName })
+      .then((r) => {
+        if (!vigente) return;
+        if (r.state === "granted") void conectar();
+        else if (r.state === "denied") setPermiso("denegado");
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+    // Solo al montar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ---------------- sesión pública: el código existe desde la preparación ---------------- */
+  useEffect(() => {
+    const cod = nuevoCodigo();
+    // El código se genera en el navegador (en el servidor daría otro y no hidrata).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCodigo(cod);
+    if (!publicoDisponible) return;
+    const em = new Emisor(cod, setConexion);
+    em.estado({ vivo: false, inicio: null });
+    emisor.current = em;
+    return () => {
+      em.cerrar();
+      if (emisor.current === em) emisor.current = null;
+      setConexion("apagado");
+    };
+  }, [sesion]);
+
+  /* ---------------- reloj y carriles ---------------- */
+  useEffect(() => void (lienzoRef.current = p.lienzo), [p.lienzo]);
+
+  // Un solo pulso de medio segundo mueve el reloj y el carril rico.
+  useEffect(() => {
+    if (fase !== "vivo") return;
+    const id = setInterval(() => {
+      const t = performance.now();
+      setAhora(t);
+      setCarril(carrilRico(lienzoRef.current, inicioRica.current, t));
+    }, 500);
     return () => clearInterval(id);
-  }, [enVivo]);
+  }, [fase]);
+  const segundos = fase === "vivo" ? Math.max(0, Math.floor((ahora - inicioVivo) / 1000)) : duracion;
 
   // El tablero viaja al público cada vez que cambia (con freno dentro del emisor).
   useEffect(() => {
-    if (enVivo) emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
-  }, [enVivo, p.lienzo, p.paleta]);
+    if (fase === "vivo") emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
+  }, [fase, p.lienzo, p.paleta]);
+
+  // «Reel listo» se va solo.
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 6000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  // Atajos: Q = QR, R = reels. (H = mesa de pruebas la maneja el Prototipo.)
+  useEffect(() => {
+    const alTecla = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest("input, textarea, select")) return;
+      const k = e.key.toLowerCase();
+      if (k === "q" && fase !== "cierre") setVerPublico((v) => !v);
+      if (k === "r" && fase === "vivo") setBandeja((v) => !v);
+      if (e.key === "Escape") setBandeja(false);
+    };
+    window.addEventListener("keydown", alTecla);
+    return () => window.removeEventListener("keydown", alTecla);
+  }, [fase]);
 
   useEffect(
     () => () => {
       dejarDeAnunciar.current();
-      emisor.current?.cerrar();
       sub.current?.detener();
       grab.current?.detener();
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -133,65 +254,73 @@ export function PanelEnVivo(p: Props) {
     [],
   );
 
+  /* ---------------- iniciar y terminar ---------------- */
   const iniciar = () => {
-    if (!stream.current) return;
+    if (!stream.current || !codigo) return;
     alIniciar();
     director.reiniciar();
     inicio.current = performance.now();
-    setSegundos(0);
-    // Sesión pública: código corto, canal en vivo y anuncio en el vestíbulo.
-    const cod = nuevoCodigo();
-    emisor.current?.cerrar();
+    setAhora(inicio.current);
+    setInicioVivo(inicio.current);
+    setCarril({ texto: "En espera", activo: false });
+    inicioRica.current.clear();
+    emisor.current?.estado({ vivo: true, inicio: Date.now() });
     dejarDeAnunciar.current();
-    const em = new Emisor(cod, setConexion);
-    em.estado({ vivo: true, inicio: Date.now() });
-    emisor.current = em;
-    dejarDeAnunciar.current = anunciarCharla(cod, () => ultimaFraseRef.current);
-    setCodigo(cod);
+    dejarDeAnunciar.current = anunciarCharla(codigo, () => ultimaFraseRef.current);
     try {
-      localStorage.setItem("lg-charla-vivo", cod);
+      localStorage.setItem("lg-charla-vivo", codigo);
     } catch {}
     ultimaFraseRef.current = "";
+    setUltimaFrase("");
+    setParcial("");
+    setCharla("");
+    setRapidoMs(null);
     const s = new Subtitulador(`vivo-${Date.now()}`, {
       alParcial: (t) => {
         setParcial(t);
+        setMarca(performance.now());
         emisor.current?.subtitulo({ parcial: t, final: ultimaFraseRef.current });
       },
-      alFinal: (seg) => {
-        setUltimaFrase(seg.text);
-        ultimaFraseRef.current = seg.text;
-        emisor.current?.subtitulo({ parcial: "", final: seg.text });
-        grab.current?.anotar(seg.text);
-        director.recibir(seg);
+      alFinal: (sg) => {
+        setUltimaFrase(sg.text);
+        setCharla((c) => (c ? `${c} ${sg.text}` : sg.text));
+        setMarca(performance.now());
+        ultimaFraseRef.current = sg.text;
+        emisor.current?.subtitulo({ parcial: "", final: sg.text });
+        grab.current?.anotar(sg.text);
+        director.recibir(sg);
       },
       alError: (m) => log(m, "error"),
     });
     const g = new Grabador(stream.current, (r) => {
       setReels((rs) => [r, ...rs]);
+      if (faseRef.current === "vivo") setAviso(r);
+      else setCortandoUltimo(false);
       log(`Reel cortado: «${r.titulo}» (${Math.round(r.duracionMs / 1000)} s)`);
       // Al público: se sube el video y se avisa. Si falla, el reel queda solo acá.
-      const em2 = emisor.current;
-      if (em2) {
-        void em2.subirReel(r.blob, r.id, r.tipo).then((url) => {
-          if (url) em2.reel({ id: r.id, titulo: r.titulo, url, duracionMs: r.duracionMs, texto: r.texto });
-          else log(`El reel «${r.titulo}» no se pudo subir para el público`, "error");
-        });
-      }
+      const em = emisor.current;
+      if (!em) return;
+      setSubidas((m) => ({ ...m, [r.id]: "subiendo" }));
+      void em.subirReel(r.blob, r.id, r.tipo).then((url) => {
+        setSubidas((m) => ({ ...m, [r.id]: url ? "publicado" : "local" }));
+        if (url) em.reel({ id: r.id, titulo: r.titulo, url, duracionMs: r.duracionMs, texto: r.texto });
+        else log(`El reel «${r.titulo}» no se pudo subir para el público`, "error");
+      });
     });
     s.iniciar(inicio.current);
     g.iniciar();
     sub.current = s;
     grab.current = g;
     registrarCorte((titulo) => grab.current?.cortar(titulo));
-    setEnVivo(true);
+    setFase("vivo");
     alCambiarVivo(true);
-    requestAnimationFrame(() => {
-      if (vistaVivo.current) vistaVivo.current.srcObject = stream.current;
-    });
   };
 
   const terminar = () => {
+    setDuracion(Math.floor((performance.now() - inicio.current) / 1000));
     sub.current?.detener();
+    setCortandoUltimo(true);
+    setTimeout(() => setCortandoUltimo(false), 4000);
     grab.current?.detener("Cierre de la charla");
     director.terminar();
     registrarCorte(null);
@@ -201,209 +330,181 @@ export function PanelEnVivo(p: Props) {
     try {
       localStorage.removeItem("lg-charla-vivo");
     } catch {}
-    setEnVivo(false);
-    alCambiarVivo(false);
+    setBandeja(false);
+    setAviso(null);
+    setVerPublico(false);
     setParcial("");
-    requestAnimationFrame(() => {
-      if (vistaPrevia.current) vistaPrevia.current.srcObject = stream.current;
-    });
+    setFase("cierre");
+    alCambiarVivo(false);
   };
 
-  /* ---------------- Preparación ---------------- */
-  if (!enVivo) {
-    return (
-      <div className="absolute inset-0 z-40 overflow-y-auto bg-noche">
-        <div className="mx-auto grid min-h-full max-w-[1200px] items-center gap-10 px-6 py-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-          <div>
-            <div className="relative aspect-video overflow-hidden rounded-[28px] border border-linea bg-noche-2">
-              <video ref={vistaPrevia} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
-              {!conectada && (
-                <div className="absolute inset-0 grid place-items-center">
-                  <button type="button" onClick={() => void conectar()} className="flex h-12 items-center gap-2.5 rounded-full bg-lima px-6 font-medium text-noche">
-                    Permitir cámara y micrófono
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="mt-4 flex items-center gap-3">
-              <Microfono size={18} className="shrink-0 text-tinta-2" />
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" aria-label="Nivel del micrófono">
-                <div className="h-full rounded-full bg-menta transition-[width] duration-75" style={{ width: `${Math.round(nivel * 100)}%` }} />
-              </div>
-              <span className="dato w-32 text-right text-tinta-3">{conectada ? (nivel > 0.08 ? "Te escucho" : "Hablá para probar") : "Sin micrófono"}</span>
-            </div>
-          </div>
+  const nuevaCharla = () => {
+    reels.forEach((r) => URL.revokeObjectURL(r.url));
+    setReels([]);
+    setSubidas({});
+    setVerTablero(false);
+    setUltimaFrase("");
+    setDuracion(0);
+    setSesion((n) => n + 1);
+    setFase("preparacion");
+  };
 
-          <div className="flex flex-col gap-6">
-            <div>
-              <p className="dato text-tinta-3">Estudio</p>
-              <h1 className="mt-3 text-[44px] leading-[0.95] font-extralight tracking-[-0.04em]">Antes de salir en vivo</h1>
-              <p className="mt-4 text-[16px] leading-relaxed text-tinta-2">
-                Cuando empieces a hablar, el tablero se arma con lo que digas y cada idea que cierres se corta como reel.
-              </p>
-            </div>
-            <label className="flex flex-col gap-2">
-              <span className="dato text-tinta-3">Cámara</span>
-              <select
-                className="campo h-11"
-                value={camara}
-                disabled={!conectada}
-                onChange={(e) => {
-                  setCamara(e.target.value);
-                  void conectar(e.target.value, mic);
-                }}
-              >
-                <option value="">Por defecto</option>
-                {camaras.map((d) => (
-                  <option key={d.id} value={d.id}>{d.nombre}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-2">
-              <span className="dato text-tinta-3">Micrófono</span>
-              <select
-                className="campo h-11"
-                value={mic}
-                disabled={!conectada}
-                onChange={(e) => {
-                  setMic(e.target.value);
-                  void conectar(camara, e.target.value);
-                }}
-              >
-                <option value="">Por defecto</option>
-                {mics.map((d) => (
-                  <option key={d.id} value={d.id}>{d.nombre}</option>
-                ))}
-              </select>
-            </label>
-            {!publicoDisponible && (
-              <p className="rounded-2xl border border-linea px-4 py-3 text-[14px] text-tinta-2">
-                Público desactivado: faltan claves de Supabase. La charla funciona igual en esta pantalla.
-              </p>
-            )}
-            {sinVoz && (
-              <p className="rounded-2xl border border-vivo/40 px-4 py-3 text-[14px] text-tinta">
-                Este navegador no transcribe en vivo. Abrí esta página en Chrome de escritorio.
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={!conectada || sinVoz}
-                onClick={iniciar}
-                className="flex h-13 items-center gap-2.5 rounded-full bg-lima px-6 text-base font-medium text-noche transition-opacity disabled:opacity-35"
-              >
-                <span className="size-2 rounded-full bg-vivo" />
-                Iniciar transmisión
-              </button>
-              <button type="button" onClick={p.alHerramientas} className="h-13 rounded-full px-5 text-tinta-2 transition-colors hover:text-tinta">
-                Herramientas
-              </button>
-            </div>
-            {reels.length > 0 && <p className="dato text-tinta-3">La última charla dejó {reels.length} reels.</p>}
-          </div>
+  /* ---------------- render ---------------- */
+  const qr = verPublico && (
+    <PanelPublico codigo={codigo} conexion={publicoDisponible ? conexion : "apagado"} alCerrar={() => setVerPublico(false)} />
+  );
+
+  if (fase === "preparacion") {
+    if (p.mesaAbierta) {
+      // Ensayo: la mesa de pruebas trabaja sobre el tablero, así que la preparación se corre.
+      return (
+        <div className="glass-oscuro absolute top-5 left-5 z-30 flex h-11 items-center gap-3 rounded-full pr-2 pl-3">
+          <Isotipo />
+          <span className="text-[15px] font-medium tracking-[-0.02em]">Ensayo del motor</span>
+          <button type="button" onClick={p.alHerramientas} className="flex h-8 items-center gap-2 rounded-full bg-white/8 px-3 text-[13px] text-tinta-2 hover:text-tinta">
+            <Atras size={15} />
+            Volver a la preparación
+          </button>
         </div>
-      </div>
+      );
+    }
+    return (
+      <>
+        <Preparacion
+          video={adjuntar}
+          permiso={permiso}
+          errorPermiso={errorPermiso}
+          alPermitir={() => void conectar()}
+          camaras={camaras}
+          mics={mics}
+          camara={camara}
+          mic={mic}
+          alCambiarCamara={(id) => {
+            setCamara(id);
+            void conectar(id, mic);
+          }}
+          alCambiarMic={(id) => {
+            setMic(id);
+            void conectar(camara, id);
+          }}
+          nivel={nivel}
+          oido={oido}
+          sinVoz={sinVoz}
+          modo={p.modo}
+          publicoActivo={publicoDisponible}
+          codigo={codigo}
+          conexion={conexion}
+          alProyectar={() => setVerPublico(true)}
+          contexto={p.contexto}
+          alCambiarContexto={p.alCambiarContexto}
+          alIniciar={iniciar}
+          alMesa={p.alHerramientas}
+        />
+        {qr}
+      </>
     );
   }
 
-  const palabrasParcial = parcial.split(/\s+/).filter(Boolean).slice(-9);
-  const colaParcial = palabrasParcial.join(" ");
-  const colaFinal = ultimaFrase.split(/\s+/).filter(Boolean).slice(-(12 - palabrasParcial.length)).join(" ");
-
-  /* ---------------- En vivo ---------------- */
-  return (
-    <>
-      <header className="absolute inset-x-0 top-0 z-30 flex h-16 items-center gap-6 border-b border-linea bg-noche/85 px-6 backdrop-blur">
-        <span className="text-[17px] font-medium tracking-[-0.02em]">liveguide</span>
-        <span className="dato flex items-center gap-2 text-tinta">
-          <span className="size-1.5 animate-pulse rounded-full bg-vivo" />
-          En vivo · {reloj(segundos)}
-        </span>
-        <span className="dato ml-auto flex gap-5 text-tinta-3">
-          <span>Motor {p.latenciaMs ? `${(p.latenciaMs / 1000).toFixed(1)} s` : "—"}</span>
-          <span>{p.slides} slides</span>
-          <span>{reels.length} reels</span>
-        </span>
-        <button type="button" onClick={() => setVerPublico(true)} className="flex items-center gap-2 text-[14px] text-tinta hover:text-lima">
-          <span
-            className={`size-1.5 rounded-full ${conexion === "conectado" ? "bg-menta" : conexion === "error" ? "bg-vivo" : "bg-tinta-3"}`}
-          />
-          Público{codigo ? ` · ${codigo}` : ""}
-        </button>
-        <button type="button" onClick={p.alHerramientas} className="text-[14px] text-tinta-2 hover:text-tinta">
-          Herramientas
-        </button>
-        <button type="button" onClick={terminar} className="h-9 rounded-full border border-vivo/60 px-4 text-[14px] text-tinta hover:bg-vivo/15">
-          Terminar
-        </button>
-      </header>
-
-      <aside className="absolute top-16 right-0 bottom-0 z-30 flex w-[340px] flex-col border-l border-linea bg-noche">
-        <div className="p-4">
-          <div className="relative aspect-video overflow-hidden rounded-2xl bg-noche-2">
-            <video ref={vistaVivo} autoPlay muted playsInline className="h-full w-full -scale-x-100 object-cover" />
-          </div>
-        </div>
-        <div className="flex items-center justify-between px-4 pb-3">
-          <p className="text-[15px] font-normal">Reels</p>
-          <button type="button" onClick={() => grab.current?.cortar("Corte manual", 2000)} className="dato text-tinta-2 hover:text-lima">
-            Cortar ahora
+  if (fase === "cierre") {
+    const temas = p.lienzo.orden.map((id) => ({ id, titulo: p.lienzo.slides[id].titulo, rica: p.lienzo.slides[id].rica.estado === "lista" }));
+    if (verTablero) {
+      return (
+        <div className="glass-oscuro absolute top-5 left-5 z-30 flex h-11 items-center gap-3 rounded-full pr-2 pl-3">
+          <Isotipo />
+          <span className="dato text-tinta-2">Charla terminada</span>
+          <button type="button" onClick={() => setVerTablero(false)} className="flex h-8 items-center gap-2 rounded-full bg-white/8 px-3 text-[13px] text-tinta hover:text-lima">
+            <Atras size={15} />
+            Volver al resumen
           </button>
         </div>
-        <ul className="flex-1 space-y-2 overflow-y-auto px-4 pb-4">
-          {reels.length === 0 && (
-            <li className="rounded-2xl border border-dashed border-linea px-4 py-6 text-center text-[14px] text-tinta-3">
-              Cuando cierres una idea, el reel aparece acá.
-            </li>
-          )}
-          {reels.map((r) => (
-            <li key={r.id} className="overflow-hidden rounded-2xl bg-noche-2">
-              {abierto === r.id ? (
-                <>
-                  <video src={r.url} controls autoPlay playsInline className="aspect-[9/16] w-full bg-black object-cover" />
-                  <div className="flex justify-between gap-3 p-3">
-                    <span className="truncate text-[14px]">{r.titulo}</span>
-                    <a className="dato shrink-0 text-lima" href={r.url} download={`${r.id}.${r.tipo.includes("mp4") ? "mp4" : "webm"}`}>
-                      Descargar
-                    </a>
-                  </div>
-                </>
-              ) : (
-                <button type="button" onClick={() => setAbierto(r.id)} className="flex w-full items-center gap-3 p-3 text-left">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-lima text-noche">
-                    <Reel size={20} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[14px]">{r.titulo}</span>
-                    <span className="dato text-tinta-3">{Math.round(r.duracionMs / 1000)} s</span>
-                  </span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </aside>
+      );
+    }
+    return (
+      <Cierre
+        segundos={duracion}
+        temas={temas}
+        reels={reels}
+        subidas={subidas}
+        cortandoUltimo={cortandoUltimo}
+        codigo={codigo}
+        publicoActivo={publicoDisponible}
+        alNueva={nuevaCharla}
+        alVerTablero={() => setVerTablero(true)}
+      />
+    );
+  }
 
-      {p.slides === 0 && (
-        <div className="pointer-events-none absolute top-16 right-[340px] bottom-0 left-0 z-20 grid place-items-center px-10 text-center">
-          <div>
-            <p className="text-[clamp(28px,3vw,44px)] leading-tight font-extralight tracking-[-0.03em]">Empezá a hablar.</p>
-            <p className="mt-3 text-[16px] text-tinta-2">El tablero se arma con lo que digas. La primera idea tarda unos segundos.</p>
-          </div>
-        </div>
-      )}
-
-      {/* Subtítulos: una sola línea en la franja de abajo, con las últimas palabras. */}
-      <div className="pointer-events-none absolute right-[340px] bottom-0 left-0 z-20 flex h-24 items-center gap-6 overflow-hidden border-t border-linea bg-noche px-8">
-        <span className="dato shrink-0 text-tinta-3">Subtítulos</span>
-        <p className="flex min-w-0 flex-1 justify-end overflow-hidden text-[26px] font-light whitespace-nowrap">
-          <span className="text-tinta-3">{colaFinal}&nbsp;</span>
-          <span className="text-tinta underline decoration-lima decoration-2 underline-offset-[7px]">{colaParcial}</span>
-        </p>
+  // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó,
+  // se corre a la banda libre de arriba (entre la marca y la slide, a la izquierda de la
+  // cámara): sigue vivo pero nunca pisa la slide del motor.
+  const escena = p.slides === 0;
+  return (
+    <>
+      <div
+        className="pointer-events-none absolute z-[15] transition-[top,left,right,bottom] duration-500 ease-salida"
+        style={
+          escena
+            ? { left: 0, right: 0, top: ALTO_FILA, bottom: ALTO_FRANJA }
+            : { left: 20, right: 270, top: 70, bottom: `calc(100% - ${ALTO_FILA - 6}px)` }
+        }
+      >
+        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} alMedir={setRapidoMs} />
       </div>
-
-      {verPublico && <PanelPublico codigo={codigo} conexion={conexion} alCerrar={() => setVerPublico(false)} />}
+      <Escenario
+        video={adjuntar}
+        segundos={segundos}
+        parcial={parcial}
+        ultimaFrase={ultimaFrase}
+        slides={p.slides}
+        hablando={Boolean(charla || parcial)}
+        carrilRapido={rapidoMs != null ? `${Math.round(rapidoMs)} ms` : "—"}
+        carrilRico={carril.texto}
+        ricoActivo={carril.activo}
+        reels={reels.length}
+        aviso={aviso}
+        alVerAviso={() => {
+          setAviso(null);
+          setBandeja(true);
+        }}
+        codigo={codigo}
+        conexion={conexion}
+        publicoActivo={publicoDisponible}
+        bandejaAbierta={bandeja}
+        alPublico={() => setVerPublico(true)}
+        alReels={() => setBandeja((v) => !v)}
+        alHerramientas={p.alHerramientas}
+        alTerminar={terminar}
+      />
+      {bandeja && (
+        <BandejaReels
+          reels={reels}
+          subidas={subidas}
+          publicoActivo={publicoDisponible}
+          alCortar={() => grab.current?.cortar("Corte manual", 2000)}
+          alCerrar={() => setBandeja(false)}
+        />
+      )}
+      {qr}
     </>
   );
+}
+
+
+/** Estado del carril rico: la slide actual (o la última) con versión interactiva en juego. */
+function carrilRico(l: EstadoLienzo, inicios: Map<string, number>, t: number) {
+  // Anota cuándo empezó cada generación para contar sus segundos.
+  for (const id of l.orden) {
+    const r = l.slides[id]?.rica;
+    if (r && (r.estado === "generando" || r.estado === "probando") && !inicios.has(`${id}:${r.version}`)) inicios.set(`${id}:${r.version}`, t);
+  }
+  const candidatas = [l.actual, ...[...l.orden].reverse()].filter(Boolean) as string[];
+  const id = candidatas.find((i) => l.slides[i] && l.slides[i].rica.estado !== "no");
+  if (!id) return { texto: "En espera", activo: false };
+  const r = l.slides[id].rica;
+  if (r.estado === "generando" || r.estado === "probando") {
+    const desde = inicios.get(`${id}:${r.version}`) ?? t;
+    return { texto: `Generando ${Math.max(0, Math.round((t - desde) / 1000))} s`, activo: true };
+  }
+  if (r.estado === "lista") return { texto: r.ms ? `Lista ${seg(r.ms)}` : "Lista", activo: false };
+  return { texto: "Queda la base", activo: false };
 }

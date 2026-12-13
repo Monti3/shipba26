@@ -1,70 +1,60 @@
 "use client";
 
-import QRCode from "qrcode";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { publicoDisponible } from "@/lib/publico";
+import { Cerrar, PuntoConexion, Tecla, type Conexion } from "./estudio/comun";
+import { QrCharla } from "./qr/QrCharla";
 
 type Props = {
   codigo: string | null;
-  conexion: "apagado" | "conectando" | "conectado" | "error";
+  conexion: Conexion;
   alCerrar: () => void;
 };
 
-const textoConexion = {
+const textoConexion: Record<Conexion, string> = {
   apagado: "Sin conexión con el público",
   conectando: "Conectando con el público…",
-  conectado: "Transmitiendo al público",
+  conectado: "Listo para recibir al público",
   error: "No se pudo conectar con el público",
 };
 
-/** Panel para proyectar: QR grande y dirección corta para que el público entre desde el celular. */
+/**
+ * QR a pantalla completa sobre el tablero, para proyectar desde esta misma compu.
+ * Fondo opaco (nada de cristal sobre cristal): el QR tiene que leerse a 20 m.
+ */
 export function PanelPublico({ codigo, conexion, alCerrar }: Props) {
-  const [qr, setQr] = useState<string | null>(null);
-  const url = codigo && typeof window !== "undefined" ? `${window.location.origin}/s/${codigo}` : null;
-
+  // Estable: si el listener se re-registra en cada render, un render síncrono a mitad
+  // del keydown lo saca de la lista y el Esc se pierde.
+  const cerrar = useEffectEvent(() => alCerrar());
   useEffect(() => {
-    if (!url) return;
-    let vivo = true;
-    QRCode.toDataURL(url, { margin: 1, width: 720, color: { dark: "#05060a", light: "#f3f6f8" } }).then((d) => vivo && setQr(d));
-    return () => {
-      vivo = false;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") cerrar();
     };
-  }, [url]);
-
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [alCerrar]);
+  }, []);
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Entrar desde el celular" className="absolute inset-0 z-[60] grid place-items-center bg-noche/90 p-8 backdrop-blur-xl">
-      <div className="flex w-full max-w-[1000px] flex-col items-center gap-10 md:flex-row md:items-center">
-        {publicoDisponible && qr ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt={`QR para entrar a la charla ${codigo}`} className="size-[min(60vh,420px)] shrink-0 rounded-[28px]" />
-        ) : (
-          <div className="grid size-[min(60vh,420px)] shrink-0 place-items-center rounded-[28px] border border-linea p-8 text-center text-tinta-2">
-            {publicoDisponible ? "Iniciá la transmisión para generar el código." : "Público desactivado: faltan claves de Supabase (NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY)."}
-          </div>
-        )}
-        <div className="flex flex-col gap-5">
-          <p className="dato text-tinta-3">Mirá la charla en tu celular</p>
-          <p className="text-[clamp(40px,5vw,72px)] leading-[0.95] font-extralight tracking-[-0.045em]">Escaneá y seguila en vivo.</p>
-          {url && (
-            <p className="font-mono text-[clamp(18px,1.8vw,26px)] text-lima">
-              {url.replace(/^https?:\/\//, "")}
-            </p>
-          )}
-          <p className="dato flex items-center gap-2 text-tinta-2">
-            <span className={`size-1.5 rounded-full ${conexion === "conectado" ? "bg-menta" : conexion === "error" ? "bg-vivo" : "bg-tinta-3"}`} />
-            {textoConexion[conexion]}
-          </p>
-          <button type="button" onClick={alCerrar} className="mt-2 h-11 w-fit rounded-full border border-linea px-5 text-tinta-2 hover:text-tinta">
-            Volver al tablero
-          </button>
+    <div role="dialog" aria-modal="true" aria-label="Entrar desde el celular" className="absolute inset-0 z-[60] flex flex-col bg-noche">
+      <header className="absolute top-0 right-0 z-10 flex h-16 items-center gap-6 px-6">
+        <span className="dato flex items-center gap-2 text-tinta-3">
+          <PuntoConexion conexion={conexion} />
+          {textoConexion[conexion]}
+        </span>
+        <button type="button" onClick={alCerrar} className="flex items-center gap-2.5 rounded-full py-2 pr-2 pl-4 text-[14px] text-tinta-2 transition-colors hover:text-tinta">
+          Volver al tablero <Tecla>Esc</Tecla>
+          <Cerrar />
+        </button>
+      </header>
+      {publicoDisponible && codigo ? (
+        <div className="h-full min-h-0 w-full">
+          <QrCharla codigo={codigo} variante="proyector" aura={false} />
         </div>
-      </div>
+      ) : (
+        <div className="grid flex-1 place-items-center p-10 text-center text-[19px] leading-relaxed text-tinta-2">
+          Público desactivado: faltan las claves de Supabase. La charla se ve solo en esta pantalla.
+        </div>
+      )}
     </div>
   );
 }

@@ -23,6 +23,8 @@
  *             se toma al recibir las props. Es el cero de la latencia medida.
  *  - className Opcional. Por defecto "h-full w-full".
  *  - insignia Opcional (true). Muestra la latencia «palabra → dibujo» arriba a la derecha.
+ *  - alMedir  Opcional. Recibe cada latencia «palabra → dibujo» medida (ms), para
+ *             mostrarla afuera (el estudio la pone en la esquina de los carriles).
  *
  * Piezas: Globo, Cifra grande, Comparación, Línea de tiempo, Pasos (ver
  * piezas-nucleo.tsx). Para sumar otras: registrarDetector() + registrarPieza().
@@ -41,6 +43,7 @@ export type CarrilRapidoProps = {
   marca?: number;
   className?: string;
   insignia?: boolean;
+  alMedir?: (ms: number) => void;
 };
 
 /** Charlas largas: procesa la cola en bloques de 800 palabras (ids estables dentro del bloque). */
@@ -57,7 +60,7 @@ function ventana(final: string, parcial: string): { texto: string; desdeParcial:
   return { texto: base + sep + parcial, desdeParcial: base.length + sep.length, prefijo };
 }
 
-export function CarrilRapido({ final, parcial, marca, className = "h-full w-full", insignia = true }: CarrilRapidoProps) {
+export function CarrilRapido({ final, parcial, marca, className = "h-full w-full", insignia = true, alMedir }: CarrilRapidoProps) {
   const ext: Extraccion = useMemo(() => {
     const v = ventana(final, parcial);
     return extraer(v.texto, { desdeParcial: v.desdeParcial, prefijo: v.prefijo });
@@ -72,10 +75,13 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
   const medidas = useRef(new Map<string, number>());
   const [ultimas, setUltimas] = useState<number[]>([]);
 
+  const alMedirRef = useRef(alMedir);
+  alMedirRef.current = alMedir;
   const reportar = useCallback((firma: string, ms: number) => {
     if (medidas.current.has(firma)) return;
     medidas.current.set(firma, ms);
     setUltimas((u) => [...u.slice(-19), ms]);
+    alMedirRef.current?.(ms);
   }, []);
   const lat: Latencia = useMemo(
     () => ({

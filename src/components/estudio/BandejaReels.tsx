@@ -1,0 +1,109 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Play, Reel } from "@/design/icons";
+import type { ReelVivo } from "@/lib/vivo";
+import { Cerrar, Descargar, extension, seg, Tecla } from "./comun";
+import { ALTO_FRANJA } from "./Escenario";
+
+export type Subida = "subiendo" | "publicado" | "local";
+
+type Props = {
+  reels: ReelVivo[];
+  subidas: Record<string, Subida>;
+  publicoActivo: boolean;
+  alCortar: () => void;
+  alCerrar: () => void;
+};
+
+/** Bandeja de reels, a demanda: baja debajo de la cámara, sobre el tablero, sin moverlo. */
+export function BandejaReels({ reels, subidas, publicoActivo, alCortar, alCerrar }: Props) {
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [cortado, setCortado] = useState(false);
+
+  useEffect(() => {
+    if (!cortado) return;
+    const t = setTimeout(() => setCortado(false), 2500);
+    return () => clearTimeout(t);
+  }, [cortado]);
+
+  return (
+    <aside
+      aria-label="Reels de la charla"
+      className="glass-oscuro absolute top-[163px] right-5 z-30 flex w-[360px] flex-col overflow-hidden rounded-[24px]"
+      style={{ maxHeight: `calc(100% - 163px - ${ALTO_FRANJA + 20}px)` }}
+    >
+      <header className="flex items-center gap-3 border-b border-white/10 py-3 pr-3 pl-5">
+        <p className="text-[15px] font-medium">Reels</p>
+        <span className="dato text-tinta-3">{reels.length}</span>
+        <button
+          type="button"
+          onClick={() => {
+            alCortar();
+            setCortado(true);
+          }}
+          className="dato ml-auto rounded-full px-3 py-2 text-tinta-2 transition-colors hover:text-lima"
+        >
+          {cortado ? "Cortando…" : "Cortar ahora"}
+        </button>
+        <button type="button" onClick={alCerrar} aria-label="Cerrar reels (R)" className="flex items-center gap-1.5 rounded-full p-1.5 text-tinta-2 hover:text-tinta">
+          <Tecla>R</Tecla>
+          <Cerrar />
+        </button>
+      </header>
+
+      {reels.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 px-8 py-10 text-center">
+          <span className="grid size-11 place-items-center rounded-full border border-white/15 text-tinta-2">
+            <Reel size={20} />
+          </span>
+          <p className="text-[14px] leading-relaxed text-tinta-2">Cuando cierres una idea, el reel se corta solo y aparece acá.</p>
+        </div>
+      ) : (
+        <ul className="min-h-0 flex-1 divide-y divide-white/8 overflow-y-auto">
+          {reels.map((r) => (
+            <li key={r.id} className="p-3">
+              {abierto === r.id ? (
+                <video src={r.url} controls autoPlay playsInline className="mx-auto mb-3 aspect-[9/16] max-h-[52vh] rounded-2xl bg-black object-cover" />
+              ) : null}
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setAbierto(abierto === r.id ? null : r.id)}
+                  aria-label={abierto === r.id ? "Cerrar reproductor" : `Reproducir «${r.titulo}»`}
+                  className="group relative h-[86px] w-[48px] shrink-0 overflow-hidden rounded-xl bg-black"
+                >
+                  <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" />
+                  <span className="absolute inset-0 grid place-items-center text-tinta transition-colors group-hover:text-lima">
+                    <Play size={18} />
+                  </span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-[14px] leading-snug">{r.titulo}</p>
+                  <p className="dato mt-1.5 text-tinta-3">
+                    {seg(r.duracionMs, 0)} · {estadoSubida(subidas[r.id], publicoActivo)}
+                  </p>
+                </div>
+                <a
+                  href={r.url}
+                  download={`${r.id}.${extension(r.tipo)}`}
+                  aria-label={`Descargar «${r.titulo}»`}
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-tinta-2 transition-colors hover:bg-white/8 hover:text-lima"
+                >
+                  <Descargar />
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  );
+}
+
+export function estadoSubida(s: Subida | undefined, publicoActivo: boolean) {
+  if (!publicoActivo) return "Local";
+  if (s === "publicado") return "Publicado";
+  if (s === "local") return "Sin publicar";
+  return "Subiendo…";
+}

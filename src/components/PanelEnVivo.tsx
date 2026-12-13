@@ -24,6 +24,7 @@ import { Atras, Isotipo, seg, type Conexion } from "./estudio/comun";
 import { Escenario } from "./estudio/Escenario";
 import { PanelCamaraCelular } from "./estudio/PanelCamaraCelular";
 import { useCamaraCelular } from "./estudio/useCamaraCelular";
+import type { Presentacion } from "./presentacion/usePresentacion";
 import { useCompacto, zonaEscenario } from "./estudio/pantalla";
 import { Preparacion, type Permiso } from "./estudio/Preparacion";
 import { PanelPublico } from "./PanelPublico";
@@ -60,6 +61,10 @@ type Props = {
   /** Último error del motor de slides, o null si la última lectura salió bien. */
   errorMotor: string | null;
   log: (texto: string, tipo?: "info" | "error") => void;
+  /** Modo presentación (lo maneja el Prototipo, que tiene el tablero). */
+  presentacion: Presentacion;
+  /** Lo que la proyección necesita del estudio: el código de la charla y si el QR está abierto. */
+  alPublico: (info: { codigo: string | null; qr: boolean }) => void;
 };
 
 type Dispositivo = { id: string; nombre: string };
@@ -356,6 +361,9 @@ export function PanelEnVivo(p: Props) {
     };
   }, [sesion]);
 
+  const { alPublico } = p;
+  useEffect(() => alPublico({ codigo: publicoDisponible ? codigo : null, qr: verPublico }), [alPublico, codigo, verPublico]);
+
   /* ---------------- reloj y carriles ---------------- */
   useEffect(() => void (lienzoRef.current = p.lienzo), [p.lienzo]);
 
@@ -637,6 +645,8 @@ export function PanelEnVivo(p: Props) {
           codigo={codigo}
           conexion={conexion}
           alProyectar={() => setVerPublico(true)}
+          presentando={nombreDestino(p.presentacion)}
+          alPresentar={() => p.presentacion.elegir(true)}
           contexto={p.contexto}
           alCambiarContexto={p.alCambiarContexto}
           alIniciar={iniciar}
@@ -724,6 +734,7 @@ export function PanelEnVivo(p: Props) {
         alReels={() => setBandeja((v) => !v)}
         alHerramientas={p.alHerramientas}
         alTerminar={terminar}
+        presentacion={p.presentacion}
         celular={botonCelular}
       />
       {bandeja && (
@@ -763,4 +774,10 @@ function carrilRico(l: EstadoLienzo, inicios: Map<string, number>, t: number) {
   }
   if (r.estado === "lista") return { texto: r.ms ? `Lista ${seg(r.ms)}` : "Lista", activo: false };
   return { texto: "Queda la base", activo: false };
+}
+
+/** Nombre de dónde se presenta, para mostrarlo; null si no se presenta. */
+function nombreDestino(p: Presentacion): string | null {
+  if (!p.destino) return null;
+  return p.destino.tipo === "aqui" ? "esta pantalla" : p.destino.nombre;
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Request } from "@playwright/test";
+import type { MensajeEstudio } from "../../src/core/dominio/enlace";
 import { dictar, juntarErrores, simularSupabase, simularVoz } from "./apoyo";
 
 /** Lo que devolvería el director: una idea nueva que pide slide interactiva. */
@@ -51,6 +52,15 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await expect(iniciar).toBeEnabled();
   await expect(page.getByLabel("Cámara", { exact: true }).locator("option").first()).toBeAttached();
 
+  // El speaker presenta en otra ventana y conserva los controles del estudio.
+  await page.keyboard.press("p");
+  const abrir = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Abrir ventana de presentación" }).click();
+  const proyector = await abrir;
+  await expect(proyector).toHaveURL(/vivo\/presentacion/);
+  await expect(proyector.getByText("Clic para pantalla completa")).toBeVisible();
+  await page.bringToFront();
+
   // 3. En vivo
   await iniciar.click();
   await expect(page.getByText(/En vivo · \d\d:\d\d/)).toBeVisible();
@@ -63,19 +73,31 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await expect(page.getByText("puente con otra arteria.")).toBeVisible();
 
   // 4. La slide aparece y la interactiva pasa la prueba dentro del iframe aislado
+  const mensajes = () => supabase.enviados.filter((e) => e.evento === "lg").map((e) => e.payload as MensajeEstudio);
   await expect
-    .poll(() => supabase.enviados.some((e) => e.evento === "lienzo" && (e.payload as { orden: string[] }).orden.length === 1))
+    .poll(() => mensajes().some((m) => m.k === "slide" && m.orden.length === 1 && m.slide.titulo === LECTURA.titulo))
     .toBe(true);
   const base = page.frameLocator('iframe[title="Un puente para la sangre"]');
   await expect(base.getByText("Un puente para la sangre")).toBeVisible();
   await expect
-    .poll(() => supabase.enviados.some((e) => e.evento === "lienzo" && JSON.stringify(e.payload).includes('"estado":"lista"')), {
+    .poll(() => mensajes().some((m) => (m.k === "rica" && m.estado === "lista") || (m.k === "slide" && m.slide.rica.estado === "lista")), {
       timeout: 20000,
     })
     .toBe(true);
   const rica = page.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]');
   await expect(rica.getByText("Kit cargado")).toBeVisible();
   await expect(rica.getByText(/three r\d+/)).toBeVisible();
+
+  // Mismo dibujo de base y misma interactiva en la proyección.
+  await expect(proyector.frameLocator('iframe[title="Un puente para la sangre (interactiva)"]').getByText("Kit cargado")).toBeVisible();
+  const selector = 'iframe[title="Un puente para la sangre"]';
+  const dibujo = await page.frameLocator(selector).locator(".bz").innerHTML();
+  expect(dibujo).toContain("<svg");
+  expect(await proyector.frameLocator(selector).locator(".bz").innerHTML()).toEqual(dibujo);
+  await page.keyboard.press("p");
+  const termina = proyector.waitForEvent("close");
+  await page.getByRole("button", { name: "Dejar de presentar" }).click();
+  await termina;
 
   expect(pedidos.map((p) => p.ruta)).toEqual(["decidir", "artista"]);
   expect(String(pedidos[0].cuerpo.ventana)).toContain("se le hace un puente");
@@ -95,7 +117,7 @@ test("inicio → estudio: preparar, salir en vivo, generar una slide y cortar un
   await page.mouse.move(80, 40);
   await page.getByRole("button", { name: "Terminar" }).click();
   await page.getByRole("button", { name: "¿Terminar la charla? Sí" }).click();
-  await expect(page.getByRole("heading", { name: /Listo\./ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tu charla terminó." })).toBeVisible();
   await expect(page.getByText(/de charla · 1 slide · [1-9] reel/)).toBeVisible();
 
   expect(errores).toEqual([]);

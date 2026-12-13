@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MarcoBase } from "@/components/MarcoBase";
 import { VistaPrevia } from "@/components/VistaPrevia";
 import type { Paleta } from "@/core/dominio/brief";
 import type { SlideLigera } from "@/core/dominio/enlace";
@@ -50,10 +51,10 @@ const Lamina = memo(function Lamina({
   const armando = armandoInteractiva(slide);
 
   const base = useMemo(
-    () => documentoSlide(htmlBase(slide as unknown as Slide), paleta, `${id}:base:${slide.versionBase}`),
-    // La base solo cambia con su versión o si deja de prometer «generando».
+    () => htmlBase(slide as unknown as Slide),
+    // La base solo cambia con su versión o si deja de prometer «generando». Se morfea sin recargar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id, slide.versionBase, armando, paleta, fuente],
+    [id, slide.versionBase, armando],
   );
   const token = `${id}:publico:${slide.rica.version}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,11 +80,12 @@ const Lamina = memo(function Lamina({
 
   return (
     <div className="absolute top-0 left-0 h-[720px] w-[1280px]" style={{ background: paleta.fondo }}>
-      <iframe
-        key={`b${slide.versionBase}${armando ? "g" : ""}`}
-        title={slide.titulo}
-        srcDoc={base}
-        sandbox="allow-scripts"
+      <MarcoBase
+        html={base}
+        slideId={id}
+        paleta={paleta}
+        fuente={fuente}
+        titulo={slide.titulo}
         className="pointer-events-none absolute top-0 left-0 h-[720px] w-[1280px] border-0"
       />
       {(armando || tieneInteractiva(slide)) && (

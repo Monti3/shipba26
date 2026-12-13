@@ -107,7 +107,8 @@ export function Escenario({ video, ...p }: Props) {
       </span>
     </>
   );
-  const invitacion = p.slides === 0 && !p.hablando;
+  // La apertura (onda de voz + texto que se ordena) la dibuja <OndaVoz> en la zona del escenario.
+  const invitacion = false;
   const terminar = () => (confirmar ? p.alTerminar() : setConfirmar(true));
 
   /* ---------------- celular ---------------- */

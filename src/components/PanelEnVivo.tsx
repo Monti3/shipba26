@@ -28,6 +28,7 @@ import { useCompacto, zonaEscenario } from "./estudio/pantalla";
 import { Preparacion, type Permiso } from "./estudio/Preparacion";
 import { PanelPublico } from "./PanelPublico";
 import { CarrilRapido } from "./rapido";
+import { OndaVoz } from "./estudio/OndaVoz";
 
 type Props = {
   /** Mundo visual de la escena viva (solo /vivo?escena=1): se proyecta y viaja a los celulares. */
@@ -92,6 +93,9 @@ export function PanelEnVivo(p: Props) {
   const grab = useRef<Grabador | null>(null);
   const inicio = useRef(0);
   const analizador = useRef<{ ctx: AudioContext; raf: number } | null>(null);
+  /** El analizador del micrófono, para la onda de voz de la apertura (lee sin re-renderizar). */
+  const onda = useRef<AnalyserNode | null>(null);
+  const leerOnda = useCallback(() => onda.current, []);
   const emisor = useRef<Emisor | null>(null);
   const dejarDeAnunciar = useRef<() => void>(() => {});
   const ultimaFraseRef = useRef("");
@@ -115,6 +119,7 @@ export function PanelEnVivo(p: Props) {
   const [charla, setCharla] = useState("");
   const [marca, setMarca] = useState(0);
   const [rapidoMs, setRapidoMs] = useState<number | null>(null);
+  const [focoRapido, setFocoRapido] = useState<string | null>(null);
   const [reels, setReels] = useState<ReelVivo[]>([]);
   const [subidas, setSubidas] = useState<Record<string, Subida>>({});
   const [aviso, setAviso] = useState<ReelVivo | null>(null);
@@ -194,7 +199,9 @@ export function PanelEnVivo(p: Props) {
     const ctx = new AudioContext();
     const an = ctx.createAnalyser();
     an.fftSize = 512;
+    an.smoothingTimeConstant = 0.72;
     ctx.createMediaStreamSource(s).connect(an);
+    onda.current = an;
     const datos = new Uint8Array(an.fftSize);
     const estado = { ctx, raf: 0 };
     let ultimo = 0;
@@ -683,7 +690,8 @@ export function PanelEnVivo(p: Props) {
         }`}
         style={escena ? { left: 0, right: 0, ...zonaEscenario(compacto) } : { left: 20, width: 294, top: 74, height: 72 }}
       >
-        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} rotulos={false} alMedir={setRapidoMs} />
+        {escena && <OndaVoz leer={leerOnda} final={charla} parcial={parcial} compacto={compacto} apagado={Boolean(focoRapido)} />}
+        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} rotulos={false} alMedir={setRapidoMs} alFoco={setFocoRapido} />
       </div>
       <Escenario
         video={adjuntar}

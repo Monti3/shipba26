@@ -7,6 +7,7 @@ import type { Brief } from "@/lib/brief";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import { SLIDE_H, SLIDE_W, type Slide } from "@/lib/lienzo";
 import { PoliticaVisual } from "./estudio/politicaVisual";
+import { MarcoBase } from "./MarcoBase";
 import { VistaPrevia } from "./VistaPrevia";
 
 export type DatosSlide = {
@@ -94,10 +95,10 @@ export function SlideVista({
   const { rica } = slide;
   const { v2 } = useContext(PoliticaVisual);
 
-  const docBase = useMemo(
-    () => documentoSlide(htmlBase(slide, v2), paleta, `${slide.id}:base:${slide.versionBase}`, false, { kitPublico: v2 }),
+  const htmlDeBase = useMemo(
+    () => htmlBase(slide, v2),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [slide.id, slide.versionBase, paleta, fuenteLista, v2],
+    [slide.id, slide.versionBase, slide.rica.estado, v2],
   );
   const docRica = useMemo(
     () => (rica.html ? documentoSlide(rica.html, paleta, `${slide.id}:rica:${rica.version}`, false, { kitPublico: v2 }) : null),
@@ -126,7 +127,23 @@ export function SlideVista({
               : "0 0 0 1px rgba(245,244,242,.12)",
         }}
       >
-        <Marco srcDoc={docBase} visible={!ricaVisible} interactiva={false} titulo={slide.titulo} />
+        <MarcoBase
+          html={htmlDeBase}
+          slideId={slide.id}
+          paleta={paleta}
+          fuente={fuenteLista}
+          kitPublico={v2}
+          titulo={slide.titulo}
+          className="pointer-events-none absolute left-0 top-0 border-0"
+          style={{
+            width: 1280,
+            height: 720,
+            transform: `scale(${ESCALA})`,
+            transformOrigin: "top left",
+            opacity: ricaVisible ? 0 : 1,
+            transition: "opacity 700ms ease",
+          }}
+        />
         {/* La slide interactiva se va dibujando mientras llega el código */}
         {(rica.estado === "generando" || rica.estado === "probando" || rica.estado === "lista") && (
           <VistaPrevia

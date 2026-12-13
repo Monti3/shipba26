@@ -1,6 +1,7 @@
 import type { Brief } from "./brief";
 import { boceto, BOCETO_CSS } from "./boceto";
 import type { Slide } from "./lienzo";
+import { SCRIPT_MORFO } from "./morfo";
 import { scriptDeCaptura } from "./reel/captura-iframe";
 
 /** Identidad Ácido (dirección E · Cristal). Reemplaza a la paleta violeta vieja. */
@@ -87,7 +88,7 @@ export function documentoSlide(
   paletaBrief: Brief["paleta"],
   token: string,
   previa = false,
-  opciones: { kitPublico?: boolean } = {},
+  opciones: { kitPublico?: boolean; vivo?: boolean } = {},
 ): string {
   const paleta = paletaEfectiva(paletaBrief);
   // El padre (para la captura de reels) es siempre esta página; el kit puede salir del sitio público (V2).
@@ -110,7 +111,7 @@ addEventListener("error",function(e){var m=e.message||(e.target&&e.target.src?"n
 addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
 addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},${previa ? 150 : 400})});
 </script>
-<script>${previa ? "" : scriptDeCaptura(padre)}</script>
+<script>${previa ? "" : scriptDeCaptura(padre)}</script>${opciones.vivo ? `<script>${SCRIPT_MORFO}</script>` : ""}
 <script type="importmap">${importmap}</script>
 <style>${fuente}
 :root{--fondo:${paleta.fondo};--texto:${paleta.texto};--acento:${paleta.acento};--acento2:${paleta.acento2};--cian:#00B2FF;--hondo:#062A4F;--coral:#FF4D6D;--texto2:color-mix(in srgb,var(--texto) 66%,var(--fondo));--texto3:color-mix(in srgb,var(--texto) 42%,var(--fondo));--linea:color-mix(in srgb,var(--texto) 12%,transparent);--fuente:"Geologica",ui-sans-serif,system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace}

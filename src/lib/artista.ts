@@ -3,7 +3,8 @@ import { limpiarFragmento } from "./documento";
 import type { Slide } from "./lienzo";
 import type { Modo } from "./director";
 import { metricas, type MetricaSlide } from "./metricas";
-import { RICA_SIMULADA } from "./simulado";
+import { errorDeSintaxis, limpiarPieza } from "./piezas";
+import { piezaSimulada, RICA_SIMULADA } from "./simulado";
 
 /** Última línea del stream de /api/artista: métricas del servidor en un comentario HTML. */
 const MARCA_METRICAS = "<!--lg:m ";
@@ -98,4 +99,43 @@ export async function generarRica(
   const html = limpiarFragmento(codigo);
   if (!html) throw new Error("La IA no devolvió código");
   return { html, ms: Math.round(performance.now() - t0) };
+}
+
+/** Pide solo la pieza que falta para dibujar `puntos` dentro de la escena que ya está en pantalla. */
+export async function generarPieza(
+  slide: Slide,
+  puntos: string[],
+  brief: Brief,
+  modo: Modo,
+  signal: AbortSignal,
+): Promise<string> {
+  if (modo === "simulado") {
+    await new Promise((r) => setTimeout(r, 1500));
+    if (signal.aborted) throw new Error("cancelado");
+    return piezaSimulada(puntos[0], slide.rica.piezas?.length ?? 0);
+  }
+  const anteriores = (slide.rica.piezas ?? []).filter((p) => p.estado === "lista").map((p) => p.codigo);
+  const res = await fetch("/api/artista", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({
+      brief,
+      titulo: slide.titulo,
+      idea: slide.idea,
+      visualIdea: puntos.join(" · "),
+      transcripcion: slide.transcripcion,
+      errorAnterior: null,
+      codigoAnterior: [slide.rica.html, ...anteriores].join("\n// pieza que se sumó después:\n"),
+      sumar: puntos,
+      proveedor: modo,
+    }),
+  });
+  const texto = await res.text();
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const codigo = limpiarPieza(separarMetricas(texto).codigo);
+  if (!codigo) throw new Error("La IA no devolvió la pieza");
+  const error = errorDeSintaxis(codigo);
+  if (error) throw new Error(error);
+  return codigo;
 }

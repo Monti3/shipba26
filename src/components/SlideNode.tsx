@@ -2,11 +2,12 @@
 
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { motion } from "motion/react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo } from "react";
 import type { Brief } from "@/lib/brief";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import { SLIDE_H, SLIDE_W, type Slide } from "@/lib/lienzo";
 import { metricas } from "@/lib/metricas";
+import { cambiosDeRica } from "@/lib/piezas";
 import { useMarcoVivo } from "./useMarcoVivo";
 
 export type DatosSlide = {
@@ -122,15 +123,8 @@ export function SlideVista({
     if (ricaVisible) metricas.dibujo(slide.id);
   }, [ricaVisible, slide.id]);
 
-  // Lo que la charla sumó después de pedir la interactiva se agrega como texto sobre ella.
-  const puntosAlPedir = useRef(slide.puntos.length);
-  const [suma, setSuma] = useState<{ lgSuma: string[] } | null>(null);
-  useEffect(() => {
-    if (rica.estado === "generando") puntosAlPedir.current = slide.puntos.length;
-  }, [rica.version]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (ricaVisible) setSuma({ lgSuma: slide.puntos.slice(puntosAlPedir.current) });
-  }, [ricaVisible, slide.puntos]);
+  // Lo que la charla sumó después de pedir la interactiva se agrega sobre ella: texto y pieza 3D.
+  const suma = useMemo(() => (ricaVisible ? cambiosDeRica(slide) : null), [ricaVisible, slide]);
 
   const ultimaLinea = parcial ? (parcial.trimEnd().split("\n").pop() ?? "").trim() : "";
 

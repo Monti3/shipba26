@@ -3,6 +3,7 @@
  * - `lgBase`: el HTML nuevo de la slide base. Lo que ya estaba se queda (y se desliza a su
  *   lugar nuevo con las transiciones CSS); solo entra animado lo que se agregó.
  * - `lgSuma`: frases que la charla sumó después de pedir la slide interactiva.
+ * - `lgPiezas`: lo mismo, dibujado: cada pieza se agrega una sola vez a la escena 3D viva.
  * Va como texto porque el iframe está aislado y no puede importar nada de la app.
  */
 export const ACTUALIZADOR = `
@@ -29,7 +30,12 @@ b.appendChild(p);
 var piso=document.querySelector(".lg-controles"),tope=piso?piso.getBoundingClientRect().top-16:660;
 if(ya.length&&b.getBoundingClientRect().bottom>tope)ya[0].remove();
 if(b.getBoundingClientRect().bottom>tope)p.remove()})};
+var puestas={};
+var crecer=function(p){if(puestas[p.id])return;puestas[p.id]=1;var s=document.createElement("script");s.type="module";
+s.textContent='import{crecer}from"lg-kit";crecer('+JSON.stringify(p.id)+',async function(LG,esc,THREE,caja){\\n'+p.codigo+'\\n});\\n//# sourceURL=lg-pieza-'+p.id+'.js';
+document.body.appendChild(s)};
 addEventListener("message",function(e){if(e.source!==parent||!e.data)return;
 if(typeof e.data.lgBase==="string"){var t=document.createElement("template");t.innerHTML=e.data.lgBase;hijos(document.getElementById("slide"),t.content)}
-if(Array.isArray(e.data.lgSuma))sumar(e.data.lgSuma)});
+if(Array.isArray(e.data.lgSuma))sumar(e.data.lgSuma);
+if(Array.isArray(e.data.lgPiezas))e.data.lgPiezas.forEach(crecer)});
 })();`;

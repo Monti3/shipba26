@@ -23,6 +23,8 @@ const FUENTES = [
 ];
 let fuentesCss: string | null = null;
 let cargando: Promise<void> | null = null;
+/** En las versiones de prueba, el kit de esta versión va dentro del documento (ver `origenDelKit`). */
+let kitPropio: string | null = null;
 
 const aDataUrl = (url: string) =>
   fetch(url)
@@ -40,6 +42,13 @@ const aDataUrl = (url: string) =>
 export function precargarFuente(): Promise<void> {
   if (fuentesCss) return Promise.resolve();
   if (cargando) return cargando;
+  const kit =
+    origenDelKit(window.location) === window.location.origin
+      ? null
+      : fetch("/kit/lg-kit.js")
+          .then((r) => (r.ok ? r.text() : Promise.reject()))
+          .then((js) => void (kitPropio = `data:text/javascript;charset=utf-8,${encodeURIComponent(js)}`))
+          .catch(() => {});
   cargando = Promise.all(
     FUENTES.map((f) =>
       aDataUrl(f.url)
@@ -50,7 +59,8 @@ export function precargarFuente(): Promise<void> {
         .catch(() => ""),
     ),
   )
-    .then((css) => {
+    .then(async (css) => {
+      await kit;
       fuentesCss = css.join("");
     })
     .catch(() => {});
@@ -91,16 +101,17 @@ export function documentoSlide(
     imports: {
       three: `${origen}/vendor/three/three.module.js`,
       "three/addons/": `${origen}/vendor/three/addons/`,
-      "lg-kit": `${origen}/kit/lg-kit.js`,
+      "lg-kit": kitPropio ?? `${origen}/kit/lg-kit.js`,
     },
   });
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' ${origen}; img-src data: blob:; font-src data:; media-src data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' ${origen}${kitPropio ? " data:" : ""}; img-src data: blob:; font-src data:; media-src data: blob:">
 <script>
 window.__lgToken=${JSON.stringify(token)};window.__lgErr=null;
 function __lgAvisar(t,d){try{parent.postMessage({lg:true,token:window.__lgToken,tipo:t,detalle:d},"*")}catch(e){}}
-addEventListener("error",function(e){var m=e.message||(e.target&&e.target.src?"no cargó "+e.target.src:"error");if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}},true);
-addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
+function __lgDePieza(t,m){var p=/lg-pieza-([\\w-]+)\\.js/.exec(t||"");if(p)__lgAvisar("pieza-error",p[1]+"|"+m);return p}
+addEventListener("error",function(e){if(__lgDePieza((e.filename||"")+(e.error&&e.error.stack||""),e.message))return;var m=e.message||(e.target&&e.target.src?"no cargó "+e.target.src:"error");if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}},true);
+addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(__lgDePieza(e.reason&&e.reason.stack,m))return;if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
 addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},${previa ? 150 : 400})});
 ${ACTUALIZADOR}
 </script>

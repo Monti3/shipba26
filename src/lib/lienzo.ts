@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { puntosNuevos } from "@/core/dominio/novedad";
+import { puedeCrecer, type Pieza } from "./piezas";
 import { estaCompleta, puedeAvanzar } from "./ritmo";
 
 /* ------------------------------------------------------------------ */
@@ -68,6 +69,9 @@ export type Slide = {
     version: number;
     error?: string;
     ms?: number;
+    /** Cuántos puntos había al pedirla: los siguientes se suman sobre ella. */
+    puntosAlPedir?: number;
+    piezas?: Pieza[];
   };
   /** Ventanas seguidas en las que la explicación pidió un visual rico. */
   racha: number;
@@ -126,6 +130,9 @@ function siguienteRacha(previa: number, l: Lectura): number {
   if (previa > 0 && sostieneExplicacion(l)) return previa + 1;
   return 0;
 }
+
+/** Con un 3D vivo entra más: cada punto nuevo se dibuja dentro de la escena. */
+const maximoDePuntos = (s: Slide) => (puedeCrecer(s) ? PUNTOS_MAX + 2 : PUNTOS_MAX);
 
 const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
 
@@ -186,7 +193,7 @@ export function aplicarLectura(
   };
   let efecto: ResultadoLectura["efecto"] = "nada";
   // Crecer es sumar algo: lo que ya está en pantalla no se reescribe con otras palabras.
-  const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, PUNTOS_MAX - actual.puntos.length));
+  const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, maximoDePuntos(actual) - actual.puntos.length));
   const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
   if (l.accion === "ampliar" && (agregados.length || traeDato)) {
     slide = {
@@ -256,12 +263,14 @@ export function posiciones(estado: EstadoLienzo): Record<string, { x: number; y:
 export function resumenParaIA(estado: EstadoLienzo, tMs: number) {
   const actual = estado.actual ? estado.slides[estado.actual] : null;
   const anteriores = estado.orden.filter((id) => id !== estado.actual).slice(-3);
-  const completa = !!actual && estaCompleta(actual, tMs, PUNTOS_MAX);
+  const completa = !!actual && estaCompleta(actual, tMs, maximoDePuntos(actual));
   const reciente = !!actual && !puedeAvanzar(actual, tMs);
   return {
     indicaciones: [
       completa
         ? "La slide actual está COMPLETA: «ampliar» no está disponible. Si lo nuevo dice algo con contenido, accion es «nueva» aunque siga el mismo tema o recorrido: la slide es sobre ESO que acaba de decir (un objeto, un hecho, una cifra, una comparación), con título propio y concreto. Solo si es relleno, «seguir»."
+        : actual && puedeCrecer(actual)
+          ? "Hay un modelo 3D en pantalla que crece en vivo. Si el speaker nombra otra parte, paso, causa o efecto de lo mismo, «ampliar»: cada punto nuevo se dibuja como una pieza, así que nombrá UNA cosa concreta que se pueda ver. «nueva» solo si arrancó otra idea con peso propio."
         : reciente
           ? "La slide actual recién apareció y el público la está leyendo. Si lo nuevo se relaciona, «ampliar»: sumalo como un punto concreto. «nueva» solo si cambió por completo de tema."
           : "Juntá en la slide actual lo que sea parte de la misma idea (pasos, partes, ventajas de una misma cosa), con «ampliar». «nueva» solo si arrancó otra idea con peso propio.",

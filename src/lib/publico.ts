@@ -39,7 +39,7 @@ export function nuevoCodigo(): string {
 
 /** Lo justo de una slide para rearmarla en el celular (la rica solo si ya está lista). */
 export type SlidePublica = Pick<Slide, "id" | "tema" | "tipo" | "titulo" | "idea" | "puntos" | "dato" | "versionBase"> & {
-  rica: { estado: Slide["rica"]["estado"]; html: string | null; version: number };
+  rica: Pick<Slide["rica"], "estado" | "html" | "version" | "puntosAlPedir" | "piezas">;
 };
 
 export type LienzoPublico = {
@@ -71,7 +71,14 @@ export function lienzoPublico(l: EstadoLienzo, paleta: Brief["paleta"]): LienzoP
       puntos: s.puntos,
       dato: s.dato,
       versionBase: s.versionBase,
-      rica: { estado: s.rica.estado, html: s.rica.estado === "lista" ? s.rica.html : null, version: s.rica.version },
+      rica: {
+        estado: s.rica.estado,
+        html: s.rica.estado === "lista" ? s.rica.html : null,
+        version: s.rica.version,
+        puntosAlPedir: s.rica.puntosAlPedir,
+        // Al público le llegan solo las piezas que ya anduvieron en la pantalla del speaker.
+        piezas: s.rica.piezas?.filter((p) => p.estado === "lista"),
+      },
     };
   }
   return { orden: l.orden, actual: l.actual, paleta, slides };

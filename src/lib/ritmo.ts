@@ -1,4 +1,5 @@
 import type { EstadoLienzo, Lectura, Slide } from "./lienzo";
+import { puedeCrecer } from "./piezas";
 
 /** Segundos que una slide se queda como mínimo, aunque el speaker hable rápido. */
 const MINIMO_S = 14;
@@ -8,6 +9,8 @@ const MINIMO_CON_RICA_S = 20;
 const MINIMO_OTRO_TEMA_S = 9;
 /** Desde acá lo que sigue pide otra slide. */
 const COMPLETA_S = 30;
+/** Un 3D vivo sigue creciendo con la charla: dura más. */
+const COMPLETA_CON_3D_S = 50;
 
 const segundos = (s: Slide, tMs: number) => (tMs - s.creadaEnMs) / 1000;
 
@@ -18,7 +21,7 @@ export function puedeAvanzar(s: Slide, tMs: number, otroTema = false): boolean {
 }
 
 export function estaCompleta(s: Slide, tMs: number, maximoPuntos: number): boolean {
-  return segundos(s, tMs) >= COMPLETA_S || (s.puntos.length >= maximoPuntos && puedeAvanzar(s, tMs));
+  return segundos(s, tMs) >= (puedeCrecer(s) ? COMPLETA_CON_3D_S : COMPLETA_S) || (s.puntos.length >= maximoPuntos && puedeAvanzar(s, tMs));
 }
 
 /**

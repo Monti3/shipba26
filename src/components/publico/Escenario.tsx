@@ -6,6 +6,7 @@ import { Generado } from "@/design/icons";
 import { documentoSlide, htmlBase } from "@/lib/documento";
 import type { Slide } from "@/lib/lienzo";
 import type { LienzoPublico, SlidePublica, Subtitulo } from "@/lib/publico";
+import { cambiosDeRica } from "@/lib/piezas";
 import { useMarcoVivo } from "../useMarcoVivo";
 import { Cerrar, Expandir, Girar } from "./iconos";
 
@@ -19,7 +20,7 @@ function useDocumento(slide: SlidePublica, paleta: Paleta, fuente: boolean, forz
   const rica = !forzarBase && ricaLista(slide);
   const base = useMemo(() => (rica ? "" : htmlBase(slide as unknown as Slide)), [rica, slide]);
   // La base crece sin recargarse: lo nuevo viaja en `cambios`.
-  const cambios = useMemo(() => (rica ? null : { lgBase: base }), [rica, base]);
+  const cambios = useMemo(() => (rica ? cambiosDeRica(slide) : { lgBase: base }), [rica, base, slide]);
   const doc = useMemo(
     () =>
       rica

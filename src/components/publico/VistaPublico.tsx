@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Aura } from "@/design/aura/Aura";
 import { Compartir, Flecha, Reel } from "@/design/icons";
 import { precargarFuente } from "@/lib/documento";
 import { publicoDisponible, type ReelPublico } from "@/lib/publico";
 import { BarraIdeas, Inmersivo, SlideVertical, Subtitulos, useApaisado } from "./Escenario";
 import { Espera } from "./Espera";
+import { MePerdi } from "./MePerdi";
 import { Reels } from "./Reels";
 import { Resumen } from "./Resumen";
 import { compartir, useCharla, useCronometro } from "./useCharla";
@@ -39,6 +40,7 @@ export function VistaPublico() {
   const [nota, setNota] = useState<string | null>(null);
   const [fuente, setFuente] = useState(false);
   const [solida, setSolida] = useState(false);
+  const [mePerdi, setMePerdi] = useState(false);
   const pestanaRef = useRef(pestana);
   useEffect(() => {
     pestanaRef.current = pestana;
@@ -89,6 +91,13 @@ export function VistaPublico() {
       setFocoReel(id);
     }
   }, [reels]);
+
+  // El estudio corta cada reel con el título de su slide: de ahí sale la idea en una frase.
+  const momentos = useMemo(() => {
+    const slides = Object.values(lienzo?.slides ?? {});
+    return reels.map((r) => ({ ...r, idea: slides.find((s) => s.titulo === r.titulo)?.idea }));
+  }, [reels, lienzo]);
+  const cerrarMePerdi = useCallback(() => setMePerdi(false), []);
 
   const hayContenido = Boolean(lienzo?.orden.length) || reels.length > 0;
   const terminada = conexion === "conectado" && !estado.vivo && hayContenido;
@@ -250,6 +259,19 @@ export function VistaPublico() {
           {enVivo && (
             <Subtitulos sub={sub} className="mt-3 px-2 text-[17px]" />
           )}
+          {enVivo && reels.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setElegida(null);
+                setAviso(null);
+                setMePerdi(true);
+              }}
+              className="mt-3 h-13 w-full shrink-0 rounded-full bg-lima text-[17px] font-medium text-noche"
+            >
+              Me perdí
+            </button>
+          )}
         </div>
       )}
 
@@ -341,6 +363,9 @@ export function VistaPublico() {
           />
         )}
       </AnimatePresence>
+
+      {/* -------- Me perdí: el último reel, rápido, sin soltar el vivo -------- */}
+      {mePerdi && enVivo && <MePerdi momentos={momentos} sub={sub} alCerrar={cerrarMePerdi} />}
 
       {/* -------- Nota corta -------- */}
       <AnimatePresence>

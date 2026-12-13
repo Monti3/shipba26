@@ -5,7 +5,12 @@ import type { Brief } from "@/lib/brief";
 import type { Director, Modo } from "@/lib/director";
 import type { EstadoLienzo } from "@/lib/lienzo";
 import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
+import { crearCronista, tituloInicial } from "@/core";
+import { azarDelSistema, crearRepositorioSupabase, miniaturaDeVideo, relojDelSistema } from "@/core/adaptadores";
 import { ordenDeMotores } from "@/core/dominio/escucha";
+import { useStore } from "@/core/react";
+import { useCuenta } from "@/lib/db/cuenta";
+import { htmlBase } from "@/lib/documento";
 import { Escucha, esMovil, type VistaEscucha } from "@/lib/escucha";
 import { Grabador, reconocimientoDisponible, type ReelVivo } from "@/lib/vivo";
 import { BandejaReels, type Subida } from "./estudio/BandejaReels";
@@ -104,6 +109,19 @@ export function PanelEnVivo(p: Props) {
   const [girando, setGirando] = useState(false);
   const [espejo, setEspejo] = useState(true);
   const [cuadroRetrato, setCuadroRetrato] = useState(false);
+  // Con cuenta, la charla queda guardada mientras pasa (src/core/charlas/cronista.ts).
+  const cuenta = useCuenta();
+  const [cronista] = useState(() =>
+    crearCronista({
+      repositorio: crearRepositorioSupabase(),
+      reloj: relojDelSistema,
+      azar: azarDelSistema,
+      // La base guardada va «quieta»: sin el anillo de «generando».
+      dibujarBase: (s) => htmlBase({ ...s, rica: { ...s.rica, estado: "no" } }),
+      miniatura: miniaturaDeVideo,
+    }),
+  );
+  const guardado = useStore(cronista.store, estadoEntero);
   const compacto = useCompacto();
   const movil = useSyncExternalStore(sinSuscripcion, esMovil, () => false);
   // En el servidor no se sabe; en el navegador se lee una vez (sin desfasaje de hidratación).
@@ -295,6 +313,11 @@ export function PanelEnVivo(p: Props) {
     if (fase === "vivo") emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
   }, [fase, p.lienzo, p.paleta]);
 
+  // Y se guarda en la cuenta: slides nuevas, las que crecen y las interactivas que quedan listas.
+  useEffect(() => {
+    if (fase !== "preparacion") cronista.tablero(p.lienzo);
+  }, [fase, p.lienzo, cronista]);
+
   // «Reel listo» se va solo.
   useEffect(() => {
     if (!aviso) return;
@@ -323,8 +346,15 @@ export function PanelEnVivo(p: Props) {
       grab.current?.detener();
       stream.current?.getTracks().forEach((t) => t.stop());
       if (analizador.current) cancelAnimationFrame(analizador.current.raf);
+      // Salir de la página en plena charla la da por terminada: no queda «en vivo» para siempre.
+      cronista.reiniciar();
+      if (faseRef.current === "vivo") {
+        try {
+          localStorage.removeItem("lg-charla-vivo");
+        } catch {}
+      }
     },
-    [],
+    [cronista],
   );
 
   /* ---------------- iniciar y terminar ---------------- */
@@ -343,6 +373,7 @@ export function PanelEnVivo(p: Props) {
     try {
       localStorage.setItem("lg-charla-vivo", codigo);
     } catch {}
+    if (cuenta.estado === "activa") cronista.empezar({ codigo, speakerId: cuenta.id, titulo: tituloInicial(p.contexto), paleta: p.paleta });
     ultimaFraseRef.current = "";
     setUltimaFrase("");
     setParcial("");
@@ -379,13 +410,15 @@ export function PanelEnVivo(p: Props) {
       if (faseRef.current === "vivo") setAviso(r);
       else setCortandoUltimo(false);
       log(`Reel cortado: «${r.titulo}» (${Math.round(r.duracionMs / 1000)} s)`);
-      // Al público: se sube el video y se avisa. Si falla, el reel queda solo acá.
+      // Se sube el video y se le avisa al público. Con cuenta va a la carpeta de la charla y queda
+      // guardado para revisar; sin cuenta (o si eso falla), por el camino del vivo. Si no sube, queda solo acá.
       const em = emisor.current;
-      if (!em) return;
+      if (!em && !cronista.activo()) return;
       setSubidas((m) => ({ ...m, [r.id]: "subiendo" }));
-      void em.subirReel(r.blob, r.id, r.tipo).then((url) => {
+      const subir = async () => (await cronista.reel(r, r.blob)) ?? (em ? await em.subirReel(r.blob, r.id, r.tipo) : null);
+      void subir().then((url) => {
         setSubidas((m) => ({ ...m, [r.id]: url ? "publicado" : "local" }));
-        if (url) em.reel({ id: r.id, titulo: r.titulo, url, duracionMs: r.duracionMs, texto: r.texto });
+        if (url) em?.reel({ id: r.id, titulo: r.titulo, url, duracionMs: r.duracionMs, texto: r.texto });
         else log(`El reel «${r.titulo}» no se pudo subir para el público`, "error");
       });
     });
@@ -399,7 +432,9 @@ export function PanelEnVivo(p: Props) {
   };
 
   const terminar = () => {
-    setDuracion(Math.floor((performance.now() - inicio.current) / 1000));
+    const segundosDeCharla = Math.floor((performance.now() - inicio.current) / 1000);
+    setDuracion(segundosDeCharla);
+    void cronista.terminar({ duracionS: segundosDeCharla });
     sub.current?.detener();
     setCortandoUltimo(true);
     setTimeout(() => setCortandoUltimo(false), 4000);
@@ -421,6 +456,7 @@ export function PanelEnVivo(p: Props) {
   };
 
   const nuevaCharla = () => {
+    cronista.reiniciar();
     reels.forEach((r) => URL.revokeObjectURL(r.url));
     setReels([]);
     setSubidas({});
@@ -514,8 +550,8 @@ export function PanelEnVivo(p: Props) {
         reels={reels}
         subidas={subidas}
         cortandoUltimo={cortandoUltimo}
-        codigo={codigo}
-        publicoActivo={publicoDisponible}
+        cuenta={cuenta.estado}
+        guardado={guardado}
         alNueva={nuevaCharla}
         alVerTablero={() => setVerTablero(true)}
       />
@@ -583,6 +619,8 @@ export function PanelEnVivo(p: Props) {
   );
 }
 
+
+const estadoEntero = <T,>(e: T) => e;
 
 /** Estado del carril rico: la slide actual (o la última) con versión interactiva en juego. */
 function carrilRico(l: EstadoLienzo, inicios: Map<string, number>, t: number) {

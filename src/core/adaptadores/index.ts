@@ -9,8 +9,10 @@ import { azarDelSistema, relojDelSistema } from "./reloj";
 import { crearVozNavegador } from "./voz-navegador";
 
 export * from "./canal-supabase";
+export * from "./charlas-supabase";
 export * from "./clips-supabase";
 export * from "./grabador-navegador";
+export * from "./miniatura-navegador";
 export * from "./motor-http";
 export * from "./reloj";
 export * from "./voz-navegador";

@@ -23,7 +23,8 @@ export const publicoDisponible = Boolean(URL && CLAVE);
 let cliente: SupabaseClient | null = null;
 export function supabase(): SupabaseClient | null {
   if (!publicoDisponible) return null;
-  cliente ??= createClient(URL!, CLAVE!, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 20 } } });
+  // La sesión de la cuenta (src/lib/db/cuenta.ts) vive en este mismo cliente, guardada en localStorage.
+  cliente ??= createClient(URL!, CLAVE!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } });
   return cliente;
 }
 

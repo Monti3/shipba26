@@ -145,7 +145,7 @@ sesion.destruir();                         // al desmontar
 - *Carril rápido sin IA* (`src/lib/rapido`): es otra fuente de lecturas, no otro tablero. Puerto `CarrilRapido { leer(segmentos): Lectura | null }`, evento propio `rapido/lectura` que pasa por `aplicarLectura` **sin** tocar `director.enVuelo` (no reusar `motor/lectura`: liberaría la lectura en vuelo del director). La regla de quién gana cuando después llega la lectura de la IA es un `case` del reductor, con test.
 - *Claude Opus*: cambia lo que hay detrás de `/api/decidir` y `/api/artista`. El contrato sigue siendo `LecturaSchema` y el stream de texto; `crearMotorHttp` no cambia. Si conviven dos modelos, se suma un valor a `MODOS` y su entrada en `motores`.
 - *ElevenLabs Scribe*: `adaptadores/voz-scribe.ts` que implemente `ReconocedorDeVoz`. Nada más.
-- *Publicar la charla (LG-29)*: `charlaDe(estado)` ya arma el documento `Charla`. Falta el puerto `AlmacenDeCharlas { guardar(charla), leer(codigo) }` y su adaptador de Supabase; con eso el que entra tarde deja de depender de la pestaña del speaker.
+- *Guardar y publicar la charla (LG-29)*: hecho con el puerto `RepositorioDeCharlas`, el adaptador `charlas-supabase` y el `cronista` (`src/core/charlas`), que guarda slides y reels mientras la charla pasa. Contrato de datos, RLS y cuentas: `docs/datos.md`. Hasta el paso 6 de la migración lo alimenta `PanelEnVivo`; después, el orquestador.
 - *reCamera (LG-33)*: otra implementación de `GrabadorDeReels`.
 
 ## 6. Plan de migración

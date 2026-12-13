@@ -18,6 +18,7 @@
 ## Arquitectura (obligatorio leer antes de tocar el motor o el vivo)
 
 - `docs/arquitectura.md`: capas, límites, reglas para agregar features y plan de migración.
+- `docs/datos.md`: tablas, RLS, Storage, cuentas (Supabase Auth) y publicación. Es el contrato entre el estudio y la app del oyente.
 - Lo nuevo de dominio va en `src/core` (contratos Zod, reductor de la sesión, puertos y adaptadores), con test (`pnpm test:unit`). No sumar estado de la charla en refs de componentes.
 
 ## Stack

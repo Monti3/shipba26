@@ -8,6 +8,7 @@ import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible }
 import { ordenDeMotores } from "@/core/dominio/escucha";
 import { Escucha, esMovil, type VistaEscucha } from "@/lib/escucha";
 import { Grabador, reconocimientoDisponible, type ReelVivo } from "@/lib/vivo";
+import { limpiarPortadas, pedirPortada } from "@/lib/portadas";
 import { BandejaReels, type Subida } from "./estudio/BandejaReels";
 import { Cierre } from "./estudio/Cierre";
 import { Atras, Isotipo, seg, type Conexion } from "./estudio/comun";
@@ -379,6 +380,8 @@ export function PanelEnVivo(p: Props) {
       if (faseRef.current === "vivo") setAviso(r);
       else setCortandoUltimo(false);
       log(`Reel cortado: «${r.titulo}» (${Math.round(r.duracionMs / 1000)} s)`);
+      // Portada con IA en segundo plano: no frena la subida; si falla, queda el cuadro.
+      void pedirPortada(r, { codigo: emisor.current?.codigo });
       // Al público: se sube el video y se avisa. Si falla, el reel queda solo acá.
       const em = emisor.current;
       if (!em) return;
@@ -424,6 +427,7 @@ export function PanelEnVivo(p: Props) {
     reels.forEach((r) => URL.revokeObjectURL(r.url));
     setReels([]);
     setSubidas({});
+    limpiarPortadas();
     setVerTablero(false);
     setUltimaFrase("");
     setDuracion(0);
@@ -573,6 +577,7 @@ export function PanelEnVivo(p: Props) {
           reels={reels}
           subidas={subidas}
           publicoActivo={publicoDisponible}
+          codigo={codigo}
           compacto={compacto}
           alCortar={() => grab.current?.cortar("Corte manual", 2000)}
           alCerrar={() => setBandeja(false)}

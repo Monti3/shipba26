@@ -5,6 +5,7 @@ import { Play, Reel } from "@/design/icons";
 import type { ReelVivo } from "@/lib/vivo";
 import { Cerrar, Descargar, extension, seg, Tecla } from "./comun";
 import { ALTO_FRANJA } from "./pantalla";
+import { AccionPortada, MiniaturaReel } from "./PortadaReel";
 
 export type Subida = "subiendo" | "publicado" | "local";
 
@@ -12,6 +13,8 @@ type Props = {
   reels: ReelVivo[];
   subidas: Record<string, Subida>;
   publicoActivo: boolean;
+  /** Código de la charla: «Rehacer portada» sube la nueva a Storage. */
+  codigo?: string | null;
   /** Celular: hoja que sube desde abajo, en vez de panel bajo la cámara. */
   compacto?: boolean;
   alCortar: () => void;
@@ -19,7 +22,7 @@ type Props = {
 };
 
 /** Bandeja de reels, a demanda: baja debajo de la cámara, sobre el tablero, sin moverlo. */
-export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, alCortar, alCerrar }: Props) {
+export function BandejaReels({ reels, subidas, publicoActivo, codigo, compacto = false, alCortar, alCerrar }: Props) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [cortado, setCortado] = useState(false);
 
@@ -79,7 +82,7 @@ export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, 
                   aria-label={abierto === r.id ? "Cerrar reproductor" : `Reproducir «${r.titulo}»`}
                   className="group relative h-[86px] w-[48px] shrink-0 overflow-hidden rounded-xl bg-black"
                 >
-                  <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" />
+                  <MiniaturaReel id={r.id} url={r.url} />
                   <span className="absolute inset-0 grid place-items-center text-tinta transition-colors group-hover:text-white">
                     <Play size={18} />
                   </span>
@@ -89,6 +92,7 @@ export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, 
                   <p className="dato mt-1.5 text-tinta-3">
                     {seg(r.duracionMs, 0)} · {estadoSubida(subidas[r.id], publicoActivo)}
                   </p>
+                  <AccionPortada reel={r} codigo={codigo} />
                 </div>
                 <a
                   href={r.url}

@@ -67,6 +67,16 @@ export const POLITICAS: Record<string, Politica> = {
       { nombre: "hora", porSesion: 1500, ventanaMs: HORA },
     ],
   },
+  // Portada de un reel: una imagen por idea (más «Rehacer»). Cuerpo chico: solo texto.
+  "/api/portada": {
+    rol: "e",
+    ia: true,
+    maxCuerpo: 8 * KB,
+    limites: (env) => [
+      { nombre: "minuto", porSesion: env.LIVEGUIDE_RL_PORTADA_MIN ?? 6, ventanaMs: MIN },
+      { nombre: "hora", porSesion: env.LIVEGUIDE_RL_PORTADA_HORA ?? 60, ventanaMs: HORA },
+    ],
+  },
   "/api/registro": {
     rol: null,
     ia: false,

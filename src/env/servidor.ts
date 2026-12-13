@@ -27,6 +27,10 @@ const EsquemaServidor = z
     OPENAI_MODEL_ARTISTA: texto.optional(),
     OPENAI_REASONING_EFFORT: texto.optional(),
     OPENAI_REASONING_EFFORT_ARTISTA: texto.optional(),
+    /** Portadas de reels (/api/portada). Por defecto gpt-image-2.6-flare. */
+    OPENAI_IMAGE_MODEL: texto.optional(),
+    /** low | medium | high | auto. Por defecto medium. */
+    OPENAI_IMAGE_QUALITY: z.enum(["low", "medium", "high", "auto"]).optional(),
     ELEVENLABS_API_KEY: texto.optional(),
     ELEVENLABS_STT_MODEL: texto.optional(),
     WHISPER_CMD: texto.optional(),
@@ -45,6 +49,10 @@ const EsquemaServidor = z
     LIVEGUIDE_RL_DECIDIR_MIN: entero(1, 600).optional(),
     LIVEGUIDE_RL_ARTISTA_MIN: entero(1, 120).optional(),
     LIVEGUIDE_RL_ARTISTA_HORA: entero(1, 5000).optional(),
+    /** Portadas: con «1», /api/portada devuelve una imagen de prueba sin llamar a OpenAI. */
+    LIVEGUIDE_PORTADA_SIMULADA: bandera.optional(),
+    LIVEGUIDE_RL_PORTADA_MIN: entero(1, 60).optional(),
+    LIVEGUIDE_RL_PORTADA_HORA: entero(1, 1000).optional(),
   });
 
 export type EnvServidor = z.infer<typeof EsquemaServidor>;

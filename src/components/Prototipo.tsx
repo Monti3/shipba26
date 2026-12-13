@@ -19,6 +19,7 @@ import {
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
+import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
 import { PanelEnVivo } from "./PanelEnVivo";
 
 type Log = { t: number; texto: string; tipo: "info" | "error" };
@@ -383,200 +384,239 @@ export function Prototipo() {
   const actual = lienzo.actual ? lienzo.slides[lienzo.actual] : null;
 
   /* ---------------- UI ---------------- */
+  // Dos zonas que no se pisan: el escenario (tablero + estudio) y, a la derecha, la mesa
+  // de pruebas en un cajón que empuja al escenario. H o «Herramientas» lo abren y cierran.
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-[var(--lg-tinta)] text-[var(--lg-papel)]">
-      <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
+    <div className="flex h-dvh w-full overflow-hidden bg-[var(--lg-tinta)] text-[var(--lg-papel)]">
+      <main className="@container relative min-w-0 flex-1 overflow-hidden">
+        <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
-      <div className={`absolute ${vivo ? "top-16 right-[340px] bottom-24 left-0" : "inset-0"}`}>
-      <ReactFlowProvider>
-        <Lienzo
-          estado={lienzo}
+        {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
+        {vivo && <style>{".lg-escenario .react-flow__minimap{display:none}"}</style>}
+        <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? { top: ALTO_FILA, bottom: ALTO_FRANJA } : { top: 0, bottom: 0 }}>
+          <ReactFlowProvider>
+            <Lienzo
+              estado={lienzo}
+              paleta={brief.paleta}
+              parciales={parciales}
+              seguir={seguir}
+              interactiva={interactiva}
+              fuenteLista={fuenteLista}
+              verTodo={verTodo}
+              alElegir={(id) => {
+                setInteractiva(id);
+                setSeguir(false);
+              }}
+              alSoltar={() => setInteractiva(null)}
+            />
+          </ReactFlowProvider>
+        </div>
+
+        <PanelEnVivo
+          director={director}
+          registrarCorte={registrarCorte}
+          alIniciar={reiniciar}
+          alCambiarVivo={setVivo}
+          alHerramientas={() => setPaneles((v) => !v)}
+          mesaAbierta={paneles}
+          modo={modo}
+          contexto={brief.contexto}
+          alCambiarContexto={(contexto) => setBrief((b) => ({ ...b, contexto }))}
+          latenciaMs={ultima?.ms ?? null}
+          slides={lienzo.orden.length}
+          lienzo={lienzo}
           paleta={brief.paleta}
-          parciales={parciales}
-          seguir={seguir}
-          interactiva={interactiva}
-          fuenteLista={fuenteLista}
-          verTodo={verTodo}
-          alElegir={(id) => {
-            setInteractiva(id);
-            setSeguir(false);
-          }}
-          alSoltar={() => setInteractiva(null)}
+          log={log}
         />
-      </ReactFlowProvider>
-      </div>
 
-      <PanelEnVivo
-        director={director}
-        registrarCorte={registrarCorte}
-        alIniciar={reiniciar}
-        alCambiarVivo={setVivo}
-        alHerramientas={() => setPaneles((v) => !v)}
-        latenciaMs={ultima?.ms ?? null}
-        slides={lienzo.orden.length}
-        lienzo={lienzo}
-        paleta={brief.paleta}
-        log={log}
-      />
-
-      {/* Barra superior */}
-      {paneles && (
-      <header className={`absolute inset-x-4 ${vivo ? "top-20 right-[356px]" : "top-4"} z-50 flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[var(--lg-grafito)]/90 px-4 py-3 text-sm shadow-2xl backdrop-blur`}>
-        <span className="mr-2 text-lg font-semibold tracking-tight">
-          Live<span className="text-[var(--lg-violeta)]">Guide</span>
-          <span className="ml-2 text-xs font-normal text-white/40">motor de slides · prototipo · H oculta paneles</span>
-        </span>
-
-        <label className="boton">
-          Audio
-          <input type="file" accept="audio/*" className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
-        </label>
-        <select className="campo" value={motor} onChange={(e) => setMotor(e.target.value as Motor)}>
-          <option value="whisper-local">Whisper local</option>
-          <option value="elevenlabs">ElevenLabs</option>
-          <option value="openai">Whisper (API OpenAI)</option>
-        </select>
-        <button className="boton" disabled={!archivoAudio || transcribiendo} onClick={transcribir}>
-          {transcribiendo ? "Transcribiendo…" : "Transcribir"}
-        </button>
-        <label className="boton">
-          Cargar JSON
-          <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => alElegirJson(e.target.files?.[0])} />
-        </label>
-        <button className="boton" onClick={usarDemo}>Demo</button>
-        {segmentos && (
-          <button className="boton" onClick={descargarTranscripcion} title="Guardar la transcripción para no volver a pagarla">
-            ↓ JSON
-          </button>
-        )}
-
-        <span className="mx-1 h-6 w-px bg-white/15" />
-
-        <button className="boton-primario" disabled={!segmentos} onClick={alternarPlay}>
-          {reproduciendo ? "Pausa" : "▶ Reproducir"}
-        </button>
-        <button className="boton" disabled={!segmentos} onClick={reiniciar}>Reiniciar</button>
-        <select
-          className="campo"
-          value={velocidad}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            setVelocidad(v);
-            reproductorRef.current?.setVelocidad(v);
-          }}
-        >
-          {[1, 1.25, 1.5, 2].map((v) => (
-            <option key={v} value={v}>{v}×</option>
-          ))}
-        </select>
-
-        <span className="mx-1 h-6 w-px bg-white/15" />
-
-        <select className="campo" value={modo} onChange={(e) => setModo(e.target.value as Modo)}>
-          <option value="ia">IA (GPT)</option>
-          <option value="simulado">Simulado (sin IA)</option>
-        </select>
-        <button className="boton" onClick={() => setVerBrief((v) => !v)}>Brief</button>
-
-        <span className="ml-auto flex items-center gap-2">
-          <button className={seguir ? "boton-primario" : "boton"} onClick={() => { setSeguir(true); setInteractiva(null); }}>
-            {seguir ? "Siguiendo al speaker" : "Seguir al speaker"}
-          </button>
-          <button className="boton" onClick={() => { setSeguir(false); setVerTodo((n) => n + 1); }}>Ver todo</button>
-        </span>
-
-        {segmentos && (
-          <div className="mt-1 h-1 w-full overflow-hidden rounded bg-white/10">
-            <div className="h-full bg-[var(--lg-violeta)]" style={{ width: `${duracion ? (100 * tMs) / duracion : 0}%` }} />
+        {/* Subtítulos del audio de prueba (en vivo los muestra el estudio). */}
+        {subtitulo && !vivo && (
+          <div className="pointer-events-none absolute bottom-6 left-1/2 z-10 max-w-[64%] -translate-x-1/2 rounded-2xl bg-noche/80 px-5 py-3 text-center text-xl leading-snug backdrop-blur">
+            {subtitulo}
           </div>
         )}
-      </header>
-      )}
+      </main>
 
-      {/* Brief del speaker (LG-41) */}
-      {paneles && verBrief && (
-        <aside className="absolute right-4 top-28 z-20 w-[360px] space-y-3 rounded-2xl border border-white/10 bg-[var(--lg-grafito)]/95 p-4 text-sm shadow-2xl backdrop-blur">
-          <h2 className="text-base font-semibold">Brief del speaker</h2>
-          <p className="text-white/50">Se carga antes de la charla y orienta a la IA.</p>
-          <label className="block space-y-1">
-            <span className="text-white/70">Contexto</span>
-            <textarea
-              className="campo h-28 w-full"
-              value={brief.contexto}
-              placeholder="De qué trata la charla y para quién es"
-              onChange={(e) => setBrief({ ...brief, contexto: e.target.value })}
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-white/70">Glosario (separado por comas)</span>
-            <input
-              className="campo w-full"
-              defaultValue={brief.glosario.join(", ")}
-              placeholder="LiveGuide, Supabase, bypass coronario"
-              onBlur={(e) => setBrief({ ...brief, glosario: glosarioDesdeTexto(e.target.value) })}
-            />
-          </label>
-          <div className="grid grid-cols-4 gap-2">
-            {(["fondo", "texto", "acento", "acento2"] as const).map((k) => (
-              <label key={k} className="space-y-1 text-center text-xs text-white/60">
-                <input
-                  type="color"
-                  className="h-9 w-full cursor-pointer rounded border border-white/10 bg-transparent"
-                  value={brief.paleta[k]}
-                  onChange={(e) => setBrief({ ...brief, paleta: { ...brief.paleta, [k]: e.target.value } })}
-                />
-                {k}
-              </label>
-            ))}
-          </div>
-          <button className="boton" onClick={() => setBrief(BRIEF_POR_DEFECTO)}>Volver a LiveGuide</button>
-        </aside>
-      )}
+      {/* Mesa de pruebas del motor (Juan): cajón lateral, nunca encima de la experiencia. */}
+      <aside
+        aria-label="Mesa de pruebas del motor"
+        inert={!paneles}
+        className={`relative z-[70] h-full shrink-0 overflow-hidden bg-noche-2 transition-[width] duration-300 ease-salida ${paneles ? "w-[400px] border-l border-linea" : "w-0"}`}
+      >
+        <div className="flex h-full w-[400px] flex-col text-sm">
+          <header className="flex h-16 shrink-0 items-center gap-3 border-b border-linea pr-3 pl-5">
+            <div className="min-w-0">
+              <p className="text-[15px] font-medium">Mesa de pruebas</p>
+              <p className="dato text-tinta-3">Motor de slides · prototipo</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPaneles(false)}
+              aria-label="Cerrar la mesa de pruebas (H)"
+              className="ml-auto flex items-center gap-2 rounded-full py-2 pr-2 pl-3 text-tinta-2 transition-colors hover:bg-white/5 hover:text-tinta"
+            >
+              <kbd className="grid h-5 min-w-5 place-items-center rounded-md border border-white/15 px-1 font-mono text-[10px] text-tinta-3">H</kbd>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden>
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </header>
 
-      {/* Métricas y registro */}
-      {paneles && (
-      <div className="pointer-events-none absolute bottom-4 left-4 z-50 w-[380px] space-y-2 text-xs">
-        <div className="pointer-events-auto rounded-xl border border-white/10 bg-[var(--lg-grafito)]/90 p-3 backdrop-blur">
-          <div className="mb-1 flex justify-between text-white/60">
-            <span>{fuente || "Sin transcripción"} · {modo === "ia" ? "IA" : "simulado"}</span>
-            <span>{(tMs / 1000).toFixed(1)} / {(duracion / 1000).toFixed(0)} s</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <Dato etiqueta="director" valor={ultima ? `${(ultima.ms / 1000).toFixed(1)} s` : "—"} />
-            <Dato etiqueta="promedio" valor={promedio ? `${(promedio / 1000).toFixed(1)} s` : "—"} />
-            <Dato etiqueta="slides" valor={String(lienzo.orden.length)} />
-          </div>
-          {ultima && (
-            <div className="mt-2 text-white/70">
-              Última lectura: <b className="text-[var(--lg-lavanda)]">{ultima.lectura.accion}</b> · {ultima.lectura.tipo} · confianza{" "}
-              {ultima.lectura.confianza.toFixed(2)}
-              {actual && (
-                <>
-                  {" "}· racha {actual.racha}/{VENTANAS_SEGUIDAS}
-                  {ultima.lectura.visual_rico && ultima.lectura.confianza < CONFIANZA_MINIMA && " (confianza baja)"}
-                </>
+          <div className="flex min-h-0 flex-1 flex-col divide-y divide-linea overflow-y-auto">
+            <Seccion titulo="Fuente">
+              <div className="flex flex-wrap gap-2">
+                <button className="boton-primario" onClick={usarDemo}>Charla demo</button>
+                <label className="boton">
+                  Audio
+                  <input type="file" accept="audio/*" className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
+                </label>
+                <label className="boton">
+                  Cargar JSON
+                  <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => alElegirJson(e.target.files?.[0])} />
+                </label>
+                {segmentos && (
+                  <button className="boton" onClick={descargarTranscripcion} title="Guardar la transcripción para no volver a pagarla">
+                    ↓ JSON
+                  </button>
+                )}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <select className="campo min-w-0 flex-1" value={motor} onChange={(e) => setMotor(e.target.value as Motor)}>
+                  <option value="whisper-local">Whisper local</option>
+                  <option value="elevenlabs">ElevenLabs</option>
+                  <option value="openai">Whisper (API OpenAI)</option>
+                </select>
+                <button className="boton" disabled={!archivoAudio || transcribiendo} onClick={transcribir}>
+                  {transcribiendo ? "Transcribiendo…" : "Transcribir"}
+                </button>
+              </div>
+            </Seccion>
+
+            <Seccion titulo="Reproducción" extra={`${(tMs / 1000).toFixed(1)} / ${(duracion / 1000).toFixed(0)} s`}>
+              <div className="flex flex-wrap gap-2">
+                <button className="boton-primario" disabled={!segmentos} onClick={alternarPlay}>
+                  {reproduciendo ? "Pausa" : "▶ Reproducir"}
+                </button>
+                <button className="boton" disabled={!segmentos} onClick={reiniciar}>Reiniciar</button>
+                <select
+                  className="campo"
+                  value={velocidad}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setVelocidad(v);
+                    reproductorRef.current?.setVelocidad(v);
+                  }}
+                >
+                  {[1, 1.25, 1.5, 2].map((v) => (
+                    <option key={v} value={v}>{v}×</option>
+                  ))}
+                </select>
+              </div>
+              <div className="mt-3 h-1 w-full overflow-hidden rounded bg-white/10">
+                <div className="h-full bg-lima" style={{ width: `${duracion ? (100 * tMs) / duracion : 0}%` }} />
+              </div>
+              <p className="mt-2 truncate text-white/50">{fuente || "Sin transcripción"}</p>
+            </Seccion>
+
+            <Seccion titulo="Motor">
+              <div className="flex flex-wrap gap-2">
+                <select className="campo" value={modo} onChange={(e) => setModo(e.target.value as Modo)}>
+                  <option value="ia">IA (GPT)</option>
+                  <option value="simulado">Simulado (sin IA)</option>
+                </select>
+                <button className={verBrief ? "boton-primario" : "boton"} onClick={() => setVerBrief((v) => !v)}>Brief</button>
+                <button className={seguir ? "boton-primario" : "boton"} onClick={() => { setSeguir(true); setInteractiva(null); }}>
+                  {seguir ? "Siguiendo" : "Seguir al speaker"}
+                </button>
+                <button className="boton" onClick={() => { setSeguir(false); setVerTodo((n) => n + 1); }}>Ver todo</button>
+              </div>
+
+              {/* Brief del speaker (LG-41) */}
+              {verBrief && (
+                <div className="mt-4 space-y-3">
+                  <p className="text-white/50">Se carga antes de la charla y orienta a la IA.</p>
+                  <label className="block space-y-1">
+                    <span className="text-white/70">Contexto</span>
+                    <textarea
+                      className="campo h-24 w-full rounded-2xl"
+                      value={brief.contexto}
+                      placeholder="De qué trata la charla y para quién es"
+                      onChange={(e) => setBrief({ ...brief, contexto: e.target.value })}
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-white/70">Glosario (separado por comas)</span>
+                    <input
+                      className="campo w-full"
+                      defaultValue={brief.glosario.join(", ")}
+                      placeholder="LiveGuide, Supabase, bypass coronario"
+                      onBlur={(e) => setBrief({ ...brief, glosario: glosarioDesdeTexto(e.target.value) })}
+                    />
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {(["fondo", "texto", "acento", "acento2"] as const).map((k) => (
+                      <label key={k} className="space-y-1 text-center text-xs text-white/60">
+                        <input
+                          type="color"
+                          className="h-9 w-full cursor-pointer rounded border border-white/10 bg-transparent"
+                          value={brief.paleta[k]}
+                          onChange={(e) => setBrief({ ...brief, paleta: { ...brief.paleta, [k]: e.target.value } })}
+                        />
+                        {k}
+                      </label>
+                    ))}
+                  </div>
+                  <button className="boton" onClick={() => setBrief(BRIEF_POR_DEFECTO)}>Volver a LiveGuide</button>
+                </div>
               )}
-            </div>
-          )}
-        </div>
-        <div className="pointer-events-auto max-h-40 overflow-y-auto rounded-xl border border-white/10 bg-[var(--lg-grafito)]/90 p-3 font-mono backdrop-blur">
-          {logs.length === 0 && <div className="text-white/40">Cargá un audio y su transcripción, o tocá «Demo».</div>}
-          {logs.slice(-12).map((l) => (
-            <div key={l.t + l.texto} className={l.tipo === "error" ? "text-red-300" : "text-white/70"}>
-              {l.texto}
-            </div>
-          ))}
-        </div>
-      </div>
-      )}
+            </Seccion>
 
-      {/* Subtítulos */}
-      {subtitulo && (
-        <div className="pointer-events-none absolute bottom-6 left-1/2 z-10 max-w-[56vw] -translate-x-1/2 rounded-xl bg-black/70 px-5 py-3 text-center text-xl leading-snug backdrop-blur">
-          {subtitulo}
+            <Seccion titulo="Métricas">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <Dato etiqueta="director" valor={ultima ? `${(ultima.ms / 1000).toFixed(1)} s` : "—"} />
+                <Dato etiqueta="promedio" valor={promedio ? `${(promedio / 1000).toFixed(1)} s` : "—"} />
+                <Dato etiqueta="slides" valor={String(lienzo.orden.length)} />
+              </div>
+              {ultima && (
+                <p className="mt-2 text-xs text-white/70">
+                  Última lectura: <b className="text-[var(--lg-lavanda)]">{ultima.lectura.accion}</b> · {ultima.lectura.tipo} · confianza{" "}
+                  {ultima.lectura.confianza.toFixed(2)}
+                  {actual && (
+                    <>
+                      {" "}· racha {actual.racha}/{VENTANAS_SEGUIDAS}
+                      {ultima.lectura.visual_rico && ultima.lectura.confianza < CONFIANZA_MINIMA && " (confianza baja)"}
+                    </>
+                  )}
+                </p>
+              )}
+            </Seccion>
+
+            <Seccion titulo="Registro" crece>
+              <div className="min-h-0 flex-1 overflow-y-auto font-mono text-xs leading-relaxed">
+                {logs.length === 0 && <div className="text-white/40">Tocá «Charla demo» o cargá un audio y su transcripción.</div>}
+                {logs.slice(-40).map((l) => (
+                  <div key={l.t + l.texto} className={l.tipo === "error" ? "text-red-300" : "text-white/70"}>
+                    {l.texto}
+                  </div>
+                ))}
+              </div>
+            </Seccion>
+          </div>
         </div>
-      )}
+      </aside>
     </div>
+  );
+}
+
+function Seccion({ titulo, extra, crece = false, children }: { titulo: string; extra?: string; crece?: boolean; children: React.ReactNode }) {
+  return (
+    <section className={`px-5 py-4 ${crece ? "flex min-h-[180px] flex-1 flex-col" : ""}`}>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h3 className="dato text-tinta-3">{titulo}</h3>
+        {extra && <span className="dato text-tinta-3">{extra}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
 

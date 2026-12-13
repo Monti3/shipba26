@@ -122,7 +122,7 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
     const video = videoRef.current!;
     const canvas = canvasRef.current!;
     const tracker = new HandTracker();
-    const cropWindow = new CropWindow();
+    let cropWindow = new CropWindow();
     const detector = new GestureDetector((event) => latest.current.onGesture?.(event));
     let cancelled = false;
     let raf = 0;
@@ -152,7 +152,8 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
       });
       if (cancelled) return cleanup();
       // More pixels are what makes the fingers readable from afar, but not at a low frame rate.
-      await stream
+      // Not awaited: some cameras never answer, and the size is followed frame by frame.
+      stream
         .getVideoTracks()[0]
         .applyConstraints({
           width: { exact: 1920 },
@@ -160,7 +161,6 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
           frameRate: { min: 24, ideal: 30 },
         })
         .catch(() => {});
-      if (cancelled) return cleanup();
       setActiveId(stream.getVideoTracks()[0].getSettings().deviceId ?? "");
       video.srcObject = stream;
       await video.play();
@@ -170,15 +170,22 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
       const created = await createLandmarker();
       if (cancelled) return created.landmarker.close();
       landmarker = created.landmarker;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const { videoWidth: w, videoHeight: h } = video;
-      const aspect = w / h;
       const input = document.createElement("canvas");
-      input.width = Math.min(w, 960);
-      input.height = Math.round(input.width / aspect);
       const inputCtx = input.getContext("2d")!;
-      inputCtx.imageSmoothingQuality = "high";
+
+      // The size can change at any time: phones rotate and cameras switch resolution.
+      let size = "";
+      const fitTo = (w: number, h: number) => {
+        if (size === `${w}x${h}`) return;
+        size = `${w}x${h}`;
+        canvas.width = w;
+        canvas.height = h;
+        const scale = Math.min(1, 960 / Math.max(w, h));
+        input.width = Math.round(w * scale);
+        input.height = Math.round(h * scale);
+        inputCtx.imageSmoothingQuality = "high";
+        cropWindow = new CropWindow();
+      };
 
       let lastFrame = -1;
       let frames = 0;
@@ -190,6 +197,11 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
         // Skip repaints without a new camera frame, so FPS counts real detections.
         if (video.currentTime === lastFrame) return;
         lastFrame = video.currentTime;
+
+        const { videoWidth: w, videoHeight: h } = video;
+        if (!w || !h) return;
+        fitTo(w, h);
+        const aspect = w / h;
 
         const t = performance.now();
         const crop = cropWindow.current;
@@ -227,7 +239,7 @@ export function HandCamera({ onGesture, smooth = true }: Props) {
           const fps = (frames * 1000) / (t - windowStart);
           setStatus(
             `${fps.toFixed(0)} FPS · ${(inferenceMs / frames).toFixed(1)} ms por cuadro · ` +
-              `${created.delegate} · manos: ${hands.length} · zoom x${(1 / crop.size).toFixed(1)} · ${w}x${h}`,
+              `${created.delegate} · manos: ${hands.length} · zoom x${(1 / crop.size).toFixed(1)} · ${size}`,
           );
           frames = inferenceMs = 0;
           windowStart = t;

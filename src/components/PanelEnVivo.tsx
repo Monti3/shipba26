@@ -12,6 +12,8 @@ import { Atras, Isotipo, seg, type Conexion } from "./estudio/comun";
 import { Escenario } from "./estudio/Escenario";
 import { Preparacion, type Permiso } from "./estudio/Preparacion";
 import { PanelPublico } from "./PanelPublico";
+import { CarrilRapido } from "./rapido";
+import { ALTO_FILA, ALTO_FRANJA } from "./estudio/Escenario";
 
 type Props = {
   director: Director;
@@ -70,6 +72,10 @@ export function PanelEnVivo(p: Props) {
   const [oido, setOido] = useState(false);
   const [parcial, setParcial] = useState("");
   const [ultimaFrase, setUltimaFrase] = useState("");
+  /** Carril rápido: toda la charla confirmada, cuándo llegó el último texto y su latencia. */
+  const [charla, setCharla] = useState("");
+  const [marca, setMarca] = useState(0);
+  const [rapidoMs, setRapidoMs] = useState<number | null>(null);
   const [reels, setReels] = useState<ReelVivo[]>([]);
   const [subidas, setSubidas] = useState<Record<string, Subida>>({});
   const [aviso, setAviso] = useState<ReelVivo | null>(null);
@@ -267,13 +273,18 @@ export function PanelEnVivo(p: Props) {
     ultimaFraseRef.current = "";
     setUltimaFrase("");
     setParcial("");
+    setCharla("");
+    setRapidoMs(null);
     const s = new Subtitulador(`vivo-${Date.now()}`, {
       alParcial: (t) => {
         setParcial(t);
+        setMarca(performance.now());
         emisor.current?.subtitulo({ parcial: t, final: ultimaFraseRef.current });
       },
       alFinal: (sg) => {
         setUltimaFrase(sg.text);
+        setCharla((c) => (c ? `${c} ${sg.text}` : sg.text));
+        setMarca(performance.now());
         ultimaFraseRef.current = sg.text;
         emisor.current?.subtitulo({ parcial: "", final: sg.text });
         grab.current?.anotar(sg.text);
@@ -423,15 +434,30 @@ export function PanelEnVivo(p: Props) {
     );
   }
 
+  // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó,
+  // se corre a la banda libre de arriba (entre la marca y la slide, a la izquierda de la
+  // cámara): sigue vivo pero nunca pisa la slide del motor.
+  const escena = p.slides === 0;
   return (
     <>
+      <div
+        className="pointer-events-none absolute z-[15] transition-[top,left,right,bottom] duration-500 ease-salida"
+        style={
+          escena
+            ? { left: 0, right: 0, top: ALTO_FILA, bottom: ALTO_FRANJA }
+            : { left: 20, right: 270, top: 70, bottom: `calc(100% - ${ALTO_FILA - 6}px)` }
+        }
+      >
+        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} alMedir={setRapidoMs} />
+      </div>
       <Escenario
         video={adjuntar}
         segundos={segundos}
         parcial={parcial}
         ultimaFrase={ultimaFrase}
         slides={p.slides}
-        carrilRapido={p.latenciaMs ? seg(p.latenciaMs, 2) : "—"}
+        hablando={Boolean(charla || parcial)}
+        carrilRapido={rapidoMs != null ? `${Math.round(rapidoMs)} ms` : "—"}
         carrilRico={carril.texto}
         ricoActivo={carril.activo}
         reels={reels.length}

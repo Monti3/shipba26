@@ -88,7 +88,7 @@ export function Preparacion({ video, ...p }: Props) {
 
         {/* Lista de salida */}
         <section aria-label="Lista para salir en vivo" className="flex min-w-0 flex-col">
-          <h1 className="text-[clamp(36px,3.4vw,48px)] leading-[0.98] font-extralight tracking-[-0.04em]">Antes de salir en vivo</h1>
+          <h1 className="text-[clamp(32px,3vw,44px)] leading-[0.98] xl:text-[34px] xl:whitespace-nowrap font-extralight tracking-[-0.04em]">Antes de salir en vivo</h1>
           <p className="mt-3 max-w-[44ch] text-[16px] leading-relaxed text-tinta-2">
             Hablá como siempre. El tablero se arma con tus ideas y cada idea que cerrás se corta como reel.
           </p>

@@ -15,6 +15,8 @@ type Props = {
   parcial: string;
   ultimaFrase: string;
   slides: number;
+  /** Ya hay voz: el carril rápido empieza a dibujar y la invitación sobra. */
+  hablando: boolean;
   carrilRapido: string;
   carrilRico: string;
   ricoActivo: boolean;
@@ -146,7 +148,7 @@ export function Escenario({ video, ...p }: Props) {
         )}
       </div>
 
-      {p.slides === 0 && (
+      {p.slides === 0 && !p.hablando && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 grid place-items-center px-10 text-center" style={{ bottom: ALTO_FRANJA }}>
           <div>
             <p className="text-[clamp(32px,3.4vw,52px)] leading-tight font-extralight tracking-[-0.035em]">Empezá a hablar.</p>

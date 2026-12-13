@@ -37,15 +37,12 @@ describe("boceto inmediato", () => {
     expect(htmlBase(slide({ puntos: undefined }))).not.toContain('class="bz"');
   });
 
-  it("V1 conserva el boceto de siempre; V2 (Mateo) alterna mecanismo con capas y relato con momentos", () => {
-    const largo = "Una etiqueta bastante larga que supera los cincuenta y dos caracteres sin duda";
-    const v1 = boceto({ tipo: "mecanismo", puntos: [largo, "b"], dato: null, id: "s2" });
-    const v2 = boceto({ tipo: "mecanismo", puntos: [largo, "b"], dato: null, id: "s2" }, true);
-    expect(v1).not.toBe(v2);
-    expect(boceto({ tipo: "mecanismo", puntos: ["a"], dato: null, id: "s2" })).toBe(boceto({ tipo: "mecanismo", puntos: ["a"], dato: null, id: "s3" }));
-    expect(v1).toContain("…");
-    expect(v2).toContain("cincuenta y dos");
-    expect(boceto({ tipo: "historia", puntos: ["a", "b"], dato: null })).not.toBe(boceto({ tipo: "historia", puntos: ["a", "b"], dato: null }, true));
-    expect(htmlBase(slide({ idea: "x".repeat(180) }))).not.toBe(htmlBase(slide({ idea: "x".repeat(180) }), true));
+  it("varía el dibujo por slide, con claves estables para el morph en vivo", () => {
+    const formas = new Set(["s1", "s2", "s3", "s4", "s5", "s6"].map((id) => boceto({ tipo: "concepto", puntos: ["a", "b"], dato: null, id }).match(/data-forma="(\w+)"/)![1]));
+    expect(formas.size).toBeGreaterThan(1);
+    expect(formas.has("concepto")).toBe(false);
+    const b = boceto({ tipo: "proceso", puntos: ["a", "b", "c"], dato: null, id: "s2" });
+    expect(b).toMatch(/data-k="k0"/);
+    expect(boceto({ tipo: "proceso", puntos: ["a"], dato: null, id: "s2" })).toBe(boceto({ tipo: "proceso", puntos: ["a"], dato: null, id: "s2" }));
   });
 });

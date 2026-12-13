@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Aura } from "@/design/aura/Aura";
-import { COLOR_CLARO, COLOR_LIMA, COLOR_OSCURO, geometriaQr, medidasIsotipo, origenLocal, urlCharla, urlCorta } from "@/lib/qr/qr";
+import { Ambiente } from "@/design/aura/Ambiente";
+import { COLOR_CLARO, COLOR_NUCLEO, COLOR_OSCURO, geometriaQr, medidasIsotipo, origenLocal, urlCharla, urlCorta } from "@/lib/qr/qr";
 import estilos from "./QrCharla.module.css";
 
 /**
@@ -73,7 +73,7 @@ function DibujoQr({ url, isotipo, rotulo }: { url: string; isotipo: boolean; rot
         <>
           <circle cx={m.cx} cy={m.cy} r={m.disco} fill={COLOR_OSCURO} />
           <circle cx={m.cx} cy={m.cy} r={m.anillo} fill="none" stroke={COLOR_CLARO} strokeWidth={m.trazo} strokeDasharray={`${paso * 0.45} ${paso * 0.55}`} />
-          <circle cx={m.cx} cy={m.cy} r={m.nucleo} fill={COLOR_LIMA} />
+          <circle cx={m.cx} cy={m.cy} r={m.nucleo} fill={COLOR_NUCLEO} />
         </>
       )}
     </svg>
@@ -84,7 +84,7 @@ function Isotipo() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden>
       <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 2.6" />
-      <circle cx="12" cy="12" r="4" fill="var(--color-lima)" />
+      <circle cx="12" cy="12" r="4" fill="currentColor" />
     </svg>
   );
 }
@@ -112,9 +112,9 @@ export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true
   if (variante === "proyector") {
     return (
       <section className={`${estilos.proyector} ${className}`} aria-label="Entrar a la charla desde el celular">
+        {aura && <Ambiente seed={0.7} velo={0.12} />}
         <div className={estilos.escena}>
           <div className={estilos.ladoQr}>
-            {aura && <Aura palette="acido" seed={0.7} depth={0.35} speed={0.6} className={estilos.aura} />}
             {placa}
           </div>
           <div className={estilos.texto}>

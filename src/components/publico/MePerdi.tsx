@@ -105,7 +105,7 @@ export function MePerdi({ momentos, sub, alCerrar }: Props) {
 
         <div className="absolute inset-x-0 top-0 px-5 pt-[max(env(safe-area-inset-top),16px)]">
           <div className="h-1 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full origin-left rounded-full bg-lima transition-transform duration-300 ease-linear" style={{ transform: `scaleX(${avance})` }} />
+            <div className="h-full origin-left rounded-full bg-tinta transition-transform duration-300 ease-linear" style={{ transform: `scaleX(${avance})` }} />
           </div>
           <div className="mt-3 flex items-center justify-between">
             <p className="dato text-tinta-2">
@@ -116,7 +116,7 @@ export function MePerdi({ momentos, sub, alCerrar }: Props) {
               type="button"
               onClick={() => setVelocidad((v) => (v === 1 ? RAPIDO : 1))}
               aria-label={`Velocidad ${velocidad}x, cambiar`}
-              className="dato -my-2 grid h-11 min-w-14 place-items-center rounded-full border border-white/20 bg-noche/60 px-3 text-tinta"
+              className="dato glass-oscuro -my-2 grid h-11 min-w-14 place-items-center rounded-full px-3 text-tinta"
             >
               {velocidad === 1 ? "1x" : "1,5x"}
             </button>
@@ -130,7 +130,7 @@ export function MePerdi({ momentos, sub, alCerrar }: Props) {
             <div className="text-center">
               <p className="text-[24px] font-medium">{falla ? "No se pudo cargar el video." : "Ya estás al día."}</p>
               {!falla && (
-                <button type="button" onClick={repetir} className="mt-3 h-11 rounded-full border border-white/25 bg-noche/60 px-5 text-tinta">
+                <button type="button" onClick={repetir} className="boton-cristal mt-3">
                   Verlo otra vez
                 </button>
               )}
@@ -155,11 +155,11 @@ export function MePerdi({ momentos, sub, alCerrar }: Props) {
         </div>
         <div className="mt-4 flex gap-3">
           {anterior && (
-            <button type="button" onClick={() => ir(anterior.id)} className="h-14 shrink-0 rounded-full border border-linea px-5 text-tinta-2">
+            <button type="button" onClick={() => ir(anterior.id)} className="boton boton-g shrink-0 px-5 text-[15px]">
               Idea anterior
             </button>
           )}
-          <button type="button" onClick={alCerrar} className="h-14 flex-1 rounded-full bg-lima px-5 text-[17px] font-medium text-noche">
+          <button type="button" onClick={alCerrar} className="boton-primario boton-g flex-1 px-5">
             Volver al vivo
           </button>
         </div>

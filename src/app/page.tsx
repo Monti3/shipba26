@@ -6,6 +6,7 @@ import { Escenario } from "@/components/home/Escenario";
 import { Lamina } from "@/components/home/Lamina";
 import { Marca } from "@/components/home/Marca";
 import { Nav } from "@/components/home/Nav";
+import { Ambiente } from "@/design/aura/Ambiente";
 import { Flecha, Microfono } from "@/design/icons";
 
 /**
@@ -66,19 +67,17 @@ export default function Inicio() {
       <Nav />
 
       <main>
-        {/* ---- Hero: el escenario es el producto andando; el título y la acción lo acompañan ---- */}
-        <section aria-labelledby="t-hero" className="border-b border-linea">
-          <div className={COLUMNA}>
+        {/* ---- Hero: el aura viva detrás, y encima el escenario con el producto andando ---- */}
+        <section aria-labelledby="t-hero" className="relative border-b border-linea pt-[calc(max(env(safe-area-inset-top),12px)+56px)]">
+          <Ambiente fundir seed={0.9} velo={0.15} className="!bottom-auto h-[min(100%,920px)]" />
+          <div className={`${COLUMNA} relative`}>
             {/* En PC el ancho sale del alto de la ventana: título, escenario y subtítulo entran en la primera pantalla. */}
-            <div className="mx-auto w-full md:w-[min(100%,max(620px,calc((100dvh-15.75rem)*16/9)))]">
+            <div className="mx-auto w-full md:w-[min(100%,max(620px,calc((100dvh-16.75rem)*16/9)))]">
               <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4 pt-5 pb-4 md:pt-7 md:pb-5">
                 <h1 id="t-hero" className="text-[clamp(28px,3.1vw,46px)] leading-[1.04] font-extralight tracking-[-0.04em] text-balance">
-                  La presentación se arma a la velocidad de tu voz.
+                  La presentación se arma a la <span className="enfasis">velocidad de tu voz</span>.
                 </h1>
-                <Link
-                  href="/vivo"
-                  className="flex h-12 shrink-0 items-center gap-2.5 rounded-2xl bg-lima pr-5 pl-4 text-[16px] font-medium text-noche transition-transform hover:scale-[1.02] active:scale-[0.99] max-md:hidden"
-                >
+                <Link href="/vivo" className="boton-primario h-12 shrink-0 pr-6 pl-5 text-[16px] max-md:hidden">
                   <Microfono size={19} />
                   Dar una charla
                 </Link>
@@ -87,14 +86,11 @@ export default function Inicio() {
             </div>
           </div>
 
-          <div className={`${COLUMNA} flex flex-col gap-x-12 gap-y-5 pt-7 pb-9 md:flex-row md:items-end md:justify-between md:pt-10 md:pb-11`}>
+          <div className={`${COLUMNA} relative flex flex-col gap-x-12 gap-y-5 pt-7 pb-9 md:flex-row md:items-end md:justify-between md:pt-10 md:pb-11`}>
             <p className="max-w-[620px] text-[17px] leading-[1.55] text-tinta-2">
               Lo que explicás aparece en pantalla mientras lo explicás. LiveGuide entiende la idea, no las palabras, y la escribe como una slide que se toca: en el proyector y en el celular de cada uno.
             </p>
-            <Link
-              href="/vivo"
-              className="flex h-14 items-center justify-center gap-2.5 rounded-2xl bg-lima pr-6 pl-5 text-[17px] font-medium text-noche active:scale-[0.99] md:hidden"
-            >
+            <Link href="/vivo" className="boton-primario boton-g md:hidden">
               <Microfono size={20} />
               Dar una charla
             </Link>
@@ -162,10 +158,7 @@ export default function Inicio() {
               <p className="mt-6 max-w-[460px] text-[17px] leading-[1.55] text-tinta-2">
                 No armás slides antes ni las pasás durante. Tampoco editás después: lo que dijiste ya quedó dibujado y cortado.
               </p>
-              <Link
-                href="/vivo"
-                className="mt-8 flex h-14 items-center gap-2.5 rounded-2xl bg-lima pr-6 pl-5 text-[17px] font-medium text-noche transition-transform hover:scale-[1.02] active:scale-[0.99]"
-              >
+              <Link href="/vivo" className="boton-primario boton-g mt-8">
                 <Microfono size={20} />
                 Dar una charla
               </Link>

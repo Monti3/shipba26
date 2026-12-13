@@ -107,9 +107,10 @@ export function geometriaQr(texto: string, opciones: { nivel?: NivelQr; isotipo?
 
 export const COLOR_OSCURO = "#05060a";
 export const COLOR_CLARO = "#ffffff";
-export const COLOR_LIMA = "#d4ff3a";
+/** Núcleo del isotipo: blanco, como toda la interfaz. */
+export const COLOR_NUCLEO = "#f3f6f8";
 
-/** Medidas del isotipo dentro de su hueco (anillo punteado + núcleo lima sobre disco noche). */
+/** Medidas del isotipo dentro de su hueco (anillo punteado + núcleo blanco sobre disco noche). */
 export function medidasIsotipo(h: { x: number; y: number; lado: number }) {
   const r = h.lado / 2 - 0.45;
   return { cx: h.x + h.lado / 2, cy: h.y + h.lado / 2, disco: r, anillo: r * 0.66, nucleo: r * 0.3, trazo: r * 0.11 };
@@ -124,7 +125,7 @@ export function svgQr(g: GeometriaQr, px = 1024): string {
     isotipo =
       `<circle cx="${m.cx}" cy="${m.cy}" r="${m.disco}" fill="${COLOR_OSCURO}"/>` +
       `<circle cx="${m.cx}" cy="${m.cy}" r="${m.anillo}" fill="none" stroke="${COLOR_CLARO}" stroke-width="${m.trazo}" stroke-dasharray="${paso * 0.45} ${paso * 0.55}"/>` +
-      `<circle cx="${m.cx}" cy="${m.cy}" r="${m.nucleo}" fill="${COLOR_LIMA}"/>`;
+      `<circle cx="${m.cx}" cy="${m.cy}" r="${m.nucleo}" fill="${COLOR_NUCLEO}"/>`;
   }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${g.lado} ${g.lado}">` +

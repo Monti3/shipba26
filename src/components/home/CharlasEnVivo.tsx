@@ -45,7 +45,7 @@ export function CharlasEnVivo() {
                   {c.codigo}
                 </span>
                 <span className="min-w-0 flex-1">
-                  {mia === c.codigo && <span className="dato mb-1 block text-lima">Tu charla</span>}
+                  {mia === c.codigo && <span className="dato mb-1 block text-tinta">Tu charla</span>}
                   <span className={`line-clamp-2 text-[15px] leading-snug ${c.frase ? "text-tinta-2" : "text-tinta-3"}`}>
                     {c.frase ? `«${c.frase}»` : "Recién empieza…"}
                   </span>
@@ -56,7 +56,7 @@ export function CharlasEnVivo() {
           ))}
         </ul>
       ) : (
-        <div className="rounded-2xl border border-dashed border-linea px-5 py-6">
+        <div className="plano rounded-[20px] px-5 py-6">
           {estado === "buscando" ? (
             <p className="text-[15px] text-tinta-2">Buscando charlas en vivo…</p>
           ) : estado === "apagado" ? (

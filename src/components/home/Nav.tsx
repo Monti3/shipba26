@@ -37,8 +37,10 @@ export function Nav() {
   }, [abierto]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-linea bg-noche pt-[env(safe-area-inset-top)]">
-      <nav aria-label="Principal" className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 md:h-16 md:gap-8 md:px-10">
+    <header className="fixed inset-x-0 top-0 z-40 px-3 pt-[max(env(safe-area-inset-top),12px)] md:px-6">
+      {/* Un solo cristal: la barra y, en celular, el menú que se despliega dentro. */}
+      <div className="glass-oscuro mx-auto max-w-[1392px] overflow-hidden rounded-[28px]">
+      <nav aria-label="Principal" className="flex h-14 items-center gap-3 pr-2 pl-4 md:gap-8 md:pr-2 md:pl-6">
         <Marca />
 
         <div className="ml-6 hidden items-center gap-7 text-[15px] text-tinta-2 md:flex">
@@ -58,7 +60,7 @@ export function Nav() {
           <a
             href="#entrar"
             onClick={cerrar}
-            className="flex h-10 items-center rounded-xl border border-white/25 px-3.5 text-[15px] font-normal text-tinta transition-colors hover:border-white/50 hover:bg-white/[0.04]"
+            className="flex h-10 items-center rounded-full bg-white/10 px-4 text-[15px] font-normal text-tinta transition-colors hover:bg-white/[0.18]"
           >
             Entrar con código
           </a>
@@ -68,7 +70,7 @@ export function Nav() {
             aria-controls="menu-inicio"
             aria-label={abierto ? "Cerrar menú" : "Abrir menú"}
             onClick={() => setAbierto((a) => !a)}
-            className="-mr-2 grid size-10 place-items-center md:hidden"
+            className="grid size-10 place-items-center rounded-full md:hidden"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
               {abierto ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 8.5h16M4 15.5h16" />}
@@ -78,7 +80,7 @@ export function Nav() {
       </nav>
 
       {abierto && (
-        <div id="menu-inicio" className="border-t border-linea px-4 pb-4 md:hidden">
+        <div id="menu-inicio" className="border-t border-linea px-4 pb-2 md:hidden">
           <ul className="flex flex-col text-[19px] font-light text-tinta">
             <li className="border-b border-linea py-4 text-tinta">
               <EnVivo onClick={cerrar} />
@@ -99,6 +101,7 @@ export function Nav() {
           </ul>
         </div>
       )}
+      </div>
     </header>
   );
 }

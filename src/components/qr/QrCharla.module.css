@@ -13,6 +13,7 @@
   color: var(--color-tinta);
 }
 .escena {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   width: 100%;
@@ -23,12 +24,6 @@
   display: grid;
   place-items: center;
   padding: 0 5cqw;
-  isolation: isolate;
-}
-.aura {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
 }
 .proyector .placa {
   width: min(84cqh, 44cqw);
@@ -72,7 +67,7 @@
   gap: 1.4cqh;
   margin-top: 2cqh;
   padding-top: 3.4cqh;
-  border-top: 1px solid var(--color-linea);
+  border-top: 1px solid var(--color-linea-2);
 }
 .rotulo {
   font-family: var(--font-mono);
@@ -86,12 +81,12 @@
 .url {
   font-family: var(--font-mono);
   font-size: min(3.6cqh, calc(36cqw / (var(--n, 28) * 0.7)));
-  color: var(--color-tinta);
+  color: var(--color-tinta-2);
   white-space: nowrap;
 }
 .url b {
   font-weight: 400;
-  color: var(--color-lima);
+  color: var(--color-tinta);
 }
 .proyector .codigo {
   font-size: min(17cqh, 8.4cqw);
@@ -191,22 +186,31 @@
   font-size: 13px;
   cursor: pointer;
 }
-/* «Proyectar» es secundaria: en la preparación la única acción lima es «Salir en vivo». */
-.accionPrincipal {
-  border: 1px solid rgb(255 255 255 / 0.28);
-  color: var(--color-tinta);
-  font-weight: 500;
+/* «Proyectar» es secundaria: en la preparación la única acción blanca es «Salir en vivo». */
+.accionPrincipal,
+.accion {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.05);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
-.accionPrincipal:hover {
-  border-color: var(--color-lima);
-  color: var(--color-lima);
+.accionPrincipal {
+  color: var(--color-tinta);
 }
 .accion {
-  border: 1px solid var(--color-linea);
   color: var(--color-tinta-2);
 }
+.accionPrincipal:hover,
 .accion:hover {
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.3);
   color: var(--color-tinta);
+}
+.accion:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 /* ---------- compartido ---------- */

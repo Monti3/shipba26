@@ -10,6 +10,8 @@ export type AuraPalette = {
 };
 
 export const palettes = {
+  /** La del mockup E-Cristal: honda, deja mucho negro. */
+  abismo: { name: "Abismo", colors: ["#9B5CFF", "#00E8C6", "#2340FF", "#060818"] },
   acido: { name: "Ácido", colors: ["#D4FF3A", "#2EFFB0", "#00B2FF", "#062A4F"] },
   marea: { name: "Marea", colors: ["#2EFFB0", "#00B2FF", "#2A5BFF", "#04213F"] },
   solar: { name: "Solar", colors: ["#F2FF5C", "#D4FF3A", "#2EFFB0", "#0B3A2E"] },

@@ -31,6 +31,7 @@ export const VistaPrevia = memo(function VistaPrevia({
   paleta,
   titulo,
   alCambiar,
+  escala = ESCALA,
 }: {
   id: string;
   version: number;
@@ -40,6 +41,8 @@ export const VistaPrevia = memo(function VistaPrevia({
   titulo: string;
   /** Avisa si hay una vista previa en pantalla. */
   alCambiar?: (visible: boolean) => void;
+  /** Escala de cada vista. El estudio usa la del nodo del tablero; el público ya escala el escenario entero (1). */
+  escala?: number;
 }) {
   const [capas, setCapas] = useState<Capa[]>([]);
   const r = useRef({ n: 0, sentencias: 0, largo: 0, lanzada: 0, cargando: false });
@@ -108,7 +111,7 @@ export const VistaPrevia = memo(function VistaPrevia({
           style={{
             width: 1280,
             height: 720,
-            transform: `scale(${ESCALA})`,
+            transform: `scale(${escala})`,
             transformOrigin: "top left",
             opacity: c.lista ? 1 : 0,
           }}

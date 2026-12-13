@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { segmentosDesdeJson } from "@/lib/importar";
+import { transcribirElevenLabs } from "@/server/elevenlabs";
 import { revisarTranscripcion } from "@/server/transcripcion";
 
 /**
@@ -10,7 +11,7 @@ import { revisarTranscripcion } from "@/server/transcripcion";
  * Motores (campo «motor» del formulario):
  * - whisper-local: el CLI de Whisper instalado en la compu donde corre `npm run dev`
  *   (openai-whisper: `pip install -U openai-whisper`, necesita ffmpeg).
- * - elevenlabs: ElevenLabs Speech-to-Text (ELEVENLABS_API_KEY).
+ * - elevenlabs: ElevenLabs Speech-to-Text, Scribe v2 por defecto (ELEVENLABS_API_KEY, ELEVENLABS_STT_MODEL).
  * - openai: Whisper por API (OPENAI_API_KEY).
  *
  * En Vercel el cuerpo de una función tiene un límite de ~4,5 MB y no hay Whisper local:
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   const t0 = Date.now();
   try {
     let crudo: unknown;
-    if (motor === "elevenlabs") crudo = await conElevenLabs(audio);
+    if (motor === "elevenlabs") crudo = await transcribirElevenLabs(audio, audio.name || "audio", 180000);
     else if (motor === "openai") crudo = await conOpenAI(audio);
     else crudo = await conWhisperLocal(audio);
     return Response.json({
@@ -39,26 +40,6 @@ export async function POST(req: Request) {
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 502 });
   }
-}
-
-async function conElevenLabs(audio: File) {
-  const clave = process.env.ELEVENLABS_API_KEY;
-  if (!clave) throw new Error("Falta ELEVENLABS_API_KEY (en tu compu: .env.local; en Vercel: Environment Variables del entorno de este deploy, y redeploy)");
-  const cuerpo = new FormData();
-  cuerpo.append("file", audio, audio.name || "audio");
-  cuerpo.append("model_id", process.env.ELEVENLABS_STT_MODEL || "scribe_v1");
-  cuerpo.append("language_code", "spa");
-  cuerpo.append("timestamps_granularity", "word");
-  cuerpo.append("tag_audio_events", "false");
-  cuerpo.append("diarize", "false");
-  const res = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
-    method: "POST",
-    headers: { "xi-api-key": clave },
-    body: cuerpo,
-    signal: AbortSignal.timeout(180000),
-  });
-  if (!res.ok) throw new Error(`ElevenLabs ${res.status}: ${await res.text()}`);
-  return res.json();
 }
 
 async function conOpenAI(audio: File) {

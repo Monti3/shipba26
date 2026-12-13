@@ -220,6 +220,17 @@ describe("guardia de /api", () => {
     });
   });
 
+  it("token de ElevenLabs en vivo: solo estudio, límite propio y apagable con el corte de emergencia", async () => {
+    const ruta = "/api/transcribir/token";
+    expect(codigo(await pedir(ruta, { token: await token("p") }))).toBe("403:llave");
+    expect(codigo(await pedir(ruta))).toBe("401:sesion");
+    const t = await token("e", "sid-token");
+    for (let i = 0; i < 10; i++) expect(codigo(await pedir(ruta, { token: t }))).toBe("ok");
+    expect(codigo(await pedir(ruta, { token: t }))).toBe("429:tasa");
+    expect(codigo(await pedir(ruta, { token: t, env: env({ LIVEGUIDE_IA_APAGADA: "1" }) }))).toBe("503:ia_apagada");
+    expect(POLITICAS[ruta].maxCuerpo).toBeLessThanOrEqual(4096);
+  });
+
   it("el corte de emergencia apaga las rutas de IA y deja el registro", async () => {
     const apagada = env({ LIVEGUIDE_IA_APAGADA: "1" });
     const t = await token();

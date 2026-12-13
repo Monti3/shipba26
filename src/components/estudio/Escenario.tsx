@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type Ref } from "react";
-import type { VistaEscucha } from "@/core/dominio/escucha";
+import type { MotorVoz, VistaEscucha } from "@/core/dominio/escucha";
 import { Presentar, Reel } from "@/design/icons";
 import type { ReelVivo } from "@/lib/vivo";
 import { CamaraFlotante } from "./CamaraFlotante";
-import { Ajustes, CRISTAL, Isotipo, PRINCIPAL, PuntoConexion, Qr, reloj, Tecla, type Conexion } from "./comun";
+import { Ajustes, CRISTAL, Isotipo, PRINCIPAL, PuntoConexion, Qr, reloj, Tecla, type BotonCelular, type Conexion } from "./comun";
 import { ALTO_FRANJA, FIN_ESCENARIO_COMPACTO, zonaEscenario } from "./pantalla";
 import { useQR } from "./useQR";
 import type { Presentacion } from "../presentacion/usePresentacion";
@@ -44,6 +44,8 @@ type Props = {
   alHerramientas: () => void;
   alTerminar: () => void;
   presentacion: Presentacion;
+  /** Usar el teléfono como cámara (QR privado del speaker). Solo escritorio. */
+  celular?: BotonCelular;
 };
 
 /**
@@ -274,7 +276,7 @@ export function Escenario({ video, ...p }: Props) {
         </div>
       </div>
 
-      <CamaraFlotante video={video} espejo={p.espejo} retrato={p.retrato} esquina="ad" margen={{ arriba: 20, abajo: ALTO_FRANJA + 16, lado: 20 }} alGirar={p.alGirar} girando={p.girando} />
+      <CamaraFlotante video={video} espejo={p.espejo} retrato={p.retrato} esquina="ad" margen={{ arriba: 20, abajo: ALTO_FRANJA + 16, lado: 20 }} alGirar={p.alGirar} girando={p.girando} celular={p.celular} />
 
       {/* Aviso discreto: se cortó un reel. Va en la fila de arriba, al centro: nunca pisa la slide. */}
       <div
@@ -335,12 +337,14 @@ export function Escenario({ video, ...p }: Props) {
           )}
         </p>
         <div className="flex w-[268px] shrink-0 flex-col gap-1.5 border-l border-white/12 pl-5 font-mono text-[10px] tracking-[0.06em] uppercase">
-          <span className="flex items-center justify-between gap-3 text-tinta-2">
-            <span>Voz</span>
+          <span className="flex items-center justify-between gap-3 text-tinta-2" title={p.voz?.detalle ?? undefined}>
+            <span className="shrink-0">Voz</span>
+            {/* Bien: por dónde se transcribe y cuánto tarda la frase (el punto dice si te escucha). Mal: qué pasa. */}
             <span className="flex items-center gap-1.5 truncate text-tinta">
               <PuntoVoz voz={p.voz} chico />
-              {tituloVoz}
-              {p.voz?.motor === "servidor" ? " · servidor" : ""}
+              {p.voz?.tono === "ok" && p.voz.motor
+                ? `${MOTOR_CORTO[p.voz.motor]}${p.voz.latencia?.finalMs != null ? ` · ${(p.voz.latencia.finalMs / 1000).toFixed(1).replace(".", ",")} s` : ""}`
+                : tituloVoz}
             </span>
           </span>
           <span className="flex justify-between gap-3 text-tinta-2">
@@ -356,6 +360,8 @@ export function Escenario({ video, ...p }: Props) {
     </>
   );
 }
+
+const MOTOR_CORTO: Record<MotorVoz, string> = { elevenlabs: "ElevenLabs", servidor: "Servidor", navegador: "Navegador" };
 
 /** Punto de la voz: lleno y latiendo si te escucha, gris en pausa, anillo hueco si hay un problema. */
 function PuntoVoz({ voz, chico = false }: { voz: VistaEscucha | null; chico?: boolean }) {

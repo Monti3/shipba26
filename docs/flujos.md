@@ -8,7 +8,7 @@ Reglas que valen para todas:
 - Nada de datos de muestra presentados como reales. Si no hay datos, estado vacío que diga qué va a pasar.
 - Todo error dice qué pasó y qué hacer, en una línea. Ningún error deja la pantalla en blanco.
 - Celular primero para el público; el speaker usa la compu o el celular (el estudio tiene composición vertical propia: cámara flotante, slide arriba, subtítulos y barra al pulgar).
-- Voz: en compu con Chrome transcribe el navegador; en celulares y en navegadores sin reconocimiento, el servidor por tramos (`/api/transcribir/vivo`). Si un motor no devuelve texto habiendo voz, se cambia solo al otro y se le avisa al speaker (`src/core/dominio/escucha.ts`).
+- Voz: con `ELEVENLABS_API_KEY`, primero ElevenLabs en vivo (Scribe v2 Realtime por WebSocket, misma pista que el reel) en compu y celular. Respaldo: en compu, el navegador y después el servidor por tramos (`/api/transcribir/vivo`); en celular, el servidor y después el navegador. Si un motor no devuelve texto habiendo voz o se cae, se cambia solo al siguiente y se le avisa al speaker («ElevenLabs en vivo se cortó: usando …») (`src/core/dominio/escucha.ts`).
 
 ```
             ┌──────────── / inicio ────────────┐
@@ -61,15 +61,25 @@ Reglas que valen para todas:
   - Conexión público: conectando / conectado / error (punto en el header).
 - **Lleva a:** Resumen.
 
-### 4. Terminar → Resumen y publicar · `/vivo` ⬜ (LG-29)
-- **Objetivo:** que la charla quede publicada y compartible en un toque.
-- **Acción principal:** «Publicar charla» (lima) → link público + QR que siguen funcionando.
-- **Contenido:** duración, slides generadas (grilla), reels cortados (con descargar/compartir), link `/s/CODIGO`.
-- **Estados:**
-  - Carga: reels que todavía se están subiendo, con progreso por reel.
-  - Error de subida: el reel queda local con «Reintentar» y «Descargar».
-  - Vacío: charla muy corta sin slides → «No llegó a cerrar ninguna idea» + volver a empezar.
-- **Lleva a:** `/s/CODIGO` (ver como el público) o `/vivo` (nueva charla).
+### 4. Terminar · `/vivo` ✅
+- **Objetivo:** cerrar y dar UN paso siguiente.
+- **Pantalla:** «Tu charla terminó.» + duración, slides y reels.
+- **Acción principal:** con cuenta, «Revisar y publicar» → `/mis-charlas/[id]` (mientras se termina de guardar dice «Guardando…»). Sin cuenta, «Crear cuenta para guardar la próxima» → `/entrar`; la charla queda solo en esa pantalla (reels para descargar).
+- **Estados:** guardando · guardada · no se pudo guardar (dice por qué y deja descargar) · sin cuenta.
+- **Lleva a:** revisión, o «Dar otra charla». Salir y volver a `/vivo` siempre arranca de cero.
+
+### 5. Revisar y publicar · `/mis-charlas/[id]` ✅ (LG-29)
+- **Objetivo:** que la charla quede publicada y compartible, eligiendo qué sale.
+- **Tres pasos en una pantalla:** 1 · Slides (grilla; cada una se abre en grande, interactiva, con ← →) · 2 · Reels (reproductor, aprobar / descartar, «aprobar los N sin revisar») · 3 · Publicar.
+- **Acción principal:** «Publicar charla» (columna fija en escritorio, barra al pulgar en celular). Publica las slides y los reels aprobados; después muestra el link público `/s/CODIGO` con copiar y compartir.
+- **Título:** editable tocándolo.
+- **Estados:** carga (esqueleto) · no existe o es de otra cuenta · error con reintentar · sin reels · recién terminada (el último reel aparece solo) · publicada (aprobar publica en el acto; «Despublicar»).
+
+### 6. Mis charlas · `/mis-charlas` ✅
+- Lista de las charlas de la cuenta, de la más nueva a la más vieja, con estado (en vivo · sin publicar · publicada). Vacío: invita a dar la primera. Sin cuenta: lleva a `/entrar`.
+
+### Cuenta · `/entrar` ✅
+- Ingresar o crear cuenta con mail (o solo usuario) + contraseña; al crear se elige «Doy charlas» o «Vengo a escuchar». Menú de cuenta en la barra del inicio. Detalle: `docs/datos.md`.
 
 ---
 
@@ -119,8 +129,24 @@ Reglas que valen para todas:
 ---
 
 ## Pendientes que salen de este mapa
-1. Persistir charlas y reels al publicar (LG-29) → habilita «charla completa» y «código inexistente».
-2. Pantalla de resumen y publicar en `/vivo`.
+1. Servir la charla publicada en `/s/CODIGO` (los datos ya están: `docs/datos.md`) → habilita «charla completa» y «código inexistente».
+2. ~~Pantalla de resumen y publicar~~ hecho: `/mis-charlas/[id]`.
 3. Confirmación al terminar y errores de permisos visibles en la preparación.
 4. Compartir reel/charla con Web Share API en el celular.
 5. Reintentar en el error de conexión del público.
+
+## Cámara del celular (speaker)
+
+El speaker da la charla desde la PC y usa su teléfono como cámara. Código: reglas puras en `src/core/dominio/camara.ts`, navegador en `src/lib/camara/*`, interfaz en `src/components/estudio/PanelCamaraCelular.tsx` y `src/components/camara/VistaCamaraCelular.tsx`.
+
+1. **PC** (`/vivo`, preparación o en vivo, tecla `C`): «Usar la cámara del celular» muestra un **QR privado** → `/camara/<token>`. Solo existe en el panel del estudio: no está en `PanelPublico`, `/vivo/qr` ni en el protocolo del público. En vivo no aparece solo (primero avisa que es privado) y el speaker confirma el celular antes de que entre su video.
+2. **Token**: vencimiento (5 min) + 128 bits al azar + huella de la clave pública de la PC. De un solo uso: el primer celular que saluda queda atado por su clave; el segundo recibe «usado». La PC es la que decide (el token vive en su memoria, atado a esa pestaña del estudio).
+3. **Señalización**: Supabase Realtime, canal `cam:<sha256 del token>`. Después del saludo (ECDH P-256, el celular verifica la huella de la PC) todo viaja sellado con AES-GCM: quien haya visto el QR no puede leer ni inyectar SDP.
+4. **Video**: WebRTC punto a punto, el celular ofrece. 720p30, techo de 2,5 Mb/s y el control de congestión de WebRTC hacia abajo. Girar la cámara reemplaza la pista sin renegociar. Corte: gracia de 2,5 s → reinicio de ICE (×2) → conexión nueva; a los 9 s sin video la PC vuelve a su cámara y avisa; si el celular vuelve, lo retoma.
+5. **Fuente de cámara** (`src/lib/camara/fuente.ts`): entrega un `MediaStream` (video de la PC o del celular + audio elegido). La vista previa, el medidor, el `Grabador` y la transcripción por servidor lo consumen sin saber de dónde viene; cada cambio cierra el reel en curso y arranca otro.
+
+**ICE**: `GET /api/camara/ice` (pasa por la guardia). STUN público por defecto; TURN opcional con `NEXT_PUBLIC_TURN_URL` + `TURN_SECRET` (o `TURN_USERNAME`/`TURN_CREDENTIAL`), ver `.env.example`.
+
+**Cuentas (gancho)**: `src/lib/camara/cuenta.ts`. Si hay sesión de Supabase Auth en la PC y en el celular, el celular manda su JWT por el canal sellado, la PC lo verifica con `auth.getUser` y exige la misma cuenta (`mismaCuenta`). Hoy el cliente compartido no guarda sesión, así que la regla no se aplica: cuando entren las cuentas alcanza con que `supabase()` devuelva el cliente con la sesión del speaker.
+
+**Límites conocidos**: el micrófono del celular va a los reels y a la transcripción por servidor; el reconocimiento de voz de Chrome siempre usa el micrófono de la PC. El canal de Realtime no es privado a nivel Supabase (sin Auth no hay RLS de canales): la protección es el sellado.

@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
+import type { MotorVoz } from "@/core/dominio/escucha";
 import { Microfono, Presentar } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
 import { CamaraFlotante } from "./CamaraFlotante";
-import { Ajustes, Atras, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, Tecla, type Conexion } from "./comun";
+import { Ajustes, Atras, Celular, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, Tecla, type BotonCelular, type Conexion } from "./comun";
 
 export type Permiso = "pendiente" | "pidiendo" | "concedido" | "denegado" | "sin-dispositivo" | "error";
 type Dispositivo = { id: string; nombre: string };
+
+const VIA: Record<MotorVoz, string> = {
+  elevenlabs: "ElevenLabs en vivo",
+  servidor: "por servidor",
+  navegador: "en el navegador",
+};
 
 type Props = {
   video: Ref<HTMLVideoElement>;
@@ -33,7 +40,7 @@ type Props = {
   /** El micrófono ya captó voz alguna vez (el check no parpadea entre palabras). */
   oido: boolean;
   /** Por dónde se va a transcribir, o null si no hay cómo. */
-  transcripcion: "navegador" | "servidor" | null;
+  transcripcion: MotorVoz | null;
   modo: "gpt" | "claude" | "simulado";
   publicoActivo: boolean;
   codigo: string | null;
@@ -46,6 +53,8 @@ type Props = {
   alCambiarContexto: (t: string) => void;
   alIniciar: () => void;
   alMesa: () => void;
+  /** Usar el teléfono como cámara (QR privado). Sin esto, no se ofrece. */
+  celular?: BotonCelular;
 };
 
 type Estado = "ok" | "espera" | "falla";
@@ -84,7 +93,7 @@ export function Preparacion({ video, ...p }: Props) {
     <Fila estado={p.transcripcion ? "ok" : "falla"} titulo="Subtítulos y motor" compacto={p.compacto}>
       {p.transcripcion ? (
         <span className="text-tinta-2">
-          Español · {p.transcripcion === "servidor" ? "por servidor" : "en el navegador"} · {p.modo !== "simulado" ? "motor con IA" : "motor simulado"}
+          Español · {VIA[p.transcripcion]} · {p.modo !== "simulado" ? "motor con IA" : "motor simulado"}
         </span>
       ) : (
         <span className="text-tinta">No hay cómo transcribir acá. Abrí en Chrome.</span>
@@ -97,7 +106,7 @@ export function Preparacion({ video, ...p }: Props) {
       {p.publicoActivo ? (
         <button type="button" onClick={p.alProyectar} className="flex min-h-11 items-center gap-2.5 text-tinta-2 transition-colors hover:text-tinta">
           <PuntoConexion conexion={p.conexion} />
-          <span className="font-mono text-[13px] tracking-[0.08em] text-tinta">{p.codigo ?? "·····"}</span>
+          <span data-testid="codigo-sala" className="font-mono text-[13px] tracking-[0.08em] text-tinta">{p.codigo ?? "·····"}</span>
           <span className="flex items-center gap-1.5 text-[14px] whitespace-nowrap underline decoration-white/25 underline-offset-4">
             <Qr size={16} />
             Mostrar QR
@@ -295,7 +304,16 @@ export function Preparacion({ video, ...p }: Props) {
               </div>
             )}
           </div>
-          <p className="mt-4 text-[14px] text-tinta-2">En vivo tu cámara va chica y la podés mover. La slide ocupa la pantalla.</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <p className="text-[14px] text-tinta-2">En vivo tu cámara va chica y la podés mover. La slide ocupa la pantalla.</p>
+            {p.celular && conCamara && (
+              <button type="button" onClick={p.celular.alAbrir} aria-pressed={p.celular.activa} className={`${CRISTAL} h-11 gap-2.5 pr-3 pl-4 text-[14px] whitespace-nowrap`}>
+                <Celular size={17} />
+                {p.celular.texto ?? "Usar la cámara del celular"}
+                <Tecla>C</Tecla>
+              </button>
+            )}
+          </div>
         </section>
 
         {/* Lista de salida */}

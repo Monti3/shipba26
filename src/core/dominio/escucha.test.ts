@@ -8,6 +8,7 @@ import {
   reducirEscucha,
   saludDe,
   SILENCIO_SIN_VOZ_MS,
+  textoLatencia,
   vistaEscucha,
   type EstadoEscucha,
   type MotorVoz,
@@ -168,5 +169,50 @@ describe("alucinaciones de Whisper sobre silencio", () => {
     for (const t of ["Gracias por venir a Ship BA, hoy vamos a hablar de puentes.", "El corazón bombea cinco litros por minuto.", "Suscribirse cuesta diez dólares."]) {
       expect(esAlucinacion(t), t).toBe(false);
     }
+  });
+});
+
+describe("ElevenLabs en vivo como primer motor", () => {
+  it("con clave va primero en celular y en escritorio; después cada plataforma con su respaldo", () => {
+    expect(ordenDeMotores({ movil: true, reconocimiento: true, servidor: true, tiempoReal: true })).toEqual(["elevenlabs", "servidor", "navegador"]);
+    expect(ordenDeMotores({ movil: false, reconocimiento: true, servidor: true, tiempoReal: true })).toEqual(["elevenlabs", "navegador", "servidor"]);
+    expect(ordenDeMotores({ movil: false, reconocimiento: false, servidor: true, tiempoReal: true })).toEqual(["elevenlabs", "servidor"]);
+    expect(ordenDeMotores({ movil: false, reconocimiento: true, servidor: true, tiempoReal: false })).toEqual(["navegador", "servidor"]);
+  });
+
+  it("si ElevenLabs falla, el celular pasa al servidor por tramos y la pantalla dice por qué", () => {
+    const e0 = escuchaInicial(["elevenlabs", "servidor", "navegador"], 0);
+    const r = reducirEscucha(e0, { tipo: "falla", motor: "elevenlabs", motivo: "ElevenLabs: se terminó la cuota", ahora: 1000 });
+    expect(r.cambiarA).toBe("servidor");
+    const h = hablar(r.estado, 1000, 600);
+    const t = reducirEscucha(h.estado, { tipo: "texto", ahora: h.fin }).estado;
+    expect(vistaEscucha(t, h.fin + 100)).toMatchObject({
+      titulo: "Te escucho",
+      motor: "servidor",
+      detalle: "ElevenLabs en vivo se cortó: usando transcripción del servidor",
+    });
+  });
+
+  it("si hay voz y ElevenLabs no devuelve texto en 9 s, el vigía lo da por caído", () => {
+    const h = hablar(escuchaInicial(["elevenlabs", "navegador", "servidor"], 0), 0, LIMITE_SIN_TEXTO_MS.elevenlabs - 400);
+    expect(h.cambios).toEqual([]);
+    const sigue = hablar(h.estado, h.fin, 600);
+    expect(sigue.cambios).toEqual(["navegador"]);
+    expect(sigue.estado.motivo).toBe("ElevenLabs en vivo no devolvió texto.");
+  });
+
+  it("muestra la latencia del motor activo y la olvida al cambiar de motor", () => {
+    const e0 = escuchaInicial(["elevenlabs", "servidor"], 0);
+    const conTexto = reducirEscucha(e0, { tipo: "texto", ahora: 100 }).estado;
+    const e1 = reducirEscucha(conTexto, { tipo: "latencia", motor: "elevenlabs", latencia: { parcialMs: 420, finalMs: 880 } }).estado;
+    expect(vistaEscucha(e1, 200)).toMatchObject({
+      detalle: "ElevenLabs en vivo · parcial 0,4 s · final 0,9 s",
+      latencia: { parcialMs: 420, finalMs: 880 },
+    });
+    // Una latencia tardía de otro motor no pisa nada.
+    expect(reducirEscucha(e1, { tipo: "latencia", motor: "servidor", latencia: { parcialMs: 1, finalMs: 1 } }).estado).toBe(e1);
+    const caido = reducirEscucha(e1, { tipo: "falla", motor: "elevenlabs", motivo: "x", ahora: 300 }).estado;
+    expect(caido.latencia).toBeNull();
+    expect(textoLatencia(null)).toBeNull();
   });
 });

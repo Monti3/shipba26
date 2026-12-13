@@ -2,10 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MenuCuenta } from "@/components/cuenta/MenuCuenta";
 import { useCharlas } from "./CharlasContexto";
 import { Marca } from "./Marca";
 
-const SECCIONES = [{ href: "#como-funciona", txt: "Cómo funciona" }];
+const SECCIONES = [
+  { href: "#como-funciona", txt: "Cómo funciona" },
+  // Lo publicado: la app del oyente.
+  { href: "/reels", txt: "Reels" },
+  { href: "/charlas", txt: "Charlas" },
+];
 
 /** «En vivo»: el punto es coral solo si de verdad hay una charla saliendo ahora. */
 function EnVivo({ onClick }: { onClick?: () => void }) {
@@ -50,9 +56,9 @@ export function Nav() {
 
         <div className="ml-auto hidden items-center gap-7 text-[14px] font-normal text-tinta-2 md:flex">
           {SECCIONES.map((s) => (
-            <a key={s.href} href={s.href} className="transition-colors hover:text-tinta">
+            <Link key={s.href} href={s.href} className="transition-colors hover:text-tinta">
               {s.txt}
-            </a>
+            </Link>
           ))}
           <EnVivo />
         </div>
@@ -64,6 +70,9 @@ export function Nav() {
           <Link href="/vivo" className="boton-primario boton-ch max-md:hidden">
             Dar una charla
           </Link>
+          <span className="max-md:hidden">
+            <MenuCuenta />
+          </span>
           {/* En el celular la acción es entrar: dar una charla se hace desde la compu. */}
           <a href="#entrar" onClick={cerrar} className="boton-primario boton-ch md:hidden">
             Entrar
@@ -88,14 +97,15 @@ export function Nav() {
           <ul className="flex flex-col text-[22px] font-light tracking-[-0.02em] text-tinta">
             {SECCIONES.map((s) => (
               <li key={s.href} className="border-b border-linea">
-                <a href={s.href} onClick={cerrar} className="block py-5">
+                <Link href={s.href} onClick={cerrar} className="block py-5">
                   {s.txt}
-                </a>
+                </Link>
               </li>
             ))}
             <li className="border-b border-linea py-5">
               <EnVivo onClick={cerrar} />
             </li>
+            <MenuCuenta lista alNavegar={cerrar} />
           </ul>
           <div className="mt-auto flex flex-col gap-2.5">
             <a href="#entrar" onClick={cerrar} className="boton-primario boton-g w-full">

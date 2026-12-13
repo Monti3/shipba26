@@ -13,8 +13,8 @@ import { LienzoSchema, type EstadoLienzo } from "./slide";
 export const CANAL_PRESENTACION = "lg-presentacion";
 export const VERSION_PRESENTACION = 1;
 /** La proyección avisa que sigue abierta cada tanto; si se calla más que esto, se da por cerrada. */
-export const LATIDO_MS = 1500;
-export const SILENCIO_MS = 5000;
+export const LATIDO_PROYECCION_MS = 1500;
+export const SILENCIO_PROYECCION_MS = 5000;
 
 /** Hacia dónde se mueve la slide proyectada (teclado, control remoto de presentaciones o botones). */
 export const DIRECCIONES = ["anterior", "siguiente", "vivo"] as const;
@@ -39,7 +39,7 @@ export const MensajePresentacionSchema = z.discriminatedUnion("tipo", [
   z.object({ v: z.literal(VERSION_PRESENTACION), tipo: z.literal("foto"), foto: FotoPresentacionSchema }),
   /** Código a medio escribir de la slide interactiva proyectada: la proyección dibuja en vivo. */
   z.object({ v: z.literal(VERSION_PRESENTACION), tipo: z.literal("parcial"), id: z.string(), texto: z.string().nullable() }),
-  /** Proyección → estudio: «estoy abierta» (al cargar y cada LATIDO_MS). Pide la foto si no la tiene. */
+  /** Proyección → estudio: «estoy abierta» (al cargar y cada LATIDO_PROYECCION_MS). Pide la foto si no la tiene. */
   z.object({ v: z.literal(VERSION_PRESENTACION), tipo: z.literal("latido"), pedirFoto: z.boolean() }),
   /** Proyección → estudio: el control remoto o el teclado de la proyección mueven la slide. */
   z.object({ v: z.literal(VERSION_PRESENTACION), tipo: z.literal("navegar"), hacia: DireccionSchema }),

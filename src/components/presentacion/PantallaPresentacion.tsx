@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { LATIDO_MS, type Direccion, type FotoPresentacion } from "@/core";
+import { LATIDO_PROYECCION_MS, type Direccion, type FotoPresentacion } from "@/core";
 import {
   abrirCanalPresentacion,
   alCambiarPantallaCompleta,
@@ -67,7 +67,7 @@ export function PantallaPresentacion() {
     setCanal(c);
     const latir = () => c.enviar({ tipo: "latido", pedirFoto: !tieneFoto() });
     latir();
-    const id = setInterval(latir, LATIDO_MS);
+    const id = setInterval(latir, LATIDO_PROYECCION_MS);
     const despedir = () => c.enviar({ tipo: "adios" });
     window.addEventListener("pagehide", despedir);
     return () => {

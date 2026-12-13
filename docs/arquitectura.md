@@ -145,10 +145,19 @@ sesion.destruir();                         // al desmontar
 
 - *Carril rápido sin IA* (`src/lib/rapido`): es otra fuente de lecturas, no otro tablero. Puerto `CarrilRapido { leer(segmentos): Lectura | null }`, evento propio `rapido/lectura` que pasa por `aplicarLectura` **sin** tocar `director.enVuelo` (no reusar `motor/lectura`: liberaría la lectura en vuelo del director). La regla de quién gana cuando después llega la lectura de la IA es un `case` del reductor, con test.
 - *Claude Opus*: cambia lo que hay detrás de `/api/decidir` y `/api/artista`. El contrato sigue siendo `LecturaSchema` y el stream de texto; `crearMotorHttp` no cambia. Si conviven dos modelos, se suma un valor a `MODOS` y su entrada en `motores`.
-- *ElevenLabs Scribe*: `adaptadores/voz-scribe.ts` que implemente `ReconocedorDeVoz`. Nada más.
-- *Publicar la charla (LG-29)*: `charlaDe(estado)` ya arma el documento `Charla`. Falta el puerto `AlmacenDeCharlas { guardar(charla), leer(codigo) }` y su adaptador de Supabase; con eso el que entra tarde deja de depender de la pestaña del speaker.
+- *ElevenLabs Scribe* (hecho, 13/12): reglas en `dominio/scribe.ts` (URL, mensajes, frases con tiempos, reconexión) y `dominio/pcm.ts` (re-muestreo a 16 kHz); adaptador `adaptadores/voz-elevenlabs.ts` (`ConexionScribe` + captura); token en `/api/transcribir/token`. Hoy lo usa `src/lib/escucha.ts` como primer motor; para el puerto `ReconocedorDeVoz` falta pasarle el `MediaStream` (usa la pista del reel).
+- *Guardar y publicar la charla (LG-29)*: hecho con el puerto `RepositorioDeCharlas`, el adaptador `charlas-supabase` y el `cronista` (`src/core/charlas`), que guarda slides y reels mientras la charla pasa. Contrato de datos, RLS y cuentas: `docs/datos.md`. Hasta el paso 6 de la migración lo alimenta `PanelEnVivo`; después, el orquestador.
 - *reCamera (LG-33)*: otra implementación de `GrabadorDeReels`.
 - *Modo presentación*: `P` en el estudio abre «¿Dónde presentamos?». Con Chrome o Edge (Windows y macOS) lista las pantallas (`adaptadores/pantallas.ts`, Window Management API) y abre `/vivo/presentacion` ya ubicada en la elegida; sin la API (Safari, Firefox) abre una ventana aparte y explica el atajo de cada sistema. Estudio y proyección se hablan por `BroadcastChannel` (`adaptadores/canal-presentacion.ts`) con los mensajes de `dominio/presentacion`, validados al llegar. La slide elegida con ←/→ es estado visual del estudio (`usePresentacion`), no entra al store.
+
+**Video del reel (9:16 con subtítulos quemados)**
+
+El reel no es la cámara cruda: es un canvas 9:16 que se graba con `captureStream` + el audio del micrófono.
+
+- Reglas puras en `dominio/encuadre.ts` (recorte siguiendo la cara con zona muerta y paneo suave, tamaño de salida, formatos «camara» y «educativo», centrado de la slide) y `dominio/subtitulos-reel.ts` (troceo en fragmentos de 3–5 palabras, qué se ve en cada instante, línea de tiempo en vivo a partir de parciales y finales). Test: `dominio/reel-video.test.ts`.
+- Navegador en `src/lib/reel`: `compositor.ts` (un canvas, un dibujo por cuadro de video), `caras.ts` (FaceDetector del navegador o MediaPipe local), `slides.ts` + `captura-iframe.ts` (la slide vive en un iframe aislado, así que se fotografía sola y manda cuadros por postMessage solo mientras se graba), `formato.ts` (formato elegido, guardado en el dispositivo).
+- `Grabador` (`src/lib/vivo.ts`) sigue cortando por idea; ahora graba el canvas. El puerto `GrabadorDeReels` suma `parcial()` y el segmento en `anotar()`.
+- Límite conocido: el reel se graba en una sola pasada en vivo, así que el subtítulo aparece cuando el texto existe. Con reconocimiento del navegador son ~300 ms; por servidor (celular) llega por tramos y va varios segundos atrás de la voz. La sincronía exacta pide una segunda pasada (re-quemar al cerrar) o parciales en tiempo real (Scribe).
 
 ## 6. Plan de migración
 

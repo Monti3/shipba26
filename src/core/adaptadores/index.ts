@@ -10,11 +10,14 @@ import { crearVozNavegador } from "./voz-navegador";
 
 export * from "./canal-presentacion";
 export * from "./canal-supabase";
+export * from "./charlas-supabase";
 export * from "./clips-supabase";
 export * from "./grabador-navegador";
+export * from "./miniatura-navegador";
 export * from "./motor-http";
 export * from "./pantallas";
 export * from "./reloj";
+export * from "./voz-elevenlabs";
 export * from "./voz-navegador";
 
 /**

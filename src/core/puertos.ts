@@ -1,4 +1,5 @@
-import type { Brief } from "./dominio/brief";
+import type { CharlaCompleta, CharlaGuardada, EstadoReelGuardado, ReelGuardado, ResumenDeCharla, SlideGuardada } from "./dominio/archivo";
+import type { Brief, Paleta } from "./dominio/brief";
 import type { Lectura } from "./dominio/lectura";
 import type { EventoPublico } from "./dominio/protocolo";
 import type { ReelCortado } from "./dominio/reel";
@@ -83,11 +84,43 @@ export interface AlmacenDeClips {
   subir(clip: { codigo: string; id: string; tipo: string; video: Blob }): Promise<string | null>;
 }
 
+/**
+ * Dónde quedan guardadas las charlas de una cuenta (docs/datos.md). Hoy: Postgres + Storage de
+ * Supabase, con RLS: cada método actúa como la cuenta que inició sesión y falla (rechaza) si no puede.
+ * Los ids los pone quien llama (nacen en el navegador): guardar dos veces lo mismo no duplica.
+ */
+export interface RepositorioDeCharlas {
+  /** Abre la charla al salir en vivo. */
+  crear(charla: { id: string; codigo: string; speakerId: string; titulo: string | null; empezoEn: string; paleta: Paleta | null }): Promise<void>;
+  /** Crea o actualiza slides (por id). */
+  guardarSlides(slides: SlideGuardada[]): Promise<void>;
+  /** Sube un archivo al bucket de clips y devuelve su URL pública. */
+  subirClip(ruta: string, archivo: Blob, tipo: string): Promise<string>;
+  /** Crea o actualiza un reel (por id). */
+  guardarReel(reel: ReelGuardado): Promise<void>;
+  /** Cierra la charla: pasa a «terminada». */
+  cerrar(id: string, cierre: { terminoEn: string; duracionS: number }): Promise<void>;
+
+  /** Las charlas de la cuenta, de la más nueva a la más vieja. */
+  listar(): Promise<ResumenDeCharla[]>;
+  /** Una charla con sus slides y reels. Null si no existe o no es de la cuenta. */
+  leer(id: string): Promise<CharlaCompleta | null>;
+  renombrar(id: string, titulo: string): Promise<void>;
+  /** Cambia el estado de un reel. Descartarlo no borra el video (se puede recuperar). */
+  marcarReel(id: string, estado: EstadoReelGuardado): Promise<void>;
+  /** Publica la charla y sus reels aprobados, todo junto. */
+  publicar(id: string): Promise<CharlaGuardada>;
+  despublicar(id: string): Promise<CharlaGuardada>;
+  borrar(id: string): Promise<void>;
+}
+
 /** Graba la cámara por tramos. Cada tramo cerrado es un reel. */
 export interface GrabadorDeReels {
   iniciar(alReel: (reel: ReelCortado, video: Blob) => void): void;
-  /** Suma una frase al texto del tramo en curso. */
-  anotar(frase: string): void;
+  /** Suma una frase al texto del tramo en curso. Con el segmento, también a los subtítulos quemados. */
+  anotar(frase: string, segmento?: Segmento): void;
+  /** Texto todavía no confirmado, para los subtítulos quemados (si el grabador los dibuja). */
+  parcial?(texto: string): void;
   /** Cierra el tramo en curso con ese título. False si era demasiado corto y se sigue grabando. */
   cortar(titulo: string): boolean;
   detener(tituloFinal?: string): void;

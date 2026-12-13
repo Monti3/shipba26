@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import {
   navegar as moverSlide,
   posicion,
-  SILENCIO_MS,
+  SILENCIO_PROYECCION_MS,
   slideProyectada,
   type Direccion,
   type EstadoLienzo,
@@ -96,7 +96,7 @@ export function usePresentacion(e: Entrada): Presentacion {
     // slide y se reengancha al volver (sigue latiendo). Solo «Dejar de presentar» la cierra.
     // La ventana se cerró sin avisar (se colgó, se cerró el proceso): se nota por el silencio.
     const vigia = setInterval(() => {
-      if (ultimoLatido.current && Date.now() - ultimoLatido.current > SILENCIO_MS) {
+      if (ultimoLatido.current && Date.now() - ultimoLatido.current > SILENCIO_PROYECCION_MS) {
         ultimoLatido.current = 0;
         setConectada(false);
         setDestino((d) => (d?.tipo === "ventana" ? null : d));

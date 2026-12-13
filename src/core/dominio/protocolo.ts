@@ -27,6 +27,7 @@ export const SlidePublicaSchema = SlideSchema.pick({
   idea: true,
   puntos: true,
   dato: true,
+  dibujo: true,
   versionBase: true,
 }).extend({
   rica: z.object({ estado: EstadoRicaSchema, html: z.string().nullable(), version: z.number() }),

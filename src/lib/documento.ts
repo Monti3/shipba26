@@ -206,6 +206,23 @@ ${generando ? ANILLO : ""}`;
 const ANILLO = `<div class="lgb-l"></div>
 <div class="lgb-a"><span class="p">generando</span><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="var(--acento)" stroke-width="1.5" stroke-dasharray="2.5 4" stroke-linecap="round"/><circle cx="22" cy="22" r="3.5" fill="var(--acento)"/></svg></div>`;
 
+/** Una etiqueta de las que puede abrir la slide; «a<b» dentro de una nota no cuenta. */
+const ETIQUETA = "<(?:style|script|link|div|section|main|header|svg|canvas|h[1-6]|p|span|ul|ol|button|label|input|img)\\b[^>]*>";
+
+/**
+ * A veces el modelo piensa en voz alta antes (o después) del código: sin esto, sus notas se ven
+ * encima de la slide. Deja desde la primera etiqueta hasta el último cierre; sin etiquetas no hay slide.
+ */
+function sinNotas(t: string): string {
+  const alInicio = t.match(new RegExp(`^[ \\t]*${ETIQUETA}`, "im"))?.index;
+  const desde = alInicio ?? t.search(new RegExp(ETIQUETA, "i"));
+  if (desde < 0) return "";
+  return t
+    .slice(desde)
+    .replace(/(<\/[a-z][\w-]*>)[^<]*$/i, "$1")
+    .replace(/(<\/style>)[^<]+(?=<)/gi, "$1\n");
+}
+
 /** Saca envoltorios que a veces agregan los modelos (```html ... ```, <html>, <body>). */
 export function limpiarFragmento(texto: string): string {
   let t = texto.trim();
@@ -217,5 +234,5 @@ export function limpiarFragmento(texto: string): string {
       .filter((s) => !cuerpo[1].includes(s));
     t = estilosHead.join("\n") + cuerpo[1];
   }
-  return t.replace(/<!doctype[^>]*>/gi, "").replace(/<\/?(html|head|body)[^>]*>/gi, "").trim();
+  return sinNotas(t.replace(/<!doctype[^>]*>/gi, "").replace(/<\/?(html|head|body)[^>]*>/gi, "")).trim();
 }

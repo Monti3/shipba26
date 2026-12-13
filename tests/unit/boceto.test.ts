@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DIBUJOS } from "@/core/dominio/dibujo";
 import { boceto } from "@/lib/boceto";
 import { htmlBase } from "@/lib/documento";
 import { TIPOS, type Slide } from "@/lib/lienzo";
@@ -35,6 +36,21 @@ describe("boceto inmediato", () => {
 
   it("sin puntos (la demostración del inicio) queda como estaba", () => {
     expect(htmlBase(slide({ puntos: undefined }))).not.toContain('class="bz"');
+  });
+
+  it("dibuja todas las formas con cualquier cantidad de puntos, sin nodos vacíos", () => {
+    for (const dibujo of DIBUJOS)
+      for (const puntos of [[], ["a"], ["a", "b"], ["a", "b", "c", "d"]]) {
+        const html = boceto({ tipo: "concepto", puntos, dato: null, dibujo }, true);
+        expect(html).toContain(`data-k="${dibujo}"`);
+        expect(html).not.toMatch(/NaN|undefined|Infinity/);
+        expect(html.match(/class="bz-e/g)?.length ?? 0).toBe(puntos.length);
+      }
+  });
+
+  it("sin elección del director, dos conceptos seguidos no se ven iguales", () => {
+    const forma = (id: string) => /data-k="(\w+)"/.exec(boceto({ tipo: "concepto", puntos: ["a"], dato: null, id }, true))?.[1];
+    expect(new Set([forma("s1"), forma("s2"), forma("s3")]).size).toBe(3);
   });
 
   it("V1 conserva el boceto de siempre; V2 (Mateo) alterna mecanismo con capas y relato con momentos", () => {

@@ -1,5 +1,6 @@
 import {Intencion} from "@/core/dominio/visual";
 import { z } from "zod";
+import { DibujoSchema, type Dibujo } from "@/core/dominio/dibujo";
 import { puntosNuevos } from "@/core/dominio/novedad";
 import { estaCompleta, POLITICA_LEGADA, type PoliticaLienzo } from "@/core/dominio/politica";
 import { puedeCrecer, type Pieza } from "./piezas";
@@ -41,6 +42,8 @@ export const LecturaSchema = z.object({
   visual_rico: z.boolean(),
   visual_idea: z.string().nullable(),
   confianza: z.number().min(0).max(1),
+  /** Forma de la idea para el dibujo inmediato. Sin ella (o con una desconocida) se elige por tipo. */
+  dibujo: DibujoSchema.nullable().optional().catch(null),
 });
 export type Lectura = z.infer<typeof LecturaSchema>;
 
@@ -70,6 +73,8 @@ export type Slide = {
   idea: string;
   puntos: string[];
   dato: { valor: string; etiqueta: string } | null;
+  /** Dibujo elegido al crearla: no cambia mientras la slide crece. */
+  dibujo?: Dibujo;
   /** Contexto verificado agregado de forma asíncrona por /api/investigar. */
   investigacion?: InvestigacionSlide;
   /** Sube con cada cambio de la slide base. */
@@ -181,6 +186,7 @@ export function aplicarLectura(
         : l.puntos
       ).slice(0, p.maxPuntos),
       dato: l.dato,
+      ...(l.dibujo ? { dibujo: l.dibujo } : {}),
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
       // La explicación «se sostiene» aunque cambie de slide si sigue en el mismo tema.
@@ -366,6 +372,7 @@ export function resumenParaIA(estado: EstadoLienzo, tMs: number, p: PoliticaLien
           puntos: actual.puntos,
           dato: actual.dato,
           tiene_visual_rico: actual.rica.estado !== "no",
+          ...(actual.dibujo ? { dibujo: actual.dibujo } : {}),
           ya_pidio_visual_rico: actual.racha > 0,
           segundos_en_pantalla: Math.round((tMs - actual.creadaEnMs) / 1000),
           veces_ampliada: actual.ampliaciones,

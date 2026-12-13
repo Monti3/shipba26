@@ -78,6 +78,7 @@ export function aplicarLectura(
         : l.puntos
       ).slice(0, p.maxPuntos),
       dato: l.dato,
+      ...(l.dibujo ? { dibujo: l.dibujo } : {}),
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
       // La explicación «se sostiene» aunque cambie de slide si sigue en el mismo tema.

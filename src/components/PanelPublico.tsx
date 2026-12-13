@@ -67,7 +67,7 @@ export function PanelPublico({ codigo, conexion, alCerrar }: Props) {
           </div>
         ) : (
           <div className="h-full min-h-0 w-full">
-            <QrCharla codigo={codigo} variante="proyector" aura={false} />
+            <QrCharla codigo={codigo} variante="proyector" />
           </div>
         )
       ) : (

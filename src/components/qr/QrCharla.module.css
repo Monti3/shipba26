@@ -28,7 +28,6 @@
 .proyector .placa {
   width: min(84cqh, 44cqw);
   border-radius: min(3cqh, 1.6cqw);
-  box-shadow: 0 2cqh 8cqh rgb(5 6 10 / 0.45);
 }
 .texto {
   display: flex;

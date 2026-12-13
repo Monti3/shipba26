@@ -1,29 +1,31 @@
-# Sistema visual · «Cristal»
+# Sistema visual · «Negro»
 
-Referencia exacta: `docs/referencias/E-Cristal.dc.html` (el teléfono del mockup). Todo vive en
-`src/app/globals.css` (tokens, utilidades y clases) y `src/design/` (aura, ambiente, íconos).
+Decisión de Facu (13/12, la última): sin colores, sin ruido. Negro puro, blanco y gris, al estilo de
+los sitios de infraestructura premium, con identidad propia. Todo vive en `src/app/globals.css`
+(tokens, utilidades y clases) y `src/design/` (motivo, íconos).
 
 ## La idea en tres líneas
 
-1. **Interfaz monocroma**: cristal, blanco, negro y gris. Nada de lima, menta ni cian en controles.
-2. **El color es contenido**: aura, slides, video. Y un solo acento de interfaz: el punto coral de «en vivo».
-3. **Cristal solo sobre algo vivo** y un solo nivel: nunca cristal sobre cristal.
+1. **Negro, blanco y gris.** Fondo `#000`, texto `#f4f4f4` / `#a0a0a0` / `#767676`. Nada de aura ni de lima, menta o cian en la interfaz.
+2. **El color es contenido**: vive solo dentro de las slides generadas, y en el punto coral de «en vivo».
+3. **Una sola luz por pantalla**: el motivo. Lo demás se ordena con líneas finas (`border-linea`) y aire.
 
-## Fondo
+## Fondo y motivo
 
 | Qué | Cuándo |
 | --- | --- |
-| `<Ambiente />` (`src/design/aura/Ambiente.tsx`) | El fondo vivo de una pantalla o de un hero. Aura honda (islas de luz sobre negro) con velo. `fija` para pantallas de una vista; `fundir` para empalmar con el negro de abajo; `velo` 0–1 si el texto va directo encima. El padre va `relative`, el contenido también. |
-| `<Aura />` | Solo como contenido (miniaturas, portada de una charla). Para fondo de interfaz usá `Ambiente`. |
-| `bg-noche` liso | Páginas largas de lectura (el resto del inicio, diagnóstico). Ahí no hay cristal. |
+| `bg-noche` (negro puro) | Siempre. Las secciones se separan con `border-linea`, las grillas con bordes de 1 px. |
+| `<Motivo />` (`src/design/Motivo.tsx`) | El isotipo como objeto: disco negro con luz blanca detrás y el anillo punteado hecho vúmetro. `modo="voz"` (hero del inicio), `"espera"` (respira lento: espera del público), `"quieto"` (404). Uno por pantalla, nunca de adorno repetido. |
+| `Ambiente` / `Aura` (`src/design/aura`) | Ya no se usan en la interfaz. |
 
-La paleta del ambiente se cambia en un solo lugar: `PALETA_AMBIENTE` en `Ambiente.tsx`.
+Títulos grandes: Geologica 300 con `tracking-[-0.05em]`; títulos de sección: 200. Botones del hero:
+píldora blanca (`boton-primario`) + píldora negra con borde (`boton`).
 
 ## Superficies
 
 | Clase | Qué es | Cuándo |
 | --- | --- | --- |
-| `glass` | Blanco 7 %, blur 22 px, borde blanco 16 %, brillo interior | Paneles y barras sobre `Ambiente`, video o slide oscura |
+| `glass` | Blanco 7 %, blur 22 px, borde blanco 16 %, brillo interior | Solo sobre video o slide oscura. Nunca sobre negro liso |
 | `glass-oscuro` | Noche 50 %, blur 26 px | Lo mismo, cuando lo de atrás puede ser claro o pasa contenido por debajo (barra fija, controles sobre un video o una slide) |
 | `plano` | `noche-2` con borde fino | Sobre negro liso. Reemplaza al cristal donde no hay nada vivo detrás |
 
@@ -35,8 +37,8 @@ Dentro de un panel de cristal los controles son planos (`bg-white/10`, `boton-pr
 | Clase | Qué es | Cuándo |
 | --- | --- | --- |
 | `boton-primario` | Blanco sólido, texto noche, 500 | La acción principal. Una por pantalla |
-| `boton` | Blanco 5 % con borde fino | Secundaria sobre negro o `plano`. Con `aria-pressed="true"` queda llena (selector) |
-| `boton-cristal` | Cristal claro | Secundaria suelta sobre aura, video o slide |
+| `boton` | Negro con borde gris | Secundaria sobre negro o `plano`. Con `aria-pressed="true"` queda llena (selector) |
+| `boton-cristal` | Cristal claro | Secundaria suelta sobre video o slide |
 | `boton-fantasma` | Solo texto gris | Terciaria («Volver», «Cancelar») |
 
 Tamaños: `boton-ch` (36 px), sin sufijo (44 px), `boton-g` (56 px). `boton-icono` lo hace redondo

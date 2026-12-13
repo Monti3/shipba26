@@ -50,7 +50,7 @@ const Lamina = memo(function Lamina({
   const htmlDeBase = useMemo(() => htmlBase(slide as unknown as Slide, true), [slide]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const base = useMemo(() => documentoSlide(htmlDeBase, paleta, `${id}:base:0`, false, { kitPublico: true }), [id, paleta, fuente]);
-  const marcoBase = useMarcoVivo(useMemo(() => ({ lgBase: htmlDeBase }), [htmlDeBase]));
+  const { marco: marcoBase, alCargar: alCargarBase } = useMarcoVivo(useMemo(() => ({ lgBase: htmlDeBase }), [htmlDeBase]));
   const token = `${id}:publico:${slide.rica.version}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const rica = useMemo(() => (completo ? documentoSlide(completo, paleta, token, false, { kitPublico: true }) : null), [completo, paleta, token, fuente]);
@@ -73,15 +73,15 @@ const Lamina = memo(function Lamina({
   }, [rica, token]);
   const ricaVisible = Boolean(rica) && visto === token && tieneInteractiva(slide);
   const { puntos, sumas } = slide;
-  const marcoRica = useMarcoVivo(
+  const { marco: marcoRica, alCargar: alCargarRica } = useMarcoVivo(
     useMemo(() => (ricaVisible && sumas ? { lgSuma: puntos.slice(sumas.desde), lgPiezas: sumas.piezas } : null), [ricaVisible, puntos, sumas]),
   );
 
   return (
     <div className="absolute top-0 left-0 h-[720px] w-[1280px]" style={{ background: paleta.fondo }}>
       <iframe
-        ref={marcoBase.marco}
-        onLoad={marcoBase.alCargar}
+        ref={marcoBase}
+        onLoad={alCargarBase}
         title={slide.titulo}
         srcDoc={base}
         sandbox="allow-scripts"
@@ -90,8 +90,8 @@ const Lamina = memo(function Lamina({
       {rica && (
         <iframe
           key={token}
-          ref={marcoRica.marco}
-          onLoad={marcoRica.alCargar}
+          ref={marcoRica}
+          onLoad={alCargarRica}
           title={`${slide.titulo} (interactiva)`}
           srcDoc={rica}
           sandbox="allow-scripts"

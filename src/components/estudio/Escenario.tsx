@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import type { MotorVoz, VistaEscucha } from "@/core/dominio/escucha";
-import { Reel } from "@/design/icons";
+import { Presentar, Reel } from "@/design/icons";
 import type { ReelVivo } from "@/lib/vivo";
 import { CamaraFlotante } from "./CamaraFlotante";
 import { Ajustes, CRISTAL, Isotipo, PRINCIPAL, PuntoConexion, Qr, reloj, Tecla, type BotonCelular, type Conexion } from "./comun";
 import { ALTO_FRANJA, FIN_ESCENARIO_COMPACTO, zonaEscenario } from "./pantalla";
 import { useQR } from "./useQR";
+import type { Presentacion } from "../presentacion/usePresentacion";
 
 export { ALTO_FILA, ALTO_FRANJA } from "./pantalla";
 
@@ -42,6 +43,7 @@ type Props = {
   alReels: () => void;
   alHerramientas: () => void;
   alTerminar: () => void;
+  presentacion: Presentacion;
   /** Usar el teléfono como cámara (QR privado del speaker). Solo escritorio. */
   celular?: BotonCelular;
 };
@@ -233,6 +235,10 @@ export function Escenario({ video, ...p }: Props) {
 
   /* ---------------- escritorio ---------------- */
   const controles = visibles || confirmar || p.bandejaAbierta;
+  const { destino, posicion } = p.presentacion;
+  const enProyector = destino ? (destino.tipo === "aqui" ? "esta pantalla" : destino.nombre) : null;
+  // Se está mostrando una slide anterior: el speaker lo ve siempre, y vuelve con un toque.
+  const fuera = posicion && !posicion.enVivo ? posicion : null;
   const alerta = p.errorMotor ? { titulo: "El motor no responde", detalle: p.errorMotor } : vozAviso ? { titulo: vozAviso.titulo, detalle: vozAviso.detalle } : null;
 
   return (
@@ -250,6 +256,10 @@ export function Escenario({ video, ...p }: Props) {
             {p.publicoActivo ? <PuntoConexion conexion={p.conexion} /> : null}
             <span className="@max-5xl:hidden">Público</span>
             {p.codigo && p.publicoActivo && <span className="font-mono text-[12px] tracking-[0.08em] text-tinta-2 @max-5xl:hidden">{p.codigo}</span>}
+          </Control>
+          <Control alClic={() => p.presentacion.elegir(true)} tecla="P" etiqueta="Presentar en otra pantalla" activo={Boolean(p.presentacion.destino)}>
+            <Presentar size={16} />
+            <span className="max-w-[180px] truncate @max-5xl:hidden">{enProyector ? `En «${enProyector}»` : "Presentar"}</span>
           </Control>
           <Control alClic={p.alReels} tecla="R" etiqueta="Abrir reels" activo={p.bandejaAbierta}>
             <Reel size={16} />
@@ -293,6 +303,23 @@ export function Escenario({ video, ...p }: Props) {
           <span className="size-2.5 shrink-0 rounded-full border border-tinta" />
           <span className="text-[14px] font-medium whitespace-nowrap">{alerta.titulo}</span>
           {alerta.detalle && <span className="truncate text-[13px] text-tinta-2">{alerta.detalle}</span>}
+        </div>
+      )}
+
+      {fuera && (
+        <div
+          role="status"
+          className="glass-oscuro absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-4"
+          style={{ bottom: ALTO_FRANJA + (alerta ? 70 : 14) }}
+        >
+          <span className="dato text-tinta">
+            Slide {fuera.n} de {fuera.total}
+          </span>
+          <span className="text-[13px] text-tinta-2">fuera del vivo</span>
+          <button type="button" onClick={() => p.presentacion.navegar("vivo")} className="flex h-8 items-center gap-2 rounded-full bg-white/12 pr-2 pl-3 text-[13px] text-tinta hover:bg-white/20">
+            Volver al vivo
+            <Tecla>Fin</Tecla>
+          </button>
         </div>
       )}
 

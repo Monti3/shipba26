@@ -7,6 +7,7 @@ export * from "./lectura";
 export * from "./lienzo";
 export * from "./metricas";
 export * from "./pcm";
+export * from "./presentacion";
 export * from "./protocolo";
 export * from "./reel";
 export * from "./scribe";

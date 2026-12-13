@@ -20,6 +20,7 @@ export function Proyeccion({
   parciales,
   fuenteLista,
   margen = MARGEN,
+  aSangre = false,
 }: {
   estado: EstadoLienzo;
   paleta: Brief["paleta"];
@@ -27,6 +28,8 @@ export function Proyeccion({
   fuenteLista: boolean;
   /** Aire alrededor de la slide. En celular se achica: cada píxel de ancho cuenta. */
   margen?: number;
+  /** Modo presentación: la slide llena la pantalla, sin esquinas redondeadas ni filete. */
+  aSangre?: boolean;
 }) {
   const caja = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(0);
@@ -70,6 +73,7 @@ export function Proyeccion({
                 parcial={parciales[slide.id] ?? null}
                 fuenteLista={fuenteLista}
                 proyeccion
+                aSangre={aSangre}
               />
             </div>
           </motion.div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Flecha } from "@/design/icons";
 
 const LARGO = 5;
@@ -28,6 +28,16 @@ export function EntrarConCodigo() {
   const [foco, setFoco] = useState(false);
   const [yendo, setYendo] = useState(false);
   const completo = codigo.length === LARGO;
+
+  // «Entrar con código» de la barra lleva a #entrar: el campo queda listo para escribir.
+  useEffect(() => {
+    const enfocar = () => {
+      if (location.hash === "#entrar") campo.current?.focus({ preventScroll: true });
+    };
+    enfocar();
+    window.addEventListener("hashchange", enfocar);
+    return () => window.removeEventListener("hashchange", enfocar);
+  }, []);
 
   const aviso = raro
     ? "Solo letras, de la A a la Z."

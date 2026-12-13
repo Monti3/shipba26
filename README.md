@@ -17,7 +17,7 @@ npm run dev            # http://localhost:3000
 En la pantalla:
 
 1. **Demo** carga una charla de ejemplo de 83 s sobre el bypass coronario (audio con voz sintética + transcripción) y su brief.
-2. O cargá tu **Audio** y elegí cómo transcribirlo: **Whisper local** (el CLI de tu compu), **ElevenLabs** o **Whisper por API**. También podés **Cargar JSON** con una transcripción ya hecha (formato de Whisper, ElevenLabs, whisper.cpp o el propio). Con **↓ JSON** la guardás para no volver a pagarla.
+2. O cargá tu **Audio** (cualquier formato que abra el navegador: mp3, mp4, m4a, mov, wav, ogg, webm, flac…; también videos) y elegí cómo transcribirlo: **Whisper local** (el CLI de tu compu), **ElevenLabs** o **Whisper por API**. También podés **Cargar JSON** con una transcripción ya hecha (formato de Whisper, ElevenLabs, whisper.cpp o el propio). Con **↓ JSON** la guardás para no volver a pagarla.
 3. **▶ Reproducir**. El director lee la charla cada 5–8 s y las slides aparecen solas; la cámara sigue a la slide actual.
 4. **Clic en una slide**: se centra y se vuelve interactiva (rotar el 3D, botones, sliders). **Esc** o clic afuera para salir. **Seguir al speaker** vuelve a enganchar la cámara.
 5. **H** oculta los paneles (modo escenario). **Brief** abre contexto, glosario y paleta (LG-41).
@@ -107,5 +107,6 @@ Hoy los manda `Reproductor` (`src/lib/reproductor.ts`) a medida que el audio pas
 ## Notas
 
 - Modelo por defecto `gpt-5.4-mini`: director sin razonamiento (~1,3 s por lectura) y artista con razonamiento bajo (~7–8 s por slide rica). Se cambia con `OPENAI_MODEL`, `OPENAI_MODEL_ARTISTA` y `OPENAI_REASONING_EFFORT_ARTISTA`.
-- En Vercel, el cuerpo de una función tiene un límite de ~4,5 MB y no hay Whisper local: para la demo conviene transcribir local y cargar el JSON.
+- Con ElevenLabs o Whisper por API, el navegador decodifica el archivo, lo pasa a mono 16 kHz y lo parte en tramos de ~2 min (cortando en silencios) que se transcriben en paralelo. Así no hay límite de duración ni choca con los ~4,5 MB por pedido de Vercel. Whisper local recibe el archivo original (usa ffmpeg).
+- En Vercel no hay Whisper local.
 - Los modelos 3D son estilizados (formas simples): un órgano realista no sale en segundos.

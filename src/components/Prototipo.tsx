@@ -16,6 +16,7 @@ import {
   type EstadoLienzo,
   type Lectura,
 } from "@/lib/lienzo";
+import { EXTENSIONES_ACEPTADAS, prepararAudio } from "@/lib/audio";
 import { Reproductor } from "@/lib/reproductor";
 import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
@@ -31,6 +32,55 @@ const LIMITE_WEB_MB = 4.3;
 
 function esLocal() {
   return ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+}
+
+/** Manda un archivo (o un tramo) a /api/transcribir y devuelve sus segmentos. */
+async function pedirTranscripcion(audio: Blob, nombre: string, motor: Motor): Promise<Segmento[]> {
+  const fd = new FormData();
+  fd.append("audio", audio, nombre);
+  fd.append("motor", motor);
+  const res = await fetch("/api/transcribir", { method: "POST", body: fd });
+  const texto = await res.text();
+  let datos: { error?: string; segmentos?: Segmento[] };
+  try {
+    datos = JSON.parse(texto);
+  } catch {
+    if (res.status === 413) {
+      throw new Error(`el archivo es demasiado grande para la web (máx. ~${LIMITE_WEB_MB} MB por pedido).`);
+    }
+    throw new Error(`el servidor respondió ${res.status}: ${texto.slice(0, 200)}`);
+  }
+  if (!res.ok) throw new Error(datos.error ?? `error ${res.status}`);
+  return datos.segmentos ?? [];
+}
+
+/** Corre fn sobre los items con a lo sumo `limite` en paralelo, conservando el orden. */
+async function enParalelo<T, R>(items: T[], limite: number, fn: (item: T, i: number) => Promise<R>): Promise<R[]> {
+  const salida: R[] = new Array(items.length);
+  let siguiente = 0;
+  const trabajador = async () => {
+    while (siguiente < items.length) {
+      const i = siguiente++;
+      salida[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limite, items.length) }, trabajador));
+  return salida;
+}
+
+function desplazar(seg: Segmento, ms: number): Segmento {
+  if (!ms) return seg;
+  return {
+    ...seg,
+    startMs: seg.startMs + ms,
+    endMs: seg.endMs + ms,
+    words: seg.words?.map((w) => ({ ...w, startMs: w.startMs + ms, endMs: w.endMs + ms })),
+  };
+}
+
+function formatoDuracion(ms: number) {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
 }
 
 export function Prototipo() {
@@ -70,6 +120,7 @@ export function Prototipo() {
   const briefRef = useRef(brief);
   const modoRef = useRef(modo);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const audioRespaldo = useRef<File | null>(null);
   const reproductorRef = useRef<Reproductor | null>(null);
   const abortos = useRef(new Map<string, AbortController>());
   const parcialesRef = useRef<Record<string, string>>({});
@@ -318,12 +369,6 @@ export function Prototipo() {
     setAudioUrl(URL.createObjectURL(f));
     const mb = f.size / 1024 / 1024;
     log(`Audio: ${f.name} (${mb.toFixed(1)} MB). Ahora tocá «Transcribir»: se habilita ▶ Reproducir cuando termina.`);
-    if (!esLocal() && mb > LIMITE_WEB_MB) {
-      log(
-        `En la web el audio puede pesar hasta ~${LIMITE_WEB_MB} MB. Comprimilo, o transcribilo en tu compu y usá «Cargar JSON».`,
-        "error",
-      );
-    }
   };
 
   const alElegirJson = async (f: File | undefined) => {
@@ -338,30 +383,52 @@ export function Prototipo() {
   const transcribir = async () => {
     if (!archivoAudio) return;
     setTranscribiendo(true);
-    log(`Transcribiendo con ${motor}…`);
+    const t0 = performance.now();
     try {
-      const fd = new FormData();
-      fd.append("audio", archivoAudio);
-      fd.append("motor", motor);
-      const res = await fetch("/api/transcribir", { method: "POST", body: fd });
-      const texto = await res.text();
-      let datos: { error?: string; segmentos: Segmento[]; fuente: string; ms: number };
-      try {
-        datos = JSON.parse(texto);
-      } catch {
-        if (res.status === 413) {
-          throw new Error(`el audio es demasiado grande para la web (máx. ~${LIMITE_WEB_MB} MB). Comprimilo o transcribilo en tu compu.`);
-        }
-        throw new Error(`el servidor respondió ${res.status}: ${texto.slice(0, 200)}`);
+      let segs: Segmento[];
+      if (motor === "whisper-local") {
+        // Whisper local usa ffmpeg: abre cualquier formato y no tiene límite de tamaño.
+        log(`Transcribiendo con Whisper local…`);
+        segs = await pedirTranscripcion(archivoAudio, archivoAudio.name, motor);
+      } else {
+        log(`Preparando el audio de ${archivoAudio.name}…`);
+        const prep = await prepararAudio(archivoAudio);
+        const n = prep.tramos.length;
+        log(
+          `Audio de ${formatoDuracion(prep.duracionMs)}` +
+            (n > 1 ? ` en ${n} tramos` : "") +
+            `. Transcribiendo con ${motor === "openai" ? "Whisper (API)" : "ElevenLabs"}…`,
+        );
+        let hechos = 0;
+        const partes = await enParalelo(prep.tramos, 3, async (tramo, i) => {
+          const s = await pedirTranscripcion(tramo.wav, `tramo-${i + 1}.wav`, motor);
+          hechos++;
+          if (n > 1) log(`Tramo ${hechos}/${n} listo`);
+          return s.map((seg) => desplazar(seg, tramo.desdeMs));
+        });
+        segs = partes.flat().map((seg, i) => ({ ...seg, id: `seg-${i + 1}` }));
       }
-      if (!res.ok) throw new Error(datos.error ?? `error ${res.status}`);
-      if (!datos.segmentos?.length) throw new Error("no se detectó voz en el audio");
-      cargarTranscripcion(datos.segmentos, datos.fuente);
-      log(`Transcripto en ${(datos.ms / 1000).toFixed(1)} s`);
+      if (!segs.length) throw new Error("no se detectó voz en el audio");
+      cargarTranscripcion(segs, `${motor}:${archivoAudio.name}`);
+      log(`Transcripto en ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     } catch (e) {
       log(`Transcripción: ${(e as Error).message}`, "error");
     } finally {
       setTranscribiendo(false);
+    }
+  };
+
+  /** Si el navegador no puede reproducir el archivo (algunos videos), se usa su audio decodificado. */
+  const alFallarAudio = async () => {
+    if (!archivoAudio || audioRespaldo.current === archivoAudio) return;
+    audioRespaldo.current = archivoAudio;
+    try {
+      const prep = await prepararAudio(archivoAudio);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      setAudioUrl(URL.createObjectURL(prep.completo));
+      log("El navegador no reproduce este formato: se usa solo su audio.");
+    } catch (e) {
+      log(`No pude reproducir el archivo: ${(e as Error).message}`, "error");
     }
   };
 
@@ -408,7 +475,7 @@ export function Prototipo() {
   /* ---------------- UI ---------------- */
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-[var(--lg-tinta)] text-[var(--lg-papel)]">
-      <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
+      <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" onError={alFallarAudio} />
 
       <ReactFlowProvider>
         <Lienzo
@@ -437,7 +504,7 @@ export function Prototipo() {
 
         <label className="boton">
           Audio
-          <input type="file" accept="audio/*" className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
+          <input type="file" accept={EXTENSIONES_ACEPTADAS} className="hidden" onChange={(e) => alElegirAudio(e.target.files?.[0])} />
         </label>
         <select className="campo" value={motor} onChange={(e) => setMotor(e.target.value as Motor)}>
           <option value="whisper-local">Whisper local</option>

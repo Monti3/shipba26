@@ -1,6 +1,6 @@
 "use client";
 
-import { modoMotorDesde } from "@/core/dominio/motor";
+import { modoMotorDesde, V2_VISIBLE } from "@/core/dominio/motor";
 
 import Link from "next/link";
 import { useSyncExternalStore, type ReactNode, type Ref } from "react";
@@ -210,9 +210,11 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
-            <Fila estado="ok" titulo="Motor" compacto>
-              <SelectorMotor />
-            </Fila>
+            {V2_VISIBLE && (
+              <Fila estado="ok" titulo="Motor" compacto>
+                <SelectorMotor />
+              </Fila>
+            )}
           </ul>
 
           <div className="plano rounded-[26px] p-4">{contexto}</div>
@@ -325,9 +327,11 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             {filaVoz}
             {filaPublico}
-            <Fila estado="ok" titulo="Motor">
-              <SelectorMotor />
-            </Fila>
+            {V2_VISIBLE && (
+              <Fila estado="ok" titulo="Motor">
+                <SelectorMotor />
+              </Fila>
+            )}
           </ul>
 
           <div className="mt-6">{contexto}</div>

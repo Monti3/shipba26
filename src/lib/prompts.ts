@@ -1,4 +1,5 @@
 import { acciones, formas, relaciones, type FotoVisual } from "@/core/dominio/visual";
+import { DIBUJOS } from "@/core/dominio/dibujo";
 import type { Brief } from "./brief";
 import { RICA_CAUSA, RICA_COMPARACION, RICA_METAFORA, RICA_PROPORCION } from "./ejemplos-ricas";
 
@@ -25,6 +26,12 @@ Respondé con:
 - visual_rico: true solo si la explicación se entiende MUCHO mejor con un 3D o 2D interactivo (un órgano, una máquina, un flujo, un corte, una vista explotada, una comparación manipulable). Se evalúa sobre la explicación completa de la slide, no solo sobre la última frase: si la slide actual ya_pidio_visual_rico y la idea sigue siendo la misma, mantené visual_rico en true.
 - visual_idea: si visual_rico, qué construir concretamente y qué tiene que poder tocar el público (ej. «corazón estilizado en 3D con una coronaria tapada y el injerto de bypass; el flujo de sangre pasa por el injerto; botón para mostrar antes/después»). Si no, null.
 - confianza: 0 a 1, qué tan seguro estás de tipo y visual_rico.
+- dibujo: la FORMA de la idea, es decir cómo se relacionan sus partes (no el tema). Se dibuja al instante, así que tiene que ayudar a entender:
+  · orbita: algo gira alrededor de otra cosa (planetas, electrones, un eclipse). ciclo: vuelve a empezar (agua, estaciones, hábitos). camino: pasos de un punto a otro.
+  · engranajes: partes de una máquina que se mueven entre sí. capas: niveles apilados. nucleo: una cosa adentro de otra (célula, átomo, corazón de un problema).
+  · convergencia: varias cosas que terminan en una (causas de un efecto, ingredientes). red: una cosa conectada con muchas. ondas: algo que se propaga (sonido, luz, una noticia).
+  · crecimiento: algo que sube o se acumula. balanza: dos cosas enfrentadas. momentos: hechos en el tiempo. voz: anécdota u opinión.
+  Elegí siempre la más específica; «red» solo si ninguna otra describe la idea. Si dos sirven, no repitas la de la slide actual.
 
 La idea, los puntos y el dato salen SOLO de lo que el speaker ya dijo: no anticipes lo que va a explicar después (si recién presenta el tema, puntos puede ir vacío). Nunca inventes datos, cifras ni nombres que no dijo. Respetá la ortografía del glosario. Si la ventana es solo saludo o relleno: accion «seguir» con la slide actual (o «nueva» con un título de apertura si no hay ninguna).`;
 
@@ -54,7 +61,7 @@ const texto = { type: "string" };
 export const ESQUEMA_LECTURA = {
   type: "object",
   additionalProperties: false,
-  required: ["tema", "tipo", "accion", "titulo", "idea", "puntos", "dato", "visual_rico", "visual_idea", "confianza"],
+  required: ["tema", "tipo", "accion", "titulo", "idea", "puntos", "dato", "visual_rico", "visual_idea", "confianza", "dibujo"],
   properties: {
     tema: texto,
     tipo: {
@@ -73,6 +80,7 @@ export const ESQUEMA_LECTURA = {
     },
     visual_rico: { type: "boolean" },
     visual_idea: { type: ["string", "null"] },
+    dibujo: { type: "string", enum: DIBUJOS },
     confianza: { type: "number" },
   },
 } as const;
@@ -83,7 +91,7 @@ export const ESQUEMA_LECTURA = {
 
 export const SISTEMA_ARTISTA = `Sos el artista técnico de LiveGuide. Mientras alguien da una charla, escribís en segundos el código de UNA slide interactiva que reemplaza a un placeholder. Tiene que sentirse como una interfaz de Black Mirror: limpia, fría, viva, y que el público quiera tocarla (rotar, apretar, deslizar, tocar una pieza).
 
-SALIDA: solo el fragmento que va dentro de <body>: opcionalmente <style> y HTML, y un <script type="module">. Sin \`\`\`, sin <html>/<head>/<body>, sin explicaciones ni comentarios. El PRIMER carácter de tu respuesta es «<»: nunca escribas tu plan ni razonamiento como texto (se vería en la slide). ECONOMÍA: entre 25 y 50 líneas. Usá las piezas del kit; no reimplementes lo que ya hace. Cuanto menos código, más rápido llega a pantalla.
+SALIDA: solo el fragmento que va dentro de <body>: opcionalmente <style> y HTML, y un <script type="module">. Sin \`\`\`, sin <html>/<head>/<body>, sin explicaciones ni comentarios. Tu respuesta se pega tal cual en la pantalla del público: empieza con «<» y nunca lleva notas, planes ni cálculos en texto. ECONOMÍA: entre 25 y 50 líneas. Usá las piezas del kit; no reimplementes lo que ya hace. Cuanto menos código, más rápido llega a pantalla.
 
 LIENZO: #slide de 1280×720 px. El kit ya arma la columna izquierda (título, notas, controles) y la escena 3D ocupa el 62 % derecho.
 
@@ -187,7 +195,7 @@ function mensajePieza(entrada: {
     `Lo último que dijo el speaker: «${entrada.transcripcion.slice(-700)}»`,
     `PEDIDO ESPECIAL: SUMÁ UNA PIEZA. El speaker acaba de agregar: ${entrada.sumar.map((x) => `«${x}»`).join(" y ")}. Dibujá SOLO eso, para que aparezca dentro de la escena que ya está.
 
-Esta vez la SALIDA es distinta: solo sentencias de JavaScript, de 4 a 15 líneas, sin <script>, sin import, sin HTML, sin \`\`\`. Ya tenés definidos:
+Esta vez la SALIDA es distinta: solo sentencias de JavaScript, de 4 a 15 líneas, sin <script>, sin import, sin HTML, sin \`\`\`, sin notas ni planes en texto: la primera línea ya es código. Ya tenés definidos:
 - LG: las piezas del kit (pieza, capas, flujo, tubo, curva, etiqueta, onda, material, vidrio, brillo, tween). No hay titulo, nota, controles, conmutador ni escena3d.
 - esc: la escena viva (esc.agregar, esc.cada, esc.tocar). THREE.
 - caja: lo que ocupa hoy el modelo: caja.centro [x,y,z], caja.min [x,y,z], caja.max [x,y,z], caja.radio.

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { esEnsayo, modoMotorDesde } from "@/core/dominio/motor";
+import { esEnsayo, modoMotorDesde, V2_VISIBLE } from "@/core/dominio/motor";
 import { Prototipo } from "../Prototipo";
 
 /** El ensayo V2 se baja aparte: el estudio V1 no carga ni una línea del laboratorio. */
@@ -26,8 +26,11 @@ export function ElegirMotor() {
   const busqueda = useSearchParams();
   // La decisión se toma al montar y no cambia mientras dure: pasar de un motor a otro es
   // navegar de nuevo (carga completa o una visita nueva vía EstudioFresco), nunca un cambio en caliente.
-  const [modo] = useState(() => modoMotorDesde(busqueda));
-  const [ensayo] = useState(() => esEnsayo(busqueda));
+  const [modo] = useState(() => {
+    const m = modoMotorDesde(busqueda);
+    return !V2_VISIBLE && m === "v2" ? "v1" : m;
+  });
+  const [ensayo] = useState(() => V2_VISIBLE && esEnsayo(busqueda));
   if (ensayo) return <LaboratorioV2 />;
   return <Prototipo motor={modo} />;
 }

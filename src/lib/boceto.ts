@@ -1,3 +1,4 @@
+import type { Dibujo } from "@/core/dominio/dibujo";
 import type { Slide } from "./lienzo";
 
 /**
@@ -11,7 +12,7 @@ import type { Slide } from "./lienzo";
 const W = 720;
 const H = 560;
 
-type Datos = Pick<Slide, "tipo" | "puntos" | "dato"> & { id?: string };
+type Datos = Pick<Slide, "tipo" | "puntos" | "dato" | "dibujo"> & { id?: string };
 
 const escapar = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -27,8 +28,8 @@ const corto = (s: string, max = 72) => {
 const seg = (n: number) => `${n.toFixed(2)}s`;
 
 /** Trazo que se dibuja solo. */
-const trazo = (forma: string, demora: number, color = "var(--cian)") =>
-  `<${forma} class="bz-t" pathLength="1" stroke="${color}" style="animation-delay:${seg(demora)}"/>`;
+const trazo = (forma: string, demora: number, color = "var(--cian)", clave = "") =>
+  `<${forma}${clave && ` data-k="${clave}"`} class="bz-t" pathLength="1" stroke="${color}" style="animation-delay:${seg(demora)}"/>`;
 
 const etiqueta = (texto: string, x: number, y: number, demora: number, n?: number) =>
   `<div class="bz-e" style="left:${x}px;top:${y}px;animation-delay:${seg(demora)}">${
@@ -44,9 +45,9 @@ const svg = (contenido: string) =>
 
 /** Pasos en orden: estaciones unidas por un camino que se recorre. */
 function proceso(puntos: string[]) {
-  const n = Math.max(3, puntos.length);
-  const paso = (W - 160) / (n - 1);
-  const nodos = Array.from({ length: n }, (_, i) => ({ x: 80 + i * paso, y: i % 2 ? 330 : 190 }));
+  const n = puntos.length || 3;
+  const paso = n > 1 ? (W - 160) / (n - 1) : 0;
+  const nodos = Array.from({ length: n }, (_, i) => ({ x: n > 1 ? 80 + i * paso : W / 2, y: i % 2 ? 330 : 190 }));
   const camino = nodos.reduce((d, p, i) => {
     if (!i) return `M${p.x} ${p.y}`;
     const a = nodos[i - 1];
@@ -55,7 +56,14 @@ function proceso(puntos: string[]) {
   }, "");
   return (
     svg(
-      trazo(`path d="${camino}"`, 0.1) +
+      nodos
+        .slice(1)
+        .map((p, i) => {
+          const a = nodos[i];
+          const m = (a.x + p.x) / 2;
+          return trazo(`path d="M${a.x} ${a.y} C${m} ${a.y} ${m} ${p.y} ${p.x} ${p.y}"`, 0.1 + i * 0.2);
+        })
+        .join("") +
         nodos
           .map(
             (p, i) =>
@@ -65,7 +73,7 @@ function proceso(puntos: string[]) {
           )
           .join(""),
     ) +
-    viajera(camino, n * 0.9, 1) +
+    (n > 1 ? viajera(camino, n * 0.9, 1) : "") +
     puntos.map((t, i) => etiqueta(t, nodos[i].x, nodos[i].y + 62, 0.5 + i * 0.22, i + 1)).join("")
   );
 }
@@ -105,7 +113,7 @@ function capas(puntos: string[]) {
   return (
     svg(
       Array.from({ length: n }, (_, k) => n - 1 - k)
-        .map((i) => `<path class="bz-f" d="${placa(i)}"/>${trazo(`path d="${placa(i)}"`, 0.1 + i * 0.2, colores[i % colores.length])}`)
+        .map((i) => `<path data-k="f${i}" class="bz-f" d="${placa(i)}"/>${trazo(`path d="${placa(i)}"`, 0.1 + i * 0.2, colores[i % colores.length], `t${i}`)}`)
         .join("") + puntos.map((_, i) => trazo(`path d="M${cx + 188} ${y(i)} H472"`, 0.6 + i * 0.2, "var(--texto3)")).join(""),
     ) +
     viajera(`M${cx} ${y(0) - 90} V${y(n - 1) + 90}`, 3, 1) +
@@ -132,14 +140,14 @@ function comparacion(puntos: string[]) {
 }
 
 /** La cifra que se dijo, grande. El arco solo mide algo si es un porcentaje. */
-function cifra(dato: NonNullable<Slide["dato"]>, puntos: string[] = []) {
+function cifra(dato: NonNullable<Slide["dato"]>, puntos: string[]) {
   const cx = W / 2;
-  const cy = puntos.length ? 190 : 250;
-  const r = puntos.length ? 170 : 200;
+  const cy = 190;
+  const r = 170;
   const m = dato.valor.trim().match(/^(\d{1,3}(?:[.,]\d+)?)\s*%$/);
   const parte = m ? Number(m[1].replace(",", ".")) / 100 : null;
   const valor = corto(dato.valor, 24);
-  const tam = valor.length <= 4 ? 136 : valor.length <= 7 ? 92 : valor.length <= 12 ? 56 : 36;
+  const tam = valor.length <= 4 ? 116 : valor.length <= 7 ? 80 : valor.length <= 12 ? 48 : 32;
   return (
     svg(
       `<g class="bz-g" style="transform-origin:${cx}px ${cy}px;animation-duration:30s"><circle cx="${cx}" cy="${cy}" r="${r + 26}" stroke="var(--texto3)" stroke-dasharray="2 12"/></g>` +
@@ -150,7 +158,35 @@ function cifra(dato: NonNullable<Slide["dato"]>, puntos: string[] = []) {
     ) +
     `<div class="bz-n" style="top:${cy}px;font-size:${tam}px">${escapar(valor)}</div>` +
     (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, cx, cy + r + 40, 0.6) : "") +
-    (puntos.length ? fila(puntos, 480) : "")
+    fila(puntos, 480)
+  );
+}
+
+/** Una idea y lo que cuelga de ella. */
+function concepto(puntos: string[]) {
+  const n = Math.max(3, puntos.length);
+  const cx = W / 2;
+  const cy = 250;
+  const sat = Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + ((i + 0.5) / n) * Math.PI * 2;
+    return { x: cx + Math.cos(a) * 250, y: cy + Math.sin(a) * 165 };
+  });
+  return (
+    svg(
+      sat.map((p, i) => trazo(`path d="M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}"`, 0.3 + i * 0.15, "var(--texto3)")).join("") +
+        sat
+          .map(
+            (p, i) =>
+              `<circle class="bz-f" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"/>` +
+              trazo(`circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"`, 0.5 + i * 0.15, i % 2 ? "var(--cian)" : "var(--acento2)"),
+          )
+          .join("") +
+        `<circle data-k="cf" class="bz-f" cx="${cx}" cy="${cy}" r="70"/>` +
+        trazo(`circle cx="${cx}" cy="${cy}" r="70"`, 0.1, "var(--acento)", "ct") +
+        `<circle class="bz-p" cx="${cx}" cy="${cy}" r="18" style="animation-delay:.8s"/>`,
+    ) +
+    sat.map((p, i) => viajera(`M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`, 2.4, 1 + i * 0.5)).join("") +
+    puntos.map((t, i) => etiqueta(t, sat[i].x, sat[i].y + 48, 0.7 + i * 0.15)).join("")
   );
 }
 
@@ -172,10 +208,15 @@ function relato(puntos: string[]) {
 function momentos(puntos: string[]) {
   const x = (i: number) => (W * (i + 0.5)) / puntos.length;
   const y = (i: number) => 300 - i * 45;
-  const camino = `M20 ${y(0) + 25} ${puntos.map((_, i) => `L${x(i)} ${y(i)}`).join(" ")} L${W - 10} ${y(puntos.length - 1) - 25}`;
+  const n = puntos.length;
+  const p = [`20 ${y(0) + 25}`, ...puntos.map((_, i) => `${x(i)} ${y(i)}`), `${W - 10} ${y(n - 1) - 25}`];
+  const camino = `M${p.join(" L")}`;
   return (
     svg(
-      trazo(`path d="${camino}"`, 0.1, "var(--acento2)") +
+      p
+        .slice(1)
+        .map((b, i) => trazo(`path d="M${p[i]} L${b}"`, 0.1 + i * 0.2, "var(--acento2)", i === n ? "fin" : `m${i}`))
+        .join("") +
         puntos
           .map(
             (_, i) =>
@@ -189,203 +230,219 @@ function momentos(puntos: string[]) {
   );
 }
 
-/** Puntos en una fila, cuando el dibujo no tiene un lugar propio para cada uno. */
-const fila = (puntos: string[], y: number) =>
-  puntos.map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.7 + i * 0.15)).join("");
+/* ---------------- formas de la idea ---------------- */
+// Cada punto tiene su lugar: no hay nodos vacíos, y lo que se suma no mueve de más a lo que ya está.
 
-/** Ideas como columnas tipográficas que suben una tras otra (sin diagrama). */
-function columnas(puntos: string[]) {
-  const n = Math.max(2, puntos.length);
-  const ancho = (W - 40) / n;
+const COLORES = ["var(--cian)", "var(--acento2)", "var(--acento)", "var(--coral)"];
+const r1 = (n: number) => n.toFixed(1);
+
+/** Punto que recorre un camino cerrado sin apagarse. */
+const satelite = (camino: string, color: string, tam: number, dura: number, clave: string) =>
+  `<i data-k="${clave}" class="bz-s" style="offset-path:path('${camino}');width:${tam}px;height:${tam}px;background:${color};animation-duration:${dura}s,.6s"></i>`;
+
+/** Como `fila`, con el color de lo que nombra. */
+const filaDeColor = (puntos: string[], y: number) =>
+  puntos
+    .map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.6 + i * 0.15).replace('">', `"><s style="background:${COLORES[i % 4]}"></s>`))
+    .join("");
+
+/** Algo que gira alrededor de otra cosa. */
+function orbita(puntos: string[]) {
+  const n = Math.max(1, puntos.length);
+  const cx = W / 2;
+  const cy = 220;
+  const radios = Array.from({ length: n }, (_, i) => ({ x: 130 + i * 70, y: 52 + i * 42 }));
+  const elipse = ({ x, y }: { x: number; y: number }) => `M${cx - x} ${cy} A${x} ${y} 0 1 1 ${cx + x} ${cy} A${x} ${y} 0 1 1 ${cx - x} ${cy}`;
   return (
     svg(
-      Array.from({ length: n }, (_, i) => {
-        const x = 20 + i * ancho;
-        return trazo(`path d="M${x + 8} 120 V440"`, 0.1 + i * 0.18, i % 2 ? "var(--cian)" : "var(--acento)");
-      }).join(""),
+      radios.map((r, i) => trazo(`path d="${elipse(r)}"`, 0.1 + i * 0.2, "var(--texto3)", `o${i}`)).join("") +
+        `<circle data-k="halo" class="bz-h" cx="${cx}" cy="${cy}" r="66" stroke="var(--acento)"/><circle data-k="sol" class="bz-i" cx="${cx}" cy="${cy}" r="44" fill="var(--acento)"/>`,
     ) +
+    radios.map((r, i) => satelite(elipse(r), COLORES[i % 4], 26 - i * 2, 9 + i * 5, `s${i}`)).join("") +
+    filaDeColor(puntos, 455)
+  );
+}
+
+/** Algo que termina donde empezó. */
+function ciclo(puntos: string[]) {
+  const n = puntos.length || 3;
+  const cx = W / 2;
+  const cy = 270;
+  const r = 135;
+  const en = (i: number) => -Math.PI / 2 + (i / n) * Math.PI * 2;
+  const vuelta = `M${cx} ${cy - r} A${r} ${r} 0 1 1 ${cx} ${cy + r} A${r} ${r} 0 1 1 ${cx} ${cy - r}`;
+  return (
+    svg(
+      trazo(`path d="${vuelta}"`, 0.1, "var(--acento2)", "v") +
+        `<g data-k="g" class="bz-g" style="transform-origin:${cx}px ${cy}px;animation-duration:24s"><circle cx="${cx}" cy="${cy}" r="92" stroke="var(--texto3)" stroke-dasharray="2 12"/></g>` +
+        Array.from({ length: n }, (_, i) => {
+          const c = `cx="${r1(cx + Math.cos(en(i)) * r)}" cy="${r1(cy + Math.sin(en(i)) * r)}" r="20"`;
+          return `<circle data-k="f${i}" class="bz-f" ${c}/>${trazo(`circle ${c}`, 0.4 + i * 0.2, COLORES[i % 4], `t${i}`)}`;
+        }).join(""),
+    ) +
+    satelite(vuelta, "var(--acento)", 16, 6, "s") +
     puntos
-      .map(
-        (t, i) =>
-          `<div class="bz-c" style="left:${20 + i * ancho + 24}px;width:${ancho - 40}px;animation-delay:${seg(0.3 + i * 0.18)}"><b>${String(i + 1).padStart(2, "0")}</b>${escapar(corto(t, 80))}</div>`,
-      )
+      .map((t, i) => etiqueta(t, cx + Math.cos(en(i)) * 275, cy + Math.sin(en(i)) * 208, 0.6 + i * 0.2).replace("bz-e", "bz-e bz-m"))
       .join("")
   );
 }
 
-/** Ondas concéntricas: la idea se expande y cada punto es un anillo más. */
-function ondas(puntos: string[]) {
-  const cx = 200;
-  const cy = 280;
-  const n = Math.max(3, puntos.length);
+/** Varias cosas que terminan en una. */
+function convergencia(puntos: string[]) {
+  const n = puntos.length || 3;
+  const y = (i: number) => 270 + (i - (n - 1) / 2) * 112;
+  const via = (i: number) => `M250 ${y(i)} C400 ${y(i)} 400 270 520 270`;
   return (
     svg(
-      Array.from({ length: n }, (_, i) => {
-        const r = 50 + i * 55;
-        return `<circle class="bz-r" cx="${cx}" cy="${cy}" r="${r}" stroke="${["var(--acento)", "var(--acento2)", "var(--cian)", "var(--texto3)"][i % 4]}" style="transform-origin:${cx}px ${cy}px;animation-delay:${seg(i * 0.5)}"/>` +
-          trazo(`circle cx="${cx}" cy="${cy}" r="${r}"`, 0.1 + i * 0.2, "var(--linea)");
-      }).join("") +
-        puntos.map((_, i) => trazo(`path d="M${cx + 50 + i * 55} ${cy} Q${380} ${150 + i * 110} 452 ${150 + i * 110}"`, 0.6 + i * 0.2, "var(--texto3)")).join(""),
-    ) + puntos.map((t, i) => etiqueta(t, 468, 150 + i * 110, 0.8 + i * 0.2).replace("bz-e", "bz-e bz-l")).join("")
-  );
-}
-
-/** Red de nodos: cada punto se conecta con los demás, como una constelación. */
-function red(puntos: string[]) {
-  const n = Math.max(3, puntos.length);
-  const pos = [
-    { x: 150, y: 150 },
-    { x: 560, y: 120 },
-    { x: 600, y: 400 },
-    { x: 180, y: 420 },
-  ].slice(0, n);
-  const lineas: string[] = [];
-  pos.forEach((a, i) =>
-    pos.forEach((b, j) => {
-      if (j > i) lineas.push(trazo(`path d="M${a.x} ${a.y} L${b.x} ${b.y}"`, 0.2 + (i + j) * 0.1, "var(--texto3)"));
-    }),
-  );
-  return (
-    svg(
-      lineas.join("") +
-        pos
-          .map(
-            (p, i) =>
-              `<circle class="bz-p" cx="${p.x}" cy="${p.y}" r="9" style="animation-delay:${seg(0.4 + i * 0.3)}"/>` +
-              trazo(`rect x="${p.x - 22}" y="${p.y - 22}" width="44" height="44" rx="12"`, 0.3 + i * 0.15, i % 2 ? "var(--cian)" : "var(--acento)"),
-          )
-          .join(""),
+      Array.from({ length: n }, (_, i) => trazo(`path d="${via(i)}"`, 0.2 + i * 0.2, COLORES[i % 4], `t${i}`)).join("") +
+        `<circle data-k="halo" class="bz-h" cx="590" cy="270" r="92" stroke="var(--acento)"/><circle data-k="cf" class="bz-f" cx="590" cy="270" r="70"/>` +
+        trazo('circle cx="590" cy="270" r="70"', 0.7, "var(--acento)", "ct") +
+        '<circle class="bz-p" cx="590" cy="270" r="24" style="animation-delay:1s"/>',
     ) +
-    pos.map((a, i) => viajera(`M${a.x} ${a.y} L${pos[(i + 1) % pos.length].x} ${pos[(i + 1) % pos.length].y}`, 2.6, 1 + i * 0.4)).join("") +
-    puntos.map((t, i) => etiqueta(t, pos[i].x, pos[i].y + 40, 0.6 + i * 0.15)).join("")
+    Array.from({ length: n }, (_, i) => viajera(via(i), 2.2, 0.9 + i * 0.4)).join("") +
+    puntos.map((t, i) => etiqueta(t, 0, y(i), 0.4 + i * 0.2).replace("bz-e", "bz-e bz-l")).join("")
   );
 }
 
-/** Escalera: cada punto sube un escalón. */
-function escalera(puntos: string[]) {
-  const n = Math.max(3, puntos.length);
-  const paso = (W - 80) / n;
-  const camino = Array.from({ length: n }, (_, i) => `${i ? "" : "M40 470 "}V${430 - i * 95} H${40 + (i + 1) * paso}`).join(" ");
-  return (
-    svg(
-      trazo(`path d="${camino}"`, 0.1, "var(--acento2)") +
-        Array.from({ length: n }, (_, i) => `<circle class="bz-p" cx="${40 + (i + 0.5) * paso}" cy="${430 - i * 95}" r="9" style="animation-delay:${seg(0.8 + i * 0.4)}"/>`).join(""),
-    ) +
-    viajera(camino, n * 1.1, 1) +
-    puntos.map((t, i) => etiqueta(t, 40 + (i + 0.5) * paso, 448 - i * 95, 0.5 + i * 0.22, i + 1)).join("")
-  );
-}
-
-/** Ciclo: los pasos dan la vuelta y vuelven a empezar. */
-function ciclo(puntos: string[]) {
-  const n = Math.max(3, puntos.length);
-  const cx = W / 2;
+/** Una cosa adentro de otra. */
+function nucleo(puntos: string[]) {
+  const n = Math.max(2, puntos.length);
+  const cx = puntos.length ? 220 : W / 2;
   const cy = 270;
-  const r = 180;
-  const nodos = Array.from({ length: n }, (_, i) => {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-    return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
-  });
-  const aro = `M${cx} ${cy - r} A${r} ${r} 0 1 1 ${cx - 0.1} ${cy - r}`;
+  const radio = (i: number) => 70 + (i * 140) / (n - 1);
+  const y = (i: number) => cy + (i - (puntos.length - 1) / 2) * 104;
   return (
     svg(
-      trazo(`path d="${aro}"`, 0.1, "var(--texto3)") +
-        nodos
-          .map(
-            (p, i) =>
-              `<circle class="bz-f" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26"/>` +
-              trazo(`circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26"`, 0.3 + i * 0.2, i % 2 ? "var(--cian)" : "var(--acento)"),
-          )
-          .join(""),
-    ) +
-    viajera(aro, 6, 1) +
-    viajera(aro, 6, 4) +
-    puntos.map((t, i) => etiqueta(t, nodos[i].x, nodos[i].y + 36, 0.5 + i * 0.2, i + 1)).join("")
+      Array.from({ length: n }, (_, k) => n - 1 - k)
+        .map((i) => `<circle data-k="r${i}" class="bz-c" cx="${cx}" cy="${cy}" r="${r1(radio(i))}" stroke="${COLORES[i % 4]}" fill="${COLORES[i % 4]}" style="transform-origin:${cx}px ${cy}px;animation-delay:${seg(i * 0.35)}"/>`)
+        .join("") +
+        `<circle data-k="p" class="bz-p" cx="${cx}" cy="${cy}" r="26" style="animation-delay:.6s"/>`,
+    ) + puntos.map((t, i) => etiqueta(t, 478, y(i), 0.6 + i * 0.2).replace("bz-e", "bz-e bz-l").replace('">', `"><s style="background:${COLORES[i % 4]}"></s>`)).join("")
   );
 }
 
-/** Versus: dos mitades que se enfrentan. */
-function versus(puntos: string[]) {
-  const izq = puntos.filter((_, i) => i % 2 === 0);
-  const der = puntos.filter((_, i) => i % 2 === 1);
+/** Algo que se propaga. */
+function ondas(puntos: string[]) {
+  const onda = (alto: number) => `M-360 230 ${Array.from({ length: 6 }, (_, i) => `Q${-270 + i * 180} ${230 + (i % 2 ? alto : -alto)} ${-180 + i * 180} 230`).join(" ")} T900 230 T1080 230`;
   return (
-    svg(
-      trazo(`path d="M${W / 2} 60 V500"`, 0.1, "var(--texto3)") +
-        trazo(`rect x="60" y="120" width="240" height="300" rx="22"`, 0.3, "var(--cian)") +
-        trazo(`rect x="${W - 300}" y="120" width="240" height="300" rx="22"`, 0.45, "var(--acento)") +
-        `<circle class="bz-p" cx="${W / 2}" cy="270" r="12" style="animation-delay:.9s"/>`,
-    ) +
-    `<div class="bz-vs" style="animation-delay:.6s">vs</div>` +
-    izq.map((t, i) => etiqueta(t, 180, 180 + i * 110, 0.6 + i * 0.2)).join("") +
-    der.map((t, i) => etiqueta(t, W - 180, 180 + i * 110, 0.7 + i * 0.2)).join("")
+    `<div class="bz-x">${svg(
+      [190, 130, 70]
+        .map((alto, i) => `<path data-k="w${i}" class="bz-w" d="${onda(alto)}" stroke="${COLORES[i]}" style="animation-duration:${3.2 + i * 1.3}s"/>`)
+        .join(""),
+    )}</div>` + filaDeColor(puntos, 430)
   );
 }
 
-/** Barras que crecen: el dato como proporción visible. */
-function barras(dato: NonNullable<Slide["dato"]>) {
-  const valor = corto(dato.valor, 24);
+/** Algo que sube o se acumula. */
+function crecimiento(puntos: string[]) {
+  const n = puntos.length || 3;
+  const x = (i: number) => (W * (i + 0.5)) / n;
+  const y = (px: number) => 390 - 320 * Math.pow(px / W, 1.7);
+  const pasos = Array.from({ length: 13 }, (_, i) => `${i * 60} ${r1(y(i * 60))}`);
+  const curva = `M${pasos.join(" L")}`;
   return (
     svg(
-      Array.from({ length: 9 }, (_, i) => {
-        const x = 70 + i * 66;
-        const alto = 40 + Math.abs(Math.sin(i * 1.3 + 0.4)) * 150 + (i === 6 ? 70 : 0);
-        return `<rect class="bz-h" x="${x}" y="${480 - alto}" width="40" height="${alto}" rx="6" fill="${i === 6 ? "var(--acento)" : "color-mix(in srgb,var(--texto) 14%,transparent)"}" style="transform-origin:${x}px 480px;animation-delay:${seg(i * 0.07)}"/>`;
-      }).join("") + trazo(`path d="M40 480 H${W - 40}"`, 0.1, "var(--texto3)"),
+      `<path data-k="area" class="bz-i" d="${curva} L${W} 410 L0 410 Z" fill="color-mix(in srgb,var(--acento2) 12%,transparent)"/>` +
+        trazo(`path d="M0 410 H${W}"`, 0, "var(--texto3)", "base") +
+        trazo(`path d="${curva}"`, 0.2, "var(--acento2)", "curva") +
+        Array.from({ length: n }, (_, i) => {
+          const c = `cx="${r1(x(i))}" cy="${r1(y(x(i)))}" r="13"`;
+          return `<circle data-k="f${i}" class="bz-f" ${c}/>${trazo(`circle ${c}`, 0.5 + i * 0.2, "var(--acento)", `t${i}`)}`;
+        }).join(""),
     ) +
-    `<div class="bz-n" style="top:90px;font-size:${valor.length <= 6 ? 110 : 64}px">${escapar(valor)}</div>` +
-    (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, W / 2, 510, 0.6) : "")
+    viajera(curva, 3.4, 1) +
+    fila(puntos, 432)
   );
 }
 
-/** Semilla estable por slide: dos slides seguidas casi nunca eligen el mismo dibujo. */
-const semilla = (id = "") => {
-  // Slides consecutivas (s1, s2, s3…) rotan el catálogo: dos seguidas nunca repiten dibujo.
-  const n = Number(id.match(/\d+/)?.[0]);
-  if (Number.isFinite(n)) return n;
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h;
+/** Una cosa conectada con otras: un lugar fijo para cada punto. */
+function red(puntos: string[]) {
+  const cx = W / 2;
+  const cy = 235;
+  const lugares = [{ x: 610, y: 110 }, { x: 110, y: 110 }, { x: 610, y: 365 }, { x: 110, y: 365 }];
+  const sat = puntos.length ? lugares.slice(0, puntos.length) : lugares;
+  return (
+    svg(
+      sat.map((p, i) => trazo(`path d="M${cx} ${cy} L${p.x} ${p.y}"`, 0.3 + i * 0.15, "var(--texto3)", `l${i}`)).join("") +
+        sat
+          .map((p, i) => `<circle data-k="f${i}" class="bz-f" cx="${p.x}" cy="${p.y}" r="34"/>${trazo(`circle cx="${p.x}" cy="${p.y}" r="34"`, 0.5 + i * 0.15, COLORES[i % 4], `t${i}`)}`)
+          .join("") +
+        `<circle data-k="halo" class="bz-h" cx="${cx}" cy="${cy}" r="98" stroke="var(--acento)"/><circle data-k="cf" class="bz-f" cx="${cx}" cy="${cy}" r="76"/>` +
+        trazo(`circle cx="${cx}" cy="${cy}" r="76"`, 0.1, "var(--acento)", "ct") +
+        `<circle class="bz-p" cx="${cx}" cy="${cy}" r="22" style="animation-delay:.8s"/>`,
+    ) +
+    sat.map((p, i) => viajera(`M${cx} ${cy} L${p.x} ${p.y}`, 2.4, 1 + i * 0.5)).join("") +
+    puntos.map((t, i) => etiqueta(t, sat[i].x, sat[i].y + 48, 0.7 + i * 0.15)).join("")
+  );
+}
+
+const FORMAS: Record<Dibujo, (puntos: string[]) => string> = {
+  orbita,
+  ciclo,
+  convergencia,
+  nucleo,
+  ondas,
+  crecimiento,
+  red,
+  capas,
+  camino: proceso,
+  engranajes: mecanismo,
+  balanza: comparacion,
+  momentos: (p) => (p.length > 1 ? momentos(p) : relato(p)),
+  voz: relato,
 };
-const elegir = <T,>(opciones: T[], id?: string) => opciones[semilla(id) % opciones.length];
 
-/** Pone una clave estable (data-k) a cada pieza del dibujo, así el morph en vivo sabe qué conservar. */
-function conClaves(html: string): string {
-  let i = 0;
-  return html.replace(/<(circle|path|rect|g|i|div)(?=[\s>])(?![^>]*data-k)/g, (m) => `${m} data-k="k${i++}"`);
+/** Si el director no eligió: formas que no afirman de más, y dos slides seguidas nunca salen iguales. */
+const POR_TIPO: Record<Slide["tipo"], Dibujo[]> = {
+  // «red» (núcleo con satélites) solo si el director lo pide: por defecto se veía siempre igual.
+  concepto: ["ondas", "orbita", "nucleo", "convergencia"],
+  proceso: ["camino"],
+  mecanismo: ["engranajes", "capas"],
+  comparacion: ["balanza"],
+  dato: ["crecimiento"],
+  historia: ["momentos"],
+  opinion: ["voz"],
+};
+
+function elegir({ tipo, dibujo, id }: Datos): Dibujo {
+  const opciones = POR_TIPO[tipo];
+  return dibujo ?? opciones[(Number(id?.match(/\d+/)?.[0] ?? 1) - 1) % opciones.length];
 }
+
+/** Puntos en una fila, cuando el dibujo no tiene un lugar propio para cada uno. */
+const fila = (puntos: string[], y: number) =>
+  puntos.map((t, i) => etiqueta(t, (W * (i + 0.5)) / puntos.length, y, 0.7 + i * 0.15)).join("");
 
 /**
- * Elige el dibujo por tipo de idea y lo varía por slide (no siempre el mismo gráfico).
- * `v2` se mantiene por compatibilidad: hoy ambos caminos usan el catálogo completo.
+ * `v2`: etiquetas de hasta 72 caracteres y el dibujo que pide la forma de la idea (`FORMAS`).
+ * Sin `v2` (/vivo?escena=1 y la home), el boceto de siempre.
  */
-export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
-  const p = puntos
-    .map((t) => (v2 ? t.trim() : corto(t, 52)))
-    .filter(Boolean)
-    .slice(0, 4);
-  let forma: string;
-  let dibujo: string;
-  if (tipo === "dato" && dato?.valor.trim()) {
-    forma = elegir(["cifra", "barras"], id);
-    dibujo = forma === "cifra" ? cifra(dato, p) : barras(dato);
-  } else {
-    const opciones: Record<string, Array<[string, (p: string[]) => string]>> = {
-      proceso: [["proceso", proceso], ["escalera", escalera], ["ciclo", ciclo]],
-      mecanismo: [["mecanismo", mecanismo], ["capas", capas], ["ondas", ondas]],
-      comparacion: [["versus", versus], ["comparacion", comparacion]],
-      historia: [["momentos", p.length > 1 ? momentos : relato], ["relato", relato]],
-      opinion: [["relato", relato], ["columnas", columnas]],
-    };
-    const lista = opciones[tipo] ?? [["columnas", columnas], ["red", red], ["ondas", ondas], ["escalera", escalera]];
-    const [f, fn] = elegir(lista, id);
-    forma = f;
-    dibujo = fn(p);
+export function boceto(datos: Datos, v2 = false): string {
+  const { tipo, puntos, dato } = datos;
+  const p = puntos.map((t) => (v2 ? t.trim() : corto(t, 52))).filter(Boolean).slice(0, 4);
+  if (v2 && !(tipo === "dato" && dato?.valor.trim())) {
+    const forma = elegir(datos);
+    return `<div class="bz" data-k="${forma}" aria-hidden="true">${FORMAS[forma](p)}</div>`;
   }
-  return `<div class="bz" data-forma="${forma}" aria-hidden="true">${conClaves(dibujo)}</div>`;
+  // `forma` identifica al dibujo: si la slide crece con la misma forma, solo se mueve lo que cambia.
+  const [forma, dibujo] =
+    tipo === "dato" && dato?.valor.trim()
+      ? ["cifra", cifra(dato, p)]
+      : tipo === "proceso"
+        ? ["proceso", proceso(p)]
+        : tipo === "mecanismo"
+          ? ["mecanismo", mecanismo(p)]
+          : tipo === "comparacion"
+            ? ["comparacion", comparacion(p)]
+            : tipo === "historia" || tipo === "opinion"
+              ? ["relato", relato(p)]
+              : ["concepto", concepto(p)];
+  return `<div class="bz" data-k="${forma}" aria-hidden="true">${dibujo}</div>`;
 }
 
 export const BOCETO_CSS = `
 .bz{position:absolute;left:520px;top:72px;width:${W}px;height:${H}px}
+.bz *{transition:cx .8s,cy .8s,r .8s,d .8s,left .8s,top .8s,transform-origin .8s;transition-timing-function:cubic-bezier(.4,0,.2,1)}
 .bz svg{position:absolute;inset:0;overflow:visible}
 .bz-t{stroke-dasharray:1;stroke-dashoffset:1;animation:bzT .9s cubic-bezier(.4,0,.2,1) forwards}
 .bz-f{fill:var(--fondo)}
@@ -399,21 +456,26 @@ export const BOCETO_CSS = `
 .bz-e b{display:block;margin-bottom:4px;font:400 13px var(--mono);color:var(--acento)}
 .bz-l{width:232px;text-align:left;transform:translateY(-50%)}
 .bz-n{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;line-height:1;font-weight:200;letter-spacing:-.04em;opacity:0;animation:bzI .6s .2s forwards}
-.bz-c{position:absolute;top:150px;font-size:24px;line-height:1.3;color:var(--texto);opacity:0;transform:translateY(24px);animation:bzS .8s cubic-bezier(.22,1,.36,1) forwards}
-.bz-c b{display:block;margin-bottom:10px;font:400 13px var(--mono);color:var(--acento)}
-.bz-r{opacity:0;animation:bzR 3s ease-out infinite}
-.bz-h{transform:scaleY(0);animation:bzH 1s cubic-bezier(.22,1,.36,1) forwards}
-.bz-vs{position:absolute;left:0;right:0;top:250px;text-align:center;font:400 22px var(--mono);text-transform:uppercase;letter-spacing:.2em;color:var(--texto2);opacity:0;animation:bzI .6s forwards}
-@keyframes bzS{to{opacity:1;transform:none}}
-@keyframes bzR{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.25)}}
-@keyframes bzH{to{transform:scaleY(1)}}
+.bz-e s{display:block;width:10px;height:10px;margin:0 auto 8px;border-radius:50%}
+.bz-l s{margin:0 0 6px}
+.bz-m{transform:translate(-50%,-50%)}
+.bz-i{opacity:0;animation:bzI .8s .3s forwards}
+.bz-h{opacity:.2;transform-box:fill-box;transform-origin:center;animation:bzH 3s ease-out infinite}
+.bz-c{fill-opacity:.07;animation:bzC 5s ease-in-out infinite}
+.bz-s{position:absolute;left:0;top:0;border-radius:50%;animation:bzS linear infinite,bzI .6s .5s both}
+.bz-x{position:absolute;inset:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.bz-w{animation:bzW linear infinite}
+@keyframes bzH{0%{opacity:.5;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
+@keyframes bzC{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes bzS{to{offset-distance:100%}}
+@keyframes bzW{to{transform:translateX(360px)}}
 @keyframes bzT{to{stroke-dashoffset:0}}
 @keyframes bzA{to{stroke-dashoffset:var(--hasta)}}
-@keyframes bzI{to{opacity:1}}
+@keyframes bzI{from{opacity:0}to{opacity:1}}
 @keyframes bzP{0%,100%{opacity:.25;transform:scale(.8)}35%{opacity:1;transform:scale(1.15)}}
 @keyframes bzG{to{transform:rotate(360deg)}}
 @keyframes bzB{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
 @keyframes bzO{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1)}}
 @keyframes bzV{0%{offset-distance:0%;opacity:0}12%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
-@media (prefers-reduced-motion:reduce){.bz *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.bz-p,.bz-v{animation:none!important}.bz-p{opacity:1}}
+@media (prefers-reduced-motion:reduce){.bz *{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important}.bz-p,.bz-v{animation:none!important}.bz-p{opacity:1}.bz-w,.bz-s,.bz-h{animation:none!important}}
 `;

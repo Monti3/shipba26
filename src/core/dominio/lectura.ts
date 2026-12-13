@@ -1,5 +1,6 @@
 import {Intencion} from "@/core/dominio/visual";
 import { z } from "zod";
+import { DibujoSchema } from "./dibujo";
 
 /** Clases de explicación que distingue el director (LG-27). */
 export const TIPOS = ["concepto", "proceso", "mecanismo", "comparacion", "dato", "historia", "opinion"] as const;
@@ -33,6 +34,8 @@ export const LecturaSchema = z.object({
   visual_rico: z.boolean(),
   visual_idea: z.string().nullable(),
   confianza: z.number().min(0).max(1),
+  /** Forma de la idea para el dibujo inmediato. Sin ella (o con una desconocida) se elige por tipo. */
+  dibujo: DibujoSchema.nullable().optional().catch(null),
 });
 export type Lectura = z.infer<typeof LecturaSchema>;
 

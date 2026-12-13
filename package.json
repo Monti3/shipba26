@@ -10,6 +10,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test src/gestures/gestures.test.ts src/lib/progresivo.test.ts",
     "test:qr": "node --test src/lib/qr/qr.test.ts",
+    "test:unit": "vitest run",
+    "test:todo": "pnpm test && pnpm test:qr && pnpm test:unit",
     "postinstall": "node scripts/copiar-vendor.mjs",
     "vendor": "node scripts/copiar-vendor.mjs"
   },
@@ -38,7 +40,8 @@
     "eslint-config-next": "16.5.1",
     "jsqr": "^1.4.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.33.1"
 }

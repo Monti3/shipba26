@@ -10,6 +10,7 @@ import { generarPieza, generarRica } from "@/lib/artista";
 import { BRIEF_POR_DEFECTO, BriefSchema, type Brief } from "@/lib/brief";
 import { calentarIA, Director, type MetricaLectura, type Modo } from "@/lib/director";
 import { politicaDe, usaEscena, type ModoMotor } from "@/core/dominio/motor";
+import { cierraIdea, clasificarTransicion, type Transicion } from "@/core/dominio/transicion";
 import { precargarFuente } from "@/lib/documento";
 import { segmentosDesdeJson } from "@/lib/importar";
 import { desplazar, enParalelo, esLocal, formatoDuracion, motorDeArchivo, pedirTranscripcion } from "@/lib/transcribir";
@@ -46,7 +47,7 @@ const ESPERA_PRUEBA_MS = 15000;
  * Estudio en vivo. `motor` llega decidido desde la URL (ver ElegirMotor): «v1» es el estudio de
  * siempre y «escena» las pruebas de Codex (/vivo?escena=1). El ensayo V2 NO monta este componente.
  */
-export function Prototipo({ motor: motorModo = "v1" }: { motor?: Exclude<ModoMotor, "v2"> } = {}) {
+export function Prototipo({ motor: motorModo = "v1" }: { motor?: ModoMotor } = {}) {
   const escena = usaEscena(motorModo);
   const politica = politicaDe(motorModo);
   const comoSeDibuja = useMemo(() => ({ v2: politica.baseV2 }), [politica]);
@@ -321,8 +322,16 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: Exclude<ModoMot
         aplicar: (l: Lectura, ventana: string, t: number,nuevo:string,seq:number) => {
           const previa = lienzoRef.current.actual ? lienzoRef.current.slides[lienzoRef.current.actual] : null;
           const r = aplicarLectura(lienzoRef.current, l, t, ventana, politica);
-          // En vivo: al cerrarse una idea se corta el reel de la idea anterior.
-          if (r.efecto === "nueva" && previa) alNuevaIdea.current?.(previa.titulo);
+          // V1: toda «nueva» es una idea nueva. V2: la transición editorial distingue paginar
+          // (misma idea, slide llena) de cerrar una idea o cambiar de tema.
+          const transicion: Transicion =
+            motorModo === "v2"
+              ? clasificarTransicion({ efecto: r.efecto, previa, lectura: l, tMs: t, politica })
+              : r.efecto === "nueva"
+                ? "idea"
+                : "continua";
+          // En vivo: al cerrarse una idea se corta el reel de la anterior. Paginar nunca corta.
+          if (r.efecto === "nueva" && previa && (motorModo !== "v2" || cierraIdea(transicion))) alNuevaIdea.current?.(previa.titulo);
           fijarLienzo(r.estado);
           const s = r.estado.actual ? r.estado.slides[r.estado.actual] : null;
           log(
@@ -333,6 +342,7 @@ export function Prototipo({ motor: motorModo = "v1" }: { motor?: Exclude<ModoMot
           if (escena) {
             visual.despachar({
               tipo: "lectura", orden: l.visual, nuevo, nueva: r.efecto === "nueva", seq, epoch: visual.obtener().foto.epoch,
+              ...(motorModo === "v2" ? { transicion } : {}),
             });
             if (visual.obtener().foto.plano) return;
           }

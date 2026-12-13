@@ -5,7 +5,9 @@ import { POLITICA_ESTUDIO, POLITICA_LEGADA, POLITICA_V2, type PoliticaLienzo } f
  * Qué motor corre en esta pestaña. Una sola decisión por sesión, tomada de la URL al montar:
  * - v1:     /vivo sin parámetros. Estudio: sin capacidad visual, prompts de siempre y slides que crecen con ritmo (POLITICA_ESTUDIO).
  * - escena: /vivo?escena=1. Pruebas de Codex (mundo 3D + mapa) con la política legada.
- * - v2:     /vivo?motor=v2. Ensayo: escena de Codex + política de Mateo + YouTube. Nunca transmite.
+ * - v2:     /vivo?motor=v2. Estudio EN VIVO con el motor V2: escena de Codex + política de Mateo +
+ *           transición editorial (paginar no corta reels). Transmite, graba y publica como V1.
+ *           Con &ensayo=1 abre el laboratorio (YouTube, A/B con V1), que nunca transmite.
  *
  * El modo NO da permisos: el rol (estudio/público) lo decide la cookie firmada en src/proxy.ts.
  */
@@ -18,6 +20,12 @@ export function modoMotorDesde(busqueda: string | URLSearchParams | null | undef
   if (q.get("motor") === "v2") return "v2";
   if (q.get("escena") === "1") return "escena";
   return "v1";
+}
+
+/** /vivo?motor=v2&ensayo=1: laboratorio de ensayo (YouTube por pestaña, comparación con V1). */
+export function esEnsayo(busqueda: string | URLSearchParams | null | undefined): boolean {
+  const q = typeof busqueda === "string" || !busqueda ? new URLSearchParams(busqueda ?? "") : busqueda;
+  return q.get("motor") === "v2" && q.get("ensayo") === "1";
 }
 
 /** El modo pide la capacidad visual (foto del mundo en /api/decidir y el esquema con `visual`). */

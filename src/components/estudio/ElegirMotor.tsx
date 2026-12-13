@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { modoMotorDesde } from "@/core/dominio/motor";
+import { esEnsayo, modoMotorDesde } from "@/core/dominio/motor";
 import { Prototipo } from "../Prototipo";
 
 /** El ensayo V2 se baja aparte: el estudio V1 no carga ni una línea del laboratorio. */
@@ -16,7 +16,8 @@ const LaboratorioV2 = dynamic(() => import("../laboratorio/LaboratorioV2").then(
  * Frontera cliente del estudio: una sola decisión de modo por sesión, leída de la URL.
  * - /vivo            → Prototipo V1, igual que siempre.
  * - /vivo?escena=1   → Prototipo con la escena de Codex.
- * - /vivo?motor=v2   → Laboratorio V2 (ensayo): NO monta PanelEnVivo, cámara, sala ni emisor.
+ * - /vivo?motor=v2   → Estudio EN VIVO con el motor V2 (transmite, graba, publica).
+ * - /vivo?motor=v2&ensayo=1 → Laboratorio V2 (YouTube, A/B): NO monta PanelEnVivo, cámara, sala ni emisor.
  *
  * Con cacheComponents, `useSearchParams` hace que este límite se dibuje en el cliente: la página lo
  * envuelve en <Suspense> y su respaldo prerenderizado es el estudio V1 (ver src/app/vivo/page.tsx).
@@ -26,7 +27,8 @@ export function ElegirMotor() {
   // La decisión se toma al montar y no cambia mientras dure: pasar de un motor a otro es
   // navegar de nuevo (carga completa o una visita nueva vía EstudioFresco), nunca un cambio en caliente.
   const [modo] = useState(() => modoMotorDesde(busqueda));
-  if (modo === "v2") return <LaboratorioV2 />;
+  const [ensayo] = useState(() => esEnsayo(busqueda));
+  if (ensayo) return <LaboratorioV2 />;
   return <Prototipo motor={modo} />;
 }
 

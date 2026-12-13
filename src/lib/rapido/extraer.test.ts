@@ -439,3 +439,19 @@ describe("contraejemplos: no dibujan nada", () => {
     expect(extraer(texto).escenas.map((e) => e.tipo)).toEqual([]);
   });
 });
+
+describe("nombres con número no son cantidades", () => {
+  test("«impresora 3D», «2D», «4K», «5G» no dibujan cifras", () => {
+    for (const t of [
+      "Les quiero contar cómo funciona una impresora 3D.",
+      "Las impresoras 3D de filamento usan plástico.",
+      "Pasamos de un plano 2D a una pieza.",
+      "Grabamos en 4K y lo subimos por 5G.",
+    ]) {
+      expect(extraer(t).items.filter((i) => i.tipo === "magnitud")).toEqual([]);
+    }
+  });
+  test("las cantidades de siempre siguen saliendo", () => {
+    expect(extraer("Le ponés 5 gramos de sal y 200 grados.").items.some((i) => i.tipo === "magnitud")).toBe(true);
+  });
+});

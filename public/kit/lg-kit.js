@@ -67,6 +67,7 @@ estilo.textContent = `
 .lg-titulo p{margin-top:20px;font-size:23px;line-height:1.35;font-weight:300;color:var(--lg-t2);opacity:0;transform:translateY(16px);animation:lgIn .7s .25s var(--lg-ease) forwards}
 .lg-titulo .lg-cifra{margin-top:28px;font-size:96px;max-width:100%;white-space:nowrap;overflow:hidden;line-height:.9;font-weight:200;letter-spacing:-.05em;color:var(--texto)}
 .lg-titulo .lg-cifra-e{margin-top:10px;font:400 13px/1.4 var(--lg-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--lg-t3)}
+.lg-etiqueta[data-tapada]{opacity:0!important}
 .lg-etiqueta{display:flex;align-items:center;gap:8px;font:500 19px/1.1 var(--fuente);color:var(--texto);background:rgba(5,6,10,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(243,246,248,.14);padding:7px 13px 7px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;transition:border-color .3s,transform .3s}
 .lg-etiqueta::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--lg-c,var(--acento));box-shadow:0 0 10px var(--lg-c,var(--acento))}
 .lg-etiqueta small{font:400 12px var(--lg-mono);color:var(--lg-t2);letter-spacing:.04em}
@@ -544,6 +545,8 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
     else camera.lookAt(controls.target);
     renderer.render(scene, camera);
     etiquetas.render(scene, camera);
+    // Etiquetas que se pisan: cada tanto se oculta la que llegó después (nunca un amontonamiento).
+    if ((++_cuadrosEtq & 15) === 0) despejarEtiquetas(etiquetas.domElement);
     if (primero) { primero = false; listo(); }
   });
 
@@ -1042,6 +1045,20 @@ export function onda(esc, pos = [0, 0, 0], { color: c = "acento", radio = 1.6, p
   return { disparar: () => { t0 = ahora; } };
 }
 
+/* ---------------- etiquetas sin amontonarse ---------------- */
+let _cuadrosEtq = 0;
+function despejarEtiquetas(capa) {
+  const els = [...capa.querySelectorAll(".lg-etiqueta")].filter((e) => e.offsetParent !== null || e.style.display !== "none");
+  const puestas = [];
+  for (const el of els) {
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    const pisa = puestas.some((o) => r.left < o.right + 6 && r.right > o.left - 6 && r.top < o.bottom + 4 && r.bottom > o.top - 4);
+    if (pisa) el.setAttribute("data-tapada", "");
+    else { el.removeAttribute("data-tapada"); puestas.push(r); }
+  }
+}
+
 /* ---------------- el mundo con sus colores reales ---------------- */
 
 /**
@@ -1058,6 +1075,8 @@ export const REALES = {
   oro: "#D4AF37", plata: "#C0C0C8", cobre: "#B87333", hierro: "#6E6E73", acero: "#A7ADB5", silicio: "#4A5568", vidrio_real: "#CFE8F0",
   electricidad: "#7FD4FF", luz: "#FFF6CC", oxigeno: "#E74C3C", hidrogeno: "#F5F5F5", carbono: "#2D2D2D", nitrogeno: "#3D7BD9",
   dinero: "#2E8B57", alerta: "#FF4D6D", ok: "#2ECC71",
+  // Ensayo a la llama: el color con que arde cada elemento.
+  sodio: "#FFC21A", cobre: "#1FE0A2", litio: "#FF1F4B", potasio: "#B57CFF", estroncio: "#FF2A1A", bario: "#A6FF4D", calcio: "#FF7A2A", boro: "#3DFF6E", cesio: "#7A8CFF",
 };
 
 const _texturas = new Map();
@@ -1259,8 +1278,9 @@ export function orbita(esc, radio = 2, { objeto = null, periodo = 10, inclinacio
 export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensidad = 1, chispas = true, color: c } = {}) {
   const grupo = new THREE.Group();
   grupo.position.set(...pos);
-  const tinte = c ? color(c) : new THREE.Color(1, 1, 1);
-  const uniforms = { uT: { value: 0 }, uTinte: { value: tinte }, uI: { value: intensidad } };
+  // Color base de la llama (naranja de la madera por defecto); se cambia en vivo con grupo.cambiarColor().
+  const base = c ? color(c).clone() : new THREE.Color(1.0, 0.42, 0.05);
+  const uniforms = { uT: { value: 0 }, uBase: { value: base.clone() }, uI: { value: intensidad } };
   const mat = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
@@ -1269,7 +1289,7 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
     side: THREE.DoubleSide,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
-      varying vec2 vUv; uniform float uT; uniform vec3 uTinte; uniform float uI;
+      varying vec2 vUv; uniform float uT; uniform vec3 uBase; uniform float uI;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
@@ -1284,12 +1304,13 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
         float ancho = mix(0.62, 0.02, pow(y, 1.15)) * (0.85 + 0.3*q);
         float forma = smoothstep(ancho, ancho*0.35, abs(x)) * smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(0.72, 1.0, y + (r-0.5)*0.35));
         float calor = forma * (1.15 - y) * (0.75 + 0.5*r);
-        vec3 col = mix(vec3(0.55,0.04,0.0), vec3(1.0,0.38,0.02), smoothstep(0.05,0.35,calor));
-        col = mix(col, vec3(1.0,0.78,0.22), smoothstep(0.35,0.7,calor));
-        col = mix(col, vec3(1.0,0.97,0.86), smoothstep(0.75,1.05,calor));
+        // Bordes oscuros del color base, cuerpo del color, zona alta más clara, núcleo casi blanco.
+        vec3 col = mix(uBase*0.45, uBase, smoothstep(0.05,0.35,calor));
+        col = mix(col, mix(uBase, vec3(1.0), 0.45), smoothstep(0.35,0.7,calor));
+        col = mix(col, mix(uBase, vec3(1.0), 0.88), smoothstep(0.75,1.05,calor));
         // Base azulada de la combustión, bien abajo y en el centro.
         col = mix(col, vec3(0.25,0.45,1.0), smoothstep(0.16,0.0,y) * smoothstep(0.35,0.0,abs(x)) * 0.55);
-        gl_FragColor = vec4(col * uTinte * uI * 1.6, forma * clamp(calor*2.2, 0.0, 1.0));
+        gl_FragColor = vec4(col * uI * 1.6, forma * clamp(calor*2.2, 0.0, 1.0));
       }`,
   });
   const cuerpo = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto, 1, 1), mat);
@@ -1301,7 +1322,7 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
   halo.position.y = alto * 0.38;
   halo.material.opacity = 0.55;
   grupo.add(halo);
-  const luz = new THREE.PointLight(0xff8a2a, 10 * intensidad, alto * 9, 1.7);
+  const luz = new THREE.PointLight(base.clone(), 10 * intensidad, alto * 9, 1.7);
   luz.position.y = alto * 0.35;
   grupo.add(luz);
   let chis = null;
@@ -1309,7 +1330,7 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
     const N = 40, p = new Float32Array(N * 3), v = new Float32Array(N);
     for (let i = 0; i < N; i++) v[i] = Math.random();
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    chis = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffb347, size: alto * 0.025, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    chis = new THREE.Points(g, new THREE.PointsMaterial({ color: base.clone().lerp(new THREE.Color(1, 1, 1), 0.35), size: alto * 0.025, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
     chis.userData = { v, N, lgDecorado: true };
     grupo.add(chis);
   }
@@ -1330,8 +1351,79 @@ export function llama(esc, { pos = [0, 0, 0], alto = 1.6, ancho = 0.8, intensida
       chis.geometry.attributes.position.needsUpdate = true;
     }
   });
+  // Cambio de color en vivo (ensayo a la llama, temperatura, elemento): transición suave de 0,8 s.
+  let destino = base.clone();
+  esc.cada((t, dt) => {
+    const k = Math.min(1, dt * 4);
+    uniforms.uBase.value.lerp(destino, k);
+    luz.color.lerp(destino, k);
+    if (chis) chis.material.color.lerp(destino.clone().lerp(new THREE.Color(1, 1, 1), 0.35), k);
+    halo.material.color.lerp(destino.clone().lerp(new THREE.Color(1, 1, 1), 0.2), k);
+  });
+  grupo.cambiarColor = (nuevo) => { destino = color(nuevo).clone(); return grupo; };
+  grupo.intensidad = (v) => { uniforms.uI.value = v; intensidad = v; return grupo; };
   esc.agregar(grupo);
   return grupo;
+}
+
+/**
+ * Átomo de Bohr: núcleo (protones rojos, neutrones grises), órbitas finas blancas y un electrón que
+ * salta de nivel. Al bajar emite un fotón del color que se le pida (la luz de la llama, un espectro).
+ * const a = LG.atomo(esc, { niveles: 3, pos: [0,0,0], radio: 0.7 });
+ * await a.excitar(2);  // sube al nivel 2 (0 = fundamental), brilla
+ * await a.relajar('sodio');  // vuelve y suelta un fotón amarillo que sale volando
+ */
+export function atomo(esc, { niveles = 3, pos = [0, 0, 0], radio = 0.7, protones = 6, inclinacion = 0.35 } = {}) {
+  const g = new THREE.Group();
+  g.position.set(...pos);
+  g.rotation.x = inclinacion;
+  const nucleo = new THREE.Group();
+  for (let i = 0; i < protones * 2; i++) {
+    const a = i * 2.399, r = 0.11 * Math.cbrt(i + 1) * 0.9;
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.075, 24, 16), material(i % 2 ? "#D9D6CF" : "#E2453A"));
+    b.position.set(Math.cos(a) * r, Math.sin(i * 1.3) * r * 0.8, Math.sin(a) * r);
+    nucleo.add(b);
+  }
+  g.add(nucleo);
+  const radios = Array.from({ length: niveles }, (_, i) => radio * (1 + i * 0.75));
+  for (const r of radios) {
+    const pts = [];
+    for (let i = 0; i <= 128; i++) { const a = (i / 128) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r)); }
+    g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 })));
+  }
+  const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), new THREE.MeshBasicMaterial({ color: 0x7fd4ff, toneMapped: false }));
+  const brilloE = _halo("electricidad", 0.45);
+  e.add(brilloE);
+  g.add(e);
+  let r = radios[0], rDest = radios[0], ang = 0, energia = 0;
+  esc.cada((t, dt) => {
+    r += (rDest - r) * Math.min(1, dt * 5);
+    ang += dt * (2.2 / Math.max(0.6, r));
+    e.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+    nucleo.rotation.y += dt * 0.3;
+    energia += ((rDest > radios[0] ? 1 : 0) - energia) * Math.min(1, dt * 4);
+    brilloE.scale.setScalar(0.45 + energia * 0.6);
+  });
+  esc.agregar(g);
+  const fotones = [];
+  const api = {
+    grupo: g, electron: e, nucleo,
+    excitar: (n = niveles - 1) => { rDest = radios[Math.min(niveles - 1, Math.max(0, n))]; return espera(0.6); },
+    async relajar(c = "luz") {
+      const desde = e.getWorldPosition(new THREE.Vector3());
+      rDest = radios[0];
+      await espera(0.35);
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({ color: color(c), toneMapped: false }));
+      f.add(_halo(c, 0.7));
+      f.position.copy(desde);
+      const dir = desde.clone().sub(g.getWorldPosition(new THREE.Vector3())).normalize();
+      esc.scene.add(f);
+      fotones.push(f);
+      await tween(1.6, (p) => { f.position.copy(desde).addScaledVector(dir, p * 4); f.scale.setScalar(1 - p * 0.3); });
+      f.removeFromParent();
+    },
+  };
+  return api;
 }
 
 
@@ -1353,6 +1445,6 @@ export function cielo(esc, { cantidad = 900, radio = 40 } = {}) {
 
 
 /** Lo que recibe el código de cada pieza que se suma (ver `crecer`). */
-const KIT = { color, pieza, material, vidrio, brillo, contorno, etiqueta, capas, explotar, cortar, flujo, curva, tubo, pasos, barras, onda, particulas, tween, espera, colores, REALES, textura, fuego, astro, orbita, cielo, llama };
+const KIT = { color, pieza, material, vidrio, brillo, contorno, etiqueta, capas, explotar, cortar, flujo, curva, tubo, pasos, barras, onda, particulas, tween, espera, colores, REALES, textura, fuego, astro, orbita, cielo, llama, atomo };
 
 export { THREE };

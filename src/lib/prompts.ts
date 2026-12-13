@@ -118,6 +118,9 @@ LG.fuego(esc, obj, { color: 'fuego', intensidad: 1, brasas: true }) // halo que 
 LG.textura('marte'|'luna'|'tierra'|'sol'|'jupiter'|'venus'|'madera'|'roca'|'agua'|'lava'|'nube') // THREE.Texture: new THREE.MeshStandardMaterial({ map: LG.textura('madera') })
 LG.cielo(esc) // estrellas de fondo, solo para escenas del espacio (no cuenta para el encuadre)
 LG.llama(esc, { pos: [x,y,z], alto: 1.6, ancho: 0.8, intensidad: 1 }) // LLAMA DE FUEGO real (shader animado: núcleo blanco-amarillo, lenguas naranjas, chispas, luz cálida). Ya la agrega. Vela = cilindro de cera + LG.llama chica arriba; fogata = troncos 'madera' cruzados + LG.llama grande. (Si hablan del ANIMAL llama, es otra cosa: modelalo con piezas.)
+  const fuego = LG.llama(esc, {…}); fuego.cambiarColor('sodio'|'cobre'|'litio'|'potasio'|'estroncio'|'bario'|'calcio'|'#hex') // cambia el color de la llama en vivo, con transición suave (ensayo a la llama: sodio amarillo, cobre verde, litio carmín, potasio lila). fuego.intensidad(1.6) la aviva
+LG.atomo(esc, { niveles: 3, pos: [x,y,z], radio: 0.7 }) → { excitar(n), relajar(color), electron, nucleo, grupo } // átomo de Bohr: núcleo, órbitas blancas finas, electrón que salta de nivel (await a.excitar(2)) y al bajar suelta un fotón del color dado (await a.relajar('sodio')). Ya lo agrega
+ETIQUETAS: como mucho 3 por escena, cortas (1–3 palabras), cada una pegada a SU objeto y lejos de las otras; el detalle va en las notas de la izquierda, no en la escena.
 LG.capas([{ nombre, color, alto, vidrio, detalle }], { ancho, fondo })  // Group apilado; sus hijas son las capas
 LG.explotar(grupo, { factor: 2, auto: false }) → { abrir, cerrar, alternar, fijar(0..1) }
 LG.cortar(esc, obj, { eje: 'x' }) → { fijar(0..1) }

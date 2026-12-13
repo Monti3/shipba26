@@ -119,7 +119,7 @@ export function Cierre(p: Props) {
                 <li key={s.id}>
                   <button type="button" onClick={() => setAbierta(s.id)} className="group block w-full text-left" aria-label={`Abrir la slide «${s.titulo}»`}>
                     <Ajustada className="rounded-[14px] border border-white/10 transition-colors group-hover:border-white/30">
-                      <SlideVista slide={s} paleta={p.paleta} actual={false} interactiva={false} parcial={null} fuenteLista proyeccion />
+                      <SlideVista slide={s} paleta={p.paleta} actual={false} interactiva={false} parcial={null} fuenteLista proyeccion sinSumas />
                     </Ajustada>
                     <span className="mt-2.5 flex items-baseline gap-3">
                       <span className="dato text-tinta-3">{String(i + 1).padStart(2, "0")}</span>
@@ -177,7 +177,7 @@ export function Cierre(p: Props) {
           </div>
           <div className="grid min-h-0 flex-1 place-items-center">
             <Ajustada className="w-full max-w-[min(100%,calc((100dvh-140px)*16/9))] rounded-[18px]">
-              <SlideVista slide={p.slides.find((s) => s.id === abierta)!} paleta={p.paleta} actual interactiva parcial={null} fuenteLista proyeccion />
+              <SlideVista slide={p.slides.find((s) => s.id === abierta)!} paleta={p.paleta} actual interactiva parcial={null} fuenteLista proyeccion sinSumas />
             </Ajustada>
           </div>
         </div>

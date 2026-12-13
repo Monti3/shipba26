@@ -104,8 +104,9 @@ export function SlideVista({
   parcial,
   fuenteLista,
   proyeccion = false,
+  sinSumas = false,
   aSangre = false,
-}: DatosSlide & { proyeccion?: boolean; aSangre?: boolean }) {
+}: DatosSlide & { proyeccion?: boolean; aSangre?: boolean; /** Sin lo que la charla sumó en vivo (revisión después de la charla: la slide limpia). */ sinSumas?: boolean }) {
   const { rica } = slide;
   const { v2 } = useContext(PoliticaVisual);
 
@@ -128,7 +129,7 @@ export function SlideVista({
   }, [ricaVisible, slide.id]);
 
   // Lo que la charla sumó después de pedir la interactiva se agrega sobre ella: texto y pieza 3D.
-  const suma = useMemo(() => (ricaVisible ? cambiosDeRica(slide) : null), [ricaVisible, slide]);
+  const suma = useMemo(() => (ricaVisible && !sinSumas ? cambiosDeRica(slide) : null), [ricaVisible, slide, sinSumas]);
 
   const ultimaLinea = parcial ? (parcial.trimEnd().split("\n").pop() ?? "").trim() : "";
 

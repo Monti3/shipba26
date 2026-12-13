@@ -33,7 +33,7 @@ YouTube (audio de pestaña) | micrófono | archivo | replay LG-26
 
 ## Comparación A/B
 
-Botón «Comparar con V1»: el MISMO registro de finales, dos corridas sucesivas (nunca en paralelo), mismo brief, proveedor, velocidad y reloj virtual. A = V1 (política legada, esquema original, sin foto del mundo); B = V2. El modelo solo ve lo que el reproductor ya emitió.
+Botón «Comparar con V1»: el MISMO registro de finales, dos corridas sucesivas (nunca en paralelo), mismo brief, proveedor, velocidad y reloj virtual. A = V1 (política del estudio: sin repetir y con ritmo, esquema original, sin foto del mundo); B = V2. El modelo solo ve lo que el reproductor ya emitió.
 
 Resultado disponible en este entorno (**proveedor SIMULADO en el borde HTTP**, respuestas deterministas con 120 ms de demora; render por software en Playwright; 9 frases de chip + finanzas, 1×):
 

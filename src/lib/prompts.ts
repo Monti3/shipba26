@@ -148,8 +148,10 @@ export function mensajeArtista(entrada: {
   transcripcion: string;
   errorAnterior: string | null;
   codigoAnterior: string | null;
+  sumar?: string[];
 }) {
   const { brief } = entrada;
+  if (entrada.sumar?.length) return mensajePieza({ ...entrada, sumar: entrada.sumar });
   return [
     brief.contexto ? `Contexto de la charla: ${brief.contexto}` : null,
     brief.glosario.length ? `Glosario: ${brief.glosario.join(", ")}` : null,
@@ -165,6 +167,43 @@ export function mensajeArtista(entrada: {
     .join("\n\n");
 }
 
+/**
+ * La charla sumó una idea a una slide 3D que ya está en pantalla: se pide solo la pieza nueva.
+ * Va con el mismo sistema del artista (así se lee de caché) y pisa el formato de salida.
+ */
+function mensajePieza(entrada: {
+  brief: Brief;
+  titulo: string;
+  idea: string;
+  transcripcion: string;
+  codigoAnterior: string | null;
+  sumar: string[];
+}) {
+  const { brief } = entrada;
+  return [
+    brief.contexto ? `Contexto de la charla: ${brief.contexto}` : null,
+    `Slide en pantalla: «${entrada.titulo}» · ${entrada.idea}`,
+    `Código de la escena que el público está viendo (NO lo repitas ni lo corrijas):\n${(entrada.codigoAnterior ?? "").slice(0, 16000)}`,
+    `Lo último que dijo el speaker: «${entrada.transcripcion.slice(-700)}»`,
+    `PEDIDO ESPECIAL: SUMÁ UNA PIEZA. El speaker acaba de agregar: ${entrada.sumar.map((x) => `«${x}»`).join(" y ")}. Dibujá SOLO eso, para que aparezca dentro de la escena que ya está.
+
+Esta vez la SALIDA es distinta: solo sentencias de JavaScript, de 4 a 15 líneas, sin <script>, sin import, sin HTML, sin \`\`\`. Ya tenés definidos:
+- LG: las piezas del kit (pieza, capas, flujo, tubo, curva, etiqueta, onda, material, vidrio, brillo, tween). No hay titulo, nota, controles, conmutador ni escena3d.
+- esc: la escena viva (esc.agregar, esc.cada, esc.tocar). THREE.
+- caja: lo que ocupa hoy el modelo: caja.centro [x,y,z], caja.min [x,y,z], caja.max [x,y,z], caja.radio.
+Las variables del código de arriba NO existen acá: leelo para saber dónde está cada cosa y usá esas coordenadas.
+
+CÓMO:
+- Un solo elemento nuevo, reconocible, que muestre la idea, con UNA LG.etiqueta de 1 a 4 palabras.
+- Tiene que relacionarse con lo que ya está: conectado con un LG.flujo o LG.tubo, apoyado, rodeándolo o marcando la parte de la que se habla. Nunca flotando sin relación.
+- En un lugar libre: fuera de caja (a menos de 1 unidad del borde), salvo que marque una parte de adentro. No tapes ni encimes etiquetas; repartí los lados si ya hay otras piezas.
+- Misma escala y colores que el modelo: su tamaño, entre un cuarto y la mitad de caja.radio.
+- Movimiento sutil con esc.cada si ayuda a entender. La entrada y la cámara ya las anima el sistema: no las hagas.
+- No inventes datos.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 export const SISTEMA_VISUAL =
   SISTEMA_DIRECTOR +
   `

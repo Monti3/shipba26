@@ -2,12 +2,12 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { VistaPrevia } from "@/components/VistaPrevia";
+import { useMarcoVivo } from "@/components/useMarcoVivo";
 import type { Paleta } from "@/core/dominio/brief";
 import type { SlideLigera } from "@/core/dominio/enlace";
 import type { FotoVisual } from "@/core/dominio/visual";
 import { EscenarioVisual } from "@/components/estudio/EscenarioVisual";
-import { codigoCompleto, codigoParcial } from "@/core/publico/recepcion";
+import { codigoCompleto } from "@/core/publico/recepcion";
 import { useStore } from "@/core/react";
 import { Generado } from "@/design/icons";
 import { documentoSlide, htmlBase } from "@/lib/documento";
@@ -23,10 +23,10 @@ export const armandoInteractiva = (s: SlideLigera) => s.rica.estado === "generan
 /* ------------------------------------------------------------------ */
 
 /**
- * Una slide a tamaño real (1280×720), con sus tres capas apiladas en el MISMO lugar:
- * base → dibujo progresivo (mientras el artista escribe) → interactiva lista.
+ * Una slide a tamaño real (1280×720), con sus dos capas apiladas en el MISMO lugar: la base y,
+ * cuando está terminada, la interactiva. Las dos crecen sin recargarse (ver `useMarcoVivo`).
  * Ninguna capa empuja a otra: el que la monta decide el tamaño con un `transform: scale`.
- * Lee su propio código del store: cuando llegan deltas solo se redibuja esta lámina.
+ * Lee su propio código del store: cuando llega solo se redibuja esta lámina.
  */
 const Lamina = memo(function Lamina({
   store,
@@ -46,18 +46,14 @@ const Lamina = memo(function Lamina({
   const { id } = slide;
   // El código completo se carga oculto mientras el estudio todavía lo prueba: al «lista» ya está dibujado.
   const completo = useStore(store, useCallback((s) => codigoCompleto(s, id), [id]));
-  const parcial = useStore(store, useCallback((s) => codigoParcial(s, id), [id]));
-  const armando = armandoInteractiva(slide);
-
-  const base = useMemo(
-    () => documentoSlide(htmlBase(slide as unknown as Slide), paleta, `${id}:base:${slide.versionBase}`),
-    // La base solo cambia con su versión o si deja de prometer «generando».
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id, slide.versionBase, armando, paleta, fuente],
-  );
+  // El documento se arma una sola vez: lo que cambia de la base viaja en `cambios`.
+  const htmlDeBase = useMemo(() => htmlBase(slide as unknown as Slide, true), [slide]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const base = useMemo(() => documentoSlide(htmlDeBase, paleta, `${id}:base:0`, false, { kitPublico: true }), [id, paleta, fuente]);
+  const marcoBase = useMarcoVivo(useMemo(() => ({ lgBase: htmlDeBase }), [htmlDeBase]));
   const token = `${id}:publico:${slide.rica.version}`;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const rica = useMemo(() => (completo ? documentoSlide(completo, paleta, token) : null), [completo, paleta, token, fuente]);
+  const rica = useMemo(() => (completo ? documentoSlide(completo, paleta, token, false, { kitPublico: true }) : null), [completo, paleta, token, fuente]);
 
   // La interactiva carga oculta y aparece cuando avisa «listo»: nunca un cuadro en blanco.
   const [visto, setVisto] = useState<string | null>(null);
@@ -76,35 +72,30 @@ const Lamina = memo(function Lamina({
     };
   }, [rica, token]);
   const ricaVisible = Boolean(rica) && visto === token && tieneInteractiva(slide);
+  const { puntos, sumas } = slide;
+  const marcoRica = useMarcoVivo(
+    useMemo(() => (ricaVisible && sumas ? { lgSuma: puntos.slice(sumas.desde), lgPiezas: sumas.piezas } : null), [ricaVisible, puntos, sumas]),
+  );
 
   return (
     <div className="absolute top-0 left-0 h-[720px] w-[1280px]" style={{ background: paleta.fondo }}>
       <iframe
-        key={`b${slide.versionBase}${armando ? "g" : ""}`}
+        ref={marcoBase.marco}
+        onLoad={marcoBase.alCargar}
         title={slide.titulo}
         srcDoc={base}
         sandbox="allow-scripts"
         className="pointer-events-none absolute top-0 left-0 h-[720px] w-[1280px] border-0"
       />
-      {(armando || tieneInteractiva(slide)) && (
-        <VistaPrevia
-          key={`${id}:${slide.rica.version}`}
-          id={id}
-          version={slide.rica.version}
-          estado={ricaVisible ? "lista" : "generando"}
-          parcial={parcial}
-          paleta={paleta}
-          titulo={slide.titulo}
-          escala={1}
-        />
-      )}
       {rica && (
         <iframe
           key={token}
+          ref={marcoRica.marco}
+          onLoad={marcoRica.alCargar}
           title={`${slide.titulo} (interactiva)`}
           srcDoc={rica}
           sandbox="allow-scripts"
-          className={`absolute top-0 left-0 h-[720px] w-[1280px] border-0 transition-opacity duration-300 ${tocable ? "" : "pointer-events-none"}`}
+          className={`absolute top-0 left-0 h-[720px] w-[1280px] border-0 transition-opacity duration-[900ms] ${tocable ? "" : "pointer-events-none"}`}
           style={{ opacity: ricaVisible ? 1 : 0 }}
         />
       )}

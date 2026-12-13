@@ -2,6 +2,8 @@ import {Intencion} from "@/core/dominio/visual";
 import { z } from "zod";
 import { puntosNuevos } from "@/core/dominio/novedad";
 import { estaCompleta, POLITICA_LEGADA, type PoliticaLienzo } from "@/core/dominio/politica";
+import { puedeCrecer, type Pieza } from "./piezas";
+import * as ritmo from "./ritmo";
 
 /* ------------------------------------------------------------------ */
 /* Lectura del director (LG-27)                                         */
@@ -53,6 +55,13 @@ export type EstadoRica =
   | "lista"
   | "fallo"; // falló dos veces: queda la slide base
 
+export type InvestigacionSlide = {
+  nota: string;
+  dato?: { valor: string; etiqueta: string } | null;
+  fuente: string;
+  url?: string;
+};
+
 export type Slide = {
   id: string;
   tema: string;
@@ -61,6 +70,8 @@ export type Slide = {
   idea: string;
   puntos: string[];
   dato: { valor: string; etiqueta: string } | null;
+  /** Contexto verificado agregado de forma asíncrona por /api/investigar. */
+  investigacion?: InvestigacionSlide;
   /** Sube con cada cambio de la slide base. */
   versionBase: number;
   rica: {
@@ -71,6 +82,9 @@ export type Slide = {
     version: number;
     error?: string;
     ms?: number;
+    /** Cuántos puntos había al pedirla: los siguientes se suman sobre ella. */
+    puntosAlPedir?: number;
+    piezas?: Pieza[];
   };
   /** Ventanas seguidas en las que la explicación pidió un visual rico. */
   racha: number;
@@ -129,6 +143,9 @@ function siguienteRacha(previa: number, l: Lectura): number {
   if (previa > 0 && sostieneExplicacion(l)) return previa + 1;
   return 0;
 }
+
+/** Con ritmo y un 3D vivo entra más: cada punto nuevo se dibuja dentro de la escena. */
+const maximoDePuntos = (s: Slide, p: PoliticaLienzo) => p.maxPuntos + (p.ritmo && puedeCrecer(s) ? 2 : 0);
 
 const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
 
@@ -195,7 +212,7 @@ export function aplicarLectura(
   let efecto: ResultadoLectura["efecto"] = "nada";
   if (l.accion === "ampliar" && p.ampliarSoloConNovedad) {
     // V2: crecer es sumar algo; lo que ya está en pantalla no se reescribe con otras palabras.
-    const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, p.maxPuntos - actual.puntos.length));
+    const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, maximoDePuntos(actual, p) - actual.puntos.length));
     const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
     if (agregados.length || traeDato) {
       slide = {
@@ -252,6 +269,27 @@ export function actualizarRica(
   };
 }
 
+/** Adjunta contexto verificado a una slide existente sin pisar lo que dijo el speaker. */
+export function aplicarInvestigacion(
+  estado: EstadoLienzo,
+  id: string,
+  investigacion: InvestigacionSlide,
+): EstadoLienzo {
+  const s = estado.slides[id];
+  if (!s) return estado;
+  return {
+    ...estado,
+    slides: {
+      ...estado.slides,
+      [id]: {
+        ...s,
+        investigacion,
+        versionBase: s.versionBase + 1,
+      },
+    },
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Layout estable: cada tema es una fila; las slides van a la derecha   */
 /* ------------------------------------------------------------------ */
@@ -286,15 +324,30 @@ function indicacionesV2(completa: boolean) {
   ];
 }
 
-/** Resumen compacto para el director. Con la política legada (V1) es exactamente el de siempre. */
+/** Con ritmo, lo que es parte de la misma idea se junta en una slide en vez de abrir otra. */
+function indicacionesConRitmo(actual: Slide | null, completa: boolean, tMs: number) {
+  const [, ...comunes] = indicacionesV2(completa);
+  return [
+    completa
+      ? indicacionesV2(true)[0]
+      : actual && puedeCrecer(actual)
+        ? "Hay un modelo 3D en pantalla que crece en vivo. Si el speaker nombra otra parte, paso, causa o efecto de lo mismo, «ampliar»: cada punto nuevo se dibuja como una pieza, así que nombrá UNA cosa concreta que se pueda ver. «nueva» solo si arrancó otra idea con peso propio."
+        : actual && !ritmo.puedeAvanzar(actual, tMs)
+          ? "La slide actual recién apareció y el público la está leyendo. Si lo nuevo se relaciona, «ampliar»: sumalo como un punto concreto. «nueva» solo si cambió por completo de tema."
+          : "Juntá en la slide actual lo que sea parte de la misma idea (pasos, partes, ventajas de una misma cosa), con «ampliar». «nueva» solo si arrancó otra idea con peso propio.",
+    ...comunes,
+  ];
+}
+
+/** Resumen compacto para el director. Con la política legada es exactamente el de siempre. */
 export function resumenParaIA(estado: EstadoLienzo, tMs: number, p: PoliticaLienzo = POLITICA_LEGADA) {
   const actual = estado.actual ? estado.slides[estado.actual] : null;
   const anteriores = estado.orden.filter((id) => id !== estado.actual).slice(-3);
-  const completa = !!actual && estaCompleta(actual, tMs, p);
+  const completa = !!actual && (p.ritmo ? ritmo.estaCompleta(actual, tMs, maximoDePuntos(actual, p)) : estaCompleta(actual, tMs, p));
   return {
     ...(p.indicaciones
       ? {
-          indicaciones: indicacionesV2(completa),
+          indicaciones: p.ritmo ? indicacionesConRitmo(actual, completa, tMs) : indicacionesV2(completa),
           ya_mostrado: anteriores.flatMap((id) => [estado.slides[id].idea, ...estado.slides[id].puntos]),
         }
       : {}),

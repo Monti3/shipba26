@@ -39,7 +39,7 @@ const selVista = (s: EstadoRecepcion) => ({
 function PrecargaKit() {
   const [hecho, setHecho] = useState(false);
   const doc = useMemo(
-    () => (typeof window === "undefined" ? "" : documentoSlide(`<script type="module">import 'three';import 'lg-kit';document.getElementById('slide').textContent='ok';</script>`, PALETA_ACIDO, "precarga")),
+    () => (typeof window === "undefined" ? "" : documentoSlide(`<script type="module">import 'three';import 'lg-kit';document.getElementById('slide').textContent='ok';</script>`, PALETA_ACIDO, "precarga", false, { kitPublico: true })),
     [],
   );
   useEffect(() => {

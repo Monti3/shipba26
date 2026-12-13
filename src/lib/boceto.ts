@@ -27,8 +27,8 @@ const corto = (s: string, max = 72) => {
 const seg = (n: number) => `${n.toFixed(2)}s`;
 
 /** Trazo que se dibuja solo. */
-const trazo = (forma: string, demora: number, color = "var(--cian)") =>
-  `<${forma} class="bz-t" pathLength="1" stroke="${color}" style="animation-delay:${seg(demora)}"/>`;
+const trazo = (forma: string, demora: number, color = "var(--cian)", clave = "") =>
+  `<${forma}${clave && ` data-k="${clave}"`} class="bz-t" pathLength="1" stroke="${color}" style="animation-delay:${seg(demora)}"/>`;
 
 const etiqueta = (texto: string, x: number, y: number, demora: number, n?: number) =>
   `<div class="bz-e" style="left:${x}px;top:${y}px;animation-delay:${seg(demora)}">${
@@ -55,7 +55,14 @@ function proceso(puntos: string[]) {
   }, "");
   return (
     svg(
-      trazo(`path d="${camino}"`, 0.1) +
+      nodos
+        .slice(1)
+        .map((p, i) => {
+          const a = nodos[i];
+          const m = (a.x + p.x) / 2;
+          return trazo(`path d="M${a.x} ${a.y} C${m} ${a.y} ${m} ${p.y} ${p.x} ${p.y}"`, 0.1 + i * 0.2);
+        })
+        .join("") +
         nodos
           .map(
             (p, i) =>
@@ -105,7 +112,7 @@ function capas(puntos: string[]) {
   return (
     svg(
       Array.from({ length: n }, (_, k) => n - 1 - k)
-        .map((i) => `<path class="bz-f" d="${placa(i)}"/>${trazo(`path d="${placa(i)}"`, 0.1 + i * 0.2, colores[i % colores.length])}`)
+        .map((i) => `<path data-k="f${i}" class="bz-f" d="${placa(i)}"/>${trazo(`path d="${placa(i)}"`, 0.1 + i * 0.2, colores[i % colores.length], `t${i}`)}`)
         .join("") + puntos.map((_, i) => trazo(`path d="M${cx + 188} ${y(i)} H472"`, 0.6 + i * 0.2, "var(--texto3)")).join(""),
     ) +
     viajera(`M${cx} ${y(0) - 90} V${y(n - 1) + 90}`, 3, 1) +
@@ -132,14 +139,14 @@ function comparacion(puntos: string[]) {
 }
 
 /** La cifra que se dijo, grande. El arco solo mide algo si es un porcentaje. */
-function cifra(dato: NonNullable<Slide["dato"]>) {
+function cifra(dato: NonNullable<Slide["dato"]>, puntos: string[]) {
   const cx = W / 2;
-  const cy = 250;
-  const r = 200;
+  const cy = 190;
+  const r = 170;
   const m = dato.valor.trim().match(/^(\d{1,3}(?:[.,]\d+)?)\s*%$/);
   const parte = m ? Number(m[1].replace(",", ".")) / 100 : null;
   const valor = corto(dato.valor, 24);
-  const tam = valor.length <= 4 ? 136 : valor.length <= 7 ? 92 : valor.length <= 12 ? 56 : 36;
+  const tam = valor.length <= 4 ? 116 : valor.length <= 7 ? 80 : valor.length <= 12 ? 48 : 32;
   return (
     svg(
       `<g class="bz-g" style="transform-origin:${cx}px ${cy}px;animation-duration:30s"><circle cx="${cx}" cy="${cy}" r="${r + 26}" stroke="var(--texto3)" stroke-dasharray="2 12"/></g>` +
@@ -149,7 +156,8 @@ function cifra(dato: NonNullable<Slide["dato"]>) {
           : trazo(`circle cx="${cx}" cy="${cy}" r="${r}"`, 0.1, "var(--acento)")),
     ) +
     `<div class="bz-n" style="top:${cy}px;font-size:${tam}px">${escapar(valor)}</div>` +
-    (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, cx, cy + r + 46, 0.6) : "")
+    (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, cx, cy + r + 40, 0.6) : "") +
+    fila(puntos, 480)
   );
 }
 
@@ -172,8 +180,8 @@ function concepto(puntos: string[]) {
               trazo(`circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="34"`, 0.5 + i * 0.15, i % 2 ? "var(--cian)" : "var(--acento2)"),
           )
           .join("") +
-        `<circle class="bz-f" cx="${cx}" cy="${cy}" r="70"/>` +
-        trazo(`circle cx="${cx}" cy="${cy}" r="70"`, 0.1, "var(--acento)") +
+        `<circle data-k="cf" class="bz-f" cx="${cx}" cy="${cy}" r="70"/>` +
+        trazo(`circle cx="${cx}" cy="${cy}" r="70"`, 0.1, "var(--acento)", "ct") +
         `<circle class="bz-p" cx="${cx}" cy="${cy}" r="18" style="animation-delay:.8s"/>`,
     ) +
     sat.map((p, i) => viajera(`M${cx} ${cy} L${p.x.toFixed(1)} ${p.y.toFixed(1)}`, 2.4, 1 + i * 0.5)).join("") +
@@ -199,10 +207,15 @@ function relato(puntos: string[]) {
 function momentos(puntos: string[]) {
   const x = (i: number) => (W * (i + 0.5)) / puntos.length;
   const y = (i: number) => 300 - i * 45;
-  const camino = `M20 ${y(0) + 25} ${puntos.map((_, i) => `L${x(i)} ${y(i)}`).join(" ")} L${W - 10} ${y(puntos.length - 1) - 25}`;
+  const n = puntos.length;
+  const p = [`20 ${y(0) + 25}`, ...puntos.map((_, i) => `${x(i)} ${y(i)}`), `${W - 10} ${y(n - 1) - 25}`];
+  const camino = `M${p.join(" L")}`;
   return (
     svg(
-      trazo(`path d="${camino}"`, 0.1, "var(--acento2)") +
+      p
+        .slice(1)
+        .map((b, i) => trazo(`path d="M${p[i]} L${b}"`, 0.1 + i * 0.2, "var(--acento2)", i === n ? "fin" : `m${i}`))
+        .join("") +
         puntos
           .map(
             (_, i) =>
@@ -224,46 +237,34 @@ const fila = (puntos: string[], y: number) =>
 const alterna = (id = "") => Number(id.match(/\d+/)?.[0] ?? 1) % 2 === 0;
 
 /**
- * `v2` (solo el ensayo /vivo?motor=v2, aportes de Mateo en 3a0c391): etiquetas de hasta 72
- * caracteres, mecanismo que alterna con capas y relato con momentos. Sin `v2`, el boceto de siempre.
+ * `v2`: etiquetas de hasta 72 caracteres, mecanismo que alterna con capas y relato con momentos.
+ * Sin `v2` (/vivo?escena=1 y la home), el boceto de siempre.
  */
 export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
-  const p = puntos
-    .map((t) => (v2 ? t.trim() : corto(t, 52)))
-    .filter(Boolean)
-    .slice(0, 4);
-  if (!v2) {
-    const dibujo =
-      tipo === "dato" && dato?.valor.trim()
-        ? cifra(dato)
-        : tipo === "proceso"
-          ? proceso(p)
-          : tipo === "mecanismo"
-            ? mecanismo(p)
-            : tipo === "comparacion"
-              ? comparacion(p)
-              : tipo === "historia" || tipo === "opinion"
-                ? relato(p)
-                : concepto(p);
-    return `<div class="bz" aria-hidden="true">${dibujo}</div>`;
-  }
-  const dibujo =
+  const p = puntos.map((t) => (v2 ? t.trim() : corto(t, 52))).filter(Boolean).slice(0, 4);
+  // `forma` identifica al dibujo: si la slide crece con la misma forma, solo se mueve lo que cambia.
+  const [forma, dibujo] =
     tipo === "dato" && dato?.valor.trim()
-      ? cifra(dato)
+      ? ["cifra", cifra(dato, p)]
       : tipo === "proceso"
-        ? proceso(p)
+        ? ["proceso", proceso(p)]
         : tipo === "mecanismo"
-          ? (alterna(id) ? capas : mecanismo)(p)
+          ? v2 && alterna(id)
+            ? ["capas", capas(p)]
+            : ["mecanismo", mecanismo(p)]
           : tipo === "comparacion"
-            ? comparacion(p)
-            : tipo === "historia" || tipo === "opinion"
-              ? (tipo === "historia" && p.length > 1 ? momentos : relato)(p)
-              : concepto(p);
-  return `<div class="bz" aria-hidden="true">${dibujo}</div>`;
+            ? ["comparacion", comparacion(p)]
+            : v2 && tipo === "historia" && p.length > 1
+              ? ["momentos", momentos(p)]
+              : tipo === "historia" || tipo === "opinion"
+                ? ["relato", relato(p)]
+                : ["concepto", concepto(p)];
+  return `<div class="bz" data-k="${forma}" aria-hidden="true">${dibujo}</div>`;
 }
 
 export const BOCETO_CSS = `
 .bz{position:absolute;left:520px;top:72px;width:${W}px;height:${H}px}
+.bz *{transition:cx .8s,cy .8s,r .8s,d .8s,left .8s,top .8s,transform-origin .8s;transition-timing-function:cubic-bezier(.4,0,.2,1)}
 .bz svg{position:absolute;inset:0;overflow:visible}
 .bz-t{stroke-dasharray:1;stroke-dashoffset:1;animation:bzT .9s cubic-bezier(.4,0,.2,1) forwards}
 .bz-f{fill:var(--fondo)}

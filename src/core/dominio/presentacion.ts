@@ -33,6 +33,8 @@ export const FotoPresentacionSchema = z.object({
   /** El speaker abrió el QR en el estudio: el público lo ve en grande. */
   qr: z.boolean(),
   vivo: z.boolean(),
+  /** El proyector usa el mismo dibujo base que el estudio, incluso al retroceder. */
+  baseV2: z.boolean().optional(),
   /** Motor V2: la escena viva (unos cientos de bytes). Si está, se proyecta en lugar de la slide. */
   visual: FotoVisual.nullable().optional(),
 });

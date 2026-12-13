@@ -115,7 +115,7 @@ describe("modo presentación · mensajes", () => {
   it("una foto sobrevive el viaje entre ventanas", () => {
     const m = aMensaje({
       tipo: "foto",
-      foto: { lienzo: charla(2), paleta: BRIEF_POR_DEFECTO.paleta, fijada: null, codigo: "KQXTR", qr: false, vivo: true },
+      foto: { lienzo: charla(2), paleta: BRIEF_POR_DEFECTO.paleta, fijada: null, codigo: "KQXTR", qr: false, vivo: true, baseV2: true },
     });
     expect(leerMensaje(structuredClone(m))).toEqual(m);
   });

@@ -133,6 +133,7 @@ export function PantallaPresentacion() {
           codigo={foto.codigo}
           qr={foto.qr}
           vivo={foto.vivo}
+          baseV2={foto.baseV2 ?? false}
           visual={foto.visual ?? null}
         />
       ) : (

@@ -11,7 +11,22 @@ import type { FotoVisual } from "../dominio/visual";
  */
 
 /** Lo que el estudio sabe de una slide (alcanza con la forma: sirve el tipo de `src/lib` y el del core). */
-export type SlideFuente = Omit<SlideLigera, "rica"> & { rica: { estado: EstadoRica; version: number; html: string | null } };
+export type SlideFuente = Omit<SlideLigera, "rica" | "sumas"> & {
+  rica: {
+    estado: EstadoRica;
+    version: number;
+    html: string | null;
+    puntosAlPedir?: number;
+    piezas?: { id: string; codigo: string; estado: string }[];
+  };
+};
+
+/** Al público le llegan solo las piezas que ya anduvieron en la pantalla del speaker. */
+function sumasDe({ puntos, rica }: SlideFuente): SlideLigera["sumas"] {
+  if (rica.estado !== "lista" || rica.puntosAlPedir === undefined || puntos.length <= rica.puntosAlPedir) return undefined;
+  const piezas = (rica.piezas ?? []).filter((p) => p.estado === "lista");
+  return { desde: rica.puntosAlPedir, piezas: piezas.map(({ id, codigo }) => ({ id, codigo })) };
+}
 export type TableroFuente = { orden: string[]; actual: string | null; slides: Record<string, SlideFuente | undefined> };
 
 export type EstadoEmision = {
@@ -128,6 +143,7 @@ export function emitirTablero(s: EstadoEmision, fuente: TableroFuente, paleta: P
       dato: f.dato,
       versionBase: f.versionBase,
       rica: { estado: r.estado, version: r.version, largo: c.texto.length },
+      sumas: sumasDe(f),
     };
     slides[id] = ligera;
     const { rica: ra, ...baseAntes } = antes ?? { rica: null };

@@ -387,7 +387,7 @@ export function Prototipo() {
     <div className="relative h-dvh w-full overflow-hidden bg-[var(--lg-tinta)] text-[var(--lg-papel)]">
       <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
-      <div className={`absolute ${vivo ? "top-16 right-[340px] bottom-0 left-0" : "inset-0"}`}>
+      <div className={`absolute ${vivo ? "top-16 right-[340px] bottom-24 left-0" : "inset-0"}`}>
       <ReactFlowProvider>
         <Lienzo
           estado={lienzo}

@@ -307,6 +307,10 @@ export function PanelEnVivo(p: Props) {
     );
   }
 
+  const palabrasParcial = parcial.split(/\s+/).filter(Boolean).slice(-9);
+  const colaParcial = palabrasParcial.join(" ");
+  const colaFinal = ultimaFrase.split(/\s+/).filter(Boolean).slice(-(12 - palabrasParcial.length)).join(" ");
+
   /* ---------------- En vivo ---------------- */
   return (
     <>
@@ -390,10 +394,12 @@ export function PanelEnVivo(p: Props) {
         </div>
       )}
 
-      <div className="pointer-events-none absolute right-[340px] bottom-8 left-0 z-20 flex justify-center px-10">
-        <p className="max-w-[920px] text-center text-[clamp(22px,2.2vw,32px)] leading-snug font-light [text-shadow:0_2px_24px_rgb(5_6_10)]">
-          <span className="text-tinta-2">{ultimaFrase} </span>
-          <span className="text-tinta underline decoration-lima decoration-2 underline-offset-[7px]">{parcial}</span>
+      {/* Subtítulos: una sola línea en la franja de abajo, con las últimas palabras. */}
+      <div className="pointer-events-none absolute right-[340px] bottom-0 left-0 z-20 flex h-24 items-center gap-6 overflow-hidden border-t border-linea bg-noche px-8">
+        <span className="dato shrink-0 text-tinta-3">Subtítulos</span>
+        <p className="flex min-w-0 flex-1 justify-end overflow-hidden text-[26px] font-light whitespace-nowrap">
+          <span className="text-tinta-3">{colaFinal}&nbsp;</span>
+          <span className="text-tinta underline decoration-lima decoration-2 underline-offset-[7px]">{colaParcial}</span>
         </p>
       </div>
 

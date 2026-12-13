@@ -16,10 +16,10 @@ export const TIPOS = [
 export type Tipo = (typeof TIPOS)[number];
 
 /** Tipos que pueden pedir una slide rica (3D o 2D interactivo). */
-export const TIPOS_RICOS: Tipo[] = ["proceso", "mecanismo", "comparacion"];
-export const CONFIANZA_MINIMA = 0.7;
+export const TIPOS_RICOS: Tipo[] = ["proceso", "mecanismo", "comparacion", "dato", "concepto"];
+export const CONFIANZA_MINIMA = 0.6;
 /** Ventanas seguidas que tiene que sostenerse la explicación antes de generar la slide rica. */
-export const VENTANAS_SEGUIDAS = 2;
+export const VENTANAS_SEGUIDAS = 1;
 
 export const LecturaSchema = z.object({
   tema: z.string(),

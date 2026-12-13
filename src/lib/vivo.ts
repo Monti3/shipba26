@@ -55,25 +55,40 @@ export class Subtitulador {
     rec.lang = "es-AR";
     rec.continuous = true;
     rec.interimResults = true;
+    // Chrome junta mucho texto en un solo resultado «parcial» que recién cierra al final.
+    // Para que el motor reciba la charla de a poco, se «compromete» lo estable cada ~12
+    // palabras (todo menos las últimas 4, que todavía pueden cambiar).
+    const comprometidas = new Map<number, number>();
+    const emitir = (palabras: string[], cierra: boolean) => {
+      if (!palabras.length) return;
+      const texto = palabras.join(" ");
+      const fin = performance.now() - this.t0;
+      const inicio = Math.max(this.finUltimo, fin - palabras.length * 380);
+      this.finUltimo = fin;
+      this.eventos.alFinal({
+        id: `vivo-${++this.n}`,
+        sessionId: this.sessionId,
+        startMs: Math.round(inicio),
+        endMs: Math.round(fin),
+        text: cierra && !/[.?!…]$/.test(texto) ? `${texto}.` : texto,
+        final: true,
+      });
+    };
     rec.onresult = (e) => {
       let parcial = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
-        const texto = r[0].transcript.trim();
-        if (!texto) continue;
+        const palabras = r[0].transcript.trim().split(/\s+/).filter(Boolean);
+        const ya = comprometidas.get(i) ?? 0;
         if (r.isFinal) {
-          const fin = performance.now() - this.t0;
-          const inicio = Math.max(this.finUltimo, fin - texto.split(/\s+/).length * 380);
-          this.finUltimo = fin;
-          this.eventos.alFinal({
-            id: `vivo-${++this.n}`,
-            sessionId: this.sessionId,
-            startMs: Math.round(inicio),
-            endMs: Math.round(fin),
-            text: /[.?!…]$/.test(texto) ? texto : `${texto}.`,
-            final: true,
-          });
-        } else parcial += `${texto} `;
+          emitir(palabras.slice(ya), true);
+          comprometidas.set(i, palabras.length);
+        } else if (palabras.length - ya >= 12) {
+          const corte = palabras.length - 4;
+          emitir(palabras.slice(ya, corte), false);
+          comprometidas.set(i, corte);
+          parcial += `${palabras.slice(corte).join(" ")} `;
+        } else parcial += `${palabras.slice(ya).join(" ")} `;
       }
       this.eventos.alParcial(parcial.trim());
     };
@@ -84,6 +99,7 @@ export class Subtitulador {
     };
     // Chrome corta la escucha tras un silencio: se relanza mientras la transmisión siga.
     rec.onend = () => {
+      comprometidas.clear();
       if (!this.activo) return;
       try {
         rec.start();

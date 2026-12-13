@@ -10,8 +10,12 @@ import type { EstadoLienzo, Slide } from "./lienzo";
  * Sin las claves de Supabase todo esto queda apagado y el estudio sigue andando.
  */
 
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const CLAVE = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+// Proyecto «liveguide» (São Paulo). La clave anónima es pública por diseño (va al navegador);
+// las variables de entorno, si están cargadas, tienen prioridad.
+const URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://kvvpcgvcoheneqvcgtmf.supabase.co";
+const CLAVE =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2dnBjZ3Zjb2hlbmVxdmNndG1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzUzMjUsImV4cCI6MjExMjc1MTMyNX0.AOD-1QUaoh0SSXkdoFgceWTpIANh-kE2QPK9sy9jMP0";
 export const BUCKET_CLIPS = "clips";
 
 export const publicoDisponible = Boolean(URL && CLAVE);

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { simularSupabase } from "./apoyo";
 
 /**
- * Laboratorio Motor V2 (/vivo?motor=v2) de punta a punta con los bordes externos simulados:
+ * Laboratorio Motor V2 (/vivo?motor=v2&ensayo=1) de punta a punta con los bordes externos simulados:
  * reproductor de YouTube (un iframe falso en el mismo origen oficial que habla su protocolo de
  * postMessage), getDisplayMedia, reconocimiento de voz y /api/decidir. El renderer, los stores,
  * el director y el canal son los reales.
@@ -162,7 +162,7 @@ test("ensayo V2: YouTube por audio de pestaña, rechazo y segunda sesión, escen
   await simularNavegador(page);
   const red = await prepararRed(page);
 
-  await page.goto("/vivo?motor=v2");
+  await page.goto("/vivo?motor=v2&ensayo=1");
   await expect(page.getByRole("heading", { name: /Motor V2/ })).toBeVisible();
   await expect(page.getByText("Ensayo", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Volver al estudio" })).toHaveAttribute("href", "/vivo");
@@ -261,7 +261,7 @@ test("ensayo V2: replay LG-26, comparación A/B secuencial y exportación sin te
     avisos.push(d.message());
     void d.accept();
   });
-  await page.goto("/vivo?motor=v2");
+  await page.goto("/vivo?motor=v2&ensayo=1");
   await page.getByRole("button", { name: /Herramientas/ }).click();
   await page.getByRole("radio", { name: "JSON" }).click();
   const json = {

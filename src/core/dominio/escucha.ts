@@ -87,6 +87,36 @@ export function ordenDeMotores(p: { movil: boolean; reconocimiento: boolean; ser
   return orden.filter((m) => (m === "elevenlabs" ? Boolean(p.tiempoReal) : m === "navegador" ? p.reconocimiento : p.servidor));
 }
 
+export type VozEnPreparacion = {
+  /** Motor con el que arranca la escucha, o null si en este equipo no hay ninguno. */
+  motor: MotorVoz | null;
+  /**
+   * Siempre que haya cámara y micrófono se puede salir en vivo: la voz es una capacidad, no
+   * una condición. Sin motor la charla sale igual (cámara, reels, público y slides a mano)
+   * y la preparación dice qué falta, en vez de dejar el botón muerto.
+   */
+  puedeSalir: boolean;
+  /** Qué falta para tener subtítulos y slides por voz (null si hay motor). Una línea, honesta. */
+  falta: string | null;
+};
+
+/** Qué le dice la preparación al speaker sobre la voz y si puede salir en vivo. */
+export function vozEnPreparacion(p: {
+  conCamara: boolean;
+  movil: boolean;
+  reconocimiento: boolean;
+  servidor: boolean;
+  tiempoReal?: boolean;
+}): VozEnPreparacion {
+  const motor = ordenDeMotores(p)[0] ?? null;
+  const falta = motor
+    ? null
+    : p.movil
+      ? "Sin subtítulos: el servidor no tiene clave de transcripción y este navegador no transcribe."
+      : "Sin subtítulos: este navegador no transcribe y el servidor no tiene clave. Abrí en Chrome o configurá ElevenLabs.";
+  return { motor, puedeSalir: p.conCamara, falta };
+}
+
 export function escuchaInicial(motores: MotorVoz[], ahora: number): EstadoEscucha {
   return {
     motores,

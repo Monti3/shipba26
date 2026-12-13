@@ -20,7 +20,7 @@ const LaboratorioV2 = dynamic(() => import("../laboratorio/LaboratorioV2").then(
  * - /vivo?motor=v2&ensayo=1 → Laboratorio V2 (YouTube, A/B): NO monta PanelEnVivo, cámara, sala ni emisor.
  *
  * Con cacheComponents, `useSearchParams` hace que este límite se dibuje en el cliente: la página lo
- * envuelve en <Suspense> y su respaldo prerenderizado es el estudio V1 (ver src/app/vivo/page.tsx).
+ * envuelve en <Suspense> con un respaldo quieto, EsperaEstudio (ver src/app/vivo/page.tsx).
  */
 export function ElegirMotor() {
   const busqueda = useSearchParams();
@@ -36,6 +36,15 @@ export function EsperaEnsayo() {
   return (
     <div className="grid h-dvh w-full place-items-center bg-[var(--lg-tinta)] text-[var(--lg-papel)]">
       <p className="dato text-tinta-3">Motor V2 · Ensayo</p>
+    </div>
+  );
+}
+
+/** Respaldo de /vivo mientras se decide el modo: quieto a propósito (sin cámara, sala ni botones). */
+export function EsperaEstudio() {
+  return (
+    <div className="grid h-dvh w-full place-items-center bg-noche" aria-busy="true">
+      <p className="dato text-tinta-3">Estudio</p>
     </div>
   );
 }

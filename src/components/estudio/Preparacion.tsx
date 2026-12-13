@@ -43,6 +43,10 @@ type Props = {
   oido: boolean;
   /** Por dónde se va a transcribir, o null si no hay cómo. */
   transcripcion: MotorVoz | null;
+  /** Qué falta para tener subtítulos (null si hay motor de voz). */
+  faltaVoz: string | null;
+  /** Con cámara y micrófono siempre se puede salir, haya o no motor de voz (ver vozEnPreparacion). */
+  puedeSalir: boolean;
   modo: "gpt" | "claude" | "simulado";
   publicoActivo: boolean;
   codigo: string | null;
@@ -82,7 +86,7 @@ const TEXTOS: Record<Exclude<Permiso, "concedido">, { titulo: string; cuerpo: st
 export function Preparacion({ video, ...p }: Props) {
   const conCamara = p.permiso === "concedido";
   const oye = conCamara && p.nivel > 0.06;
-  const puede = conCamara && p.transcripcion !== null;
+  const puede = conCamara && p.puedeSalir;
   const aviso = conCamara ? null : { ...TEXTOS[p.permiso as Exclude<Permiso, "concedido">], cuerpo: (p.permiso === "error" && p.errorPermiso) || TEXTOS[p.permiso as Exclude<Permiso, "concedido">].cuerpo };
 
   const estadoCamara: Estado = conCamara ? "ok" : p.permiso === "pendiente" || p.permiso === "pidiendo" ? "espera" : "falla";
@@ -95,7 +99,7 @@ export function Preparacion({ video, ...p }: Props) {
           Español · {VIA[p.transcripcion]} · {p.modo !== "simulado" ? "motor con IA" : "motor simulado"}
         </span>
       ) : (
-        <span className="text-tinta">No hay cómo transcribir acá. Abrí en Chrome.</span>
+        <span className="text-tinta" data-testid="falta-voz">{p.faltaVoz ?? "Sin subtítulos en este equipo."}</span>
       )}
     </Fila>
   );
@@ -237,7 +241,7 @@ export function Preparacion({ video, ...p }: Props) {
         >
           <div className="pointer-events-auto">{botonPrincipal("h-14 w-full text-[17px]")}</div>
           <p className="mt-2.5 text-center text-[12px] leading-snug text-tinta-2">
-            {!conCamara ? "El navegador te va a pedir permiso una sola vez." : puede ? "Podés mover la cámara, cambiarla o minimizarla." : "Este navegador no puede transcribir en vivo."}
+            {!conCamara ? "El navegador te va a pedir permiso una sola vez." : p.transcripcion ? "Podés mover la cámara, cambiarla o minimizarla." : "Salís sin subtítulos: la cámara, los reels y el público andan igual."}
           </p>
         </div>
       </div>
@@ -342,7 +346,7 @@ export function Preparacion({ video, ...p }: Props) {
               </button>
             )}
             <p className="text-[13px] leading-snug text-tinta-2">
-              {!conCamara ? "Primero permití cámara y micrófono." : !puede ? "Este navegador no puede transcribir en vivo." : "En vivo: Q muestra el QR · R abre los reels."}
+              {!conCamara ? "Primero permití cámara y micrófono." : !p.transcripcion ? "Salís sin subtítulos: la cámara, los reels y el público andan igual." : "En vivo: Q muestra el QR · R abre los reels."}
             </p>
           </div>
         </section>
@@ -368,7 +372,7 @@ export function Preparacion({ video, ...p }: Props) {
  * (ni lg-modo ni el brief). «Ensayar con YouTube» abre el laboratorio V2, que nunca transmite.
  */
 function SelectorMotor() {
-  // Se lee de la URL sin useSearchParams: este componente también se prerenderiza (respaldo V1 de /vivo).
+  // Se lee de la URL sin useSearchParams (sin otro límite de Suspense); en el servidor, V1.
   const modo = useSyncExternalStore(
     () => () => {},
     () => modoMotorDesde(window.location.search),

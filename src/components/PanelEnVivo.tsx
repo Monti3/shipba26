@@ -8,7 +8,7 @@ import type { FotoVisual } from "@/core/dominio/visual";
 import { anunciarCharla, Emisor, nuevoCodigo, publicoDisponible } from "@/lib/publico";
 import { crearCronista, tituloInicial } from "@/core";
 import { azarDelSistema, crearRepositorioSupabase, miniaturaDeVideo, relojDelSistema } from "@/core/adaptadores";
-import { ordenDeMotores } from "@/core/dominio/escucha";
+import { vozEnPreparacion } from "@/core/dominio/escucha";
 import { useStore } from "@/core/react";
 import { useCuenta } from "@/lib/db/cuenta";
 import { htmlBase } from "@/lib/documento";
@@ -153,8 +153,9 @@ export function PanelEnVivo(p: Props) {
   // En el servidor no se sabe; en el navegador se lee una vez (sin desfasaje de hidratación).
   const conReconocimiento = useSyncExternalStore(sinSuscripcion, reconocimientoDisponible, () => true);
   /** Por dónde se va a transcribir en este dispositivo (ver src/core/dominio/escucha.ts). */
-  const transcripcion =
-    ordenDeMotores({ movil, reconocimiento: conReconocimiento, servidor: p.vozServidor, tiempoReal: p.vozTiempoReal })[0] ?? null;
+  // La voz es una capacidad, no una condición: con cámara y micrófono siempre se sale en vivo.
+  const prepVoz = vozEnPreparacion({ conCamara: permiso === "concedido", movil, reconocimiento: conReconocimiento, servidor: p.vozServidor, tiempoReal: p.vozTiempoReal });
+  const transcripcion = prepVoz.motor;
   /** El brief puede cambiar durante la preparación: la escucha lo lee al arrancar. */
   const briefVoz = useRef({ glosario: p.glosario, tema: p.contexto });
   useEffect(() => void (briefVoz.current = { glosario: p.glosario, tema: p.contexto }), [p.glosario, p.contexto]);
@@ -428,7 +429,8 @@ export function PanelEnVivo(p: Props) {
 
   /* ---------------- iniciar y terminar ---------------- */
   const iniciar = () => {
-    if (!stream.current || !codigo) return;
+    // Nunca en silencio: si falta algo, el speaker lo ve en el registro.
+    if (!stream.current || !codigo) return log(`No pude salir en vivo: ${!stream.current ? "la cámara todavía no está lista" : "falta el código de sala"}. Reintentá.`, "error");
     alIniciar();
     director.reiniciar();
     inicio.current = performance.now();
@@ -608,6 +610,8 @@ export function PanelEnVivo(p: Props) {
           girando={girando}
           frente={frente}
           transcripcion={transcripcion}
+          faltaVoz={prepVoz.falta}
+          puedeSalir={prepVoz.puedeSalir}
           permiso={permiso}
           errorPermiso={errorPermiso}
           alPermitir={() => void conectar()}

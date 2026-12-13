@@ -23,7 +23,8 @@ export type PropsQrCharla = {
   codigo: string;
   /**
    * Origen público al que apunta el QR, p. ej. "https://liveguide.app".
-   * Si falta: `NEXT_PUBLIC_URL_PUBLICA` y, si no, el origen de la ventana.
+   * Si falta: el origen real del navegador (window.location.origin); `NEXT_PUBLIC_SITE_URL`
+   * queda de respaldo si el navegador está en localhost. La dirección se muestra sin «https://».
    */
   origen?: string;
   /**
@@ -41,16 +42,23 @@ export type PropsQrCharla = {
 };
 
 const sinCambios = () => () => {};
-const ORIGEN_FIJO = process.env.NEXT_PUBLIC_URL_PUBLICA || null;
+/** Respaldo configurable (sin dominio fijo en el código): solo se usa si el navegador no sirve. */
+const RESPALDO = (process.env.NEXT_PUBLIC_SITE_URL || "").trim() || null;
 
-/** Origen de la ventana, sin romper la hidratación (en el servidor todavía no se conoce). */
+/**
+ * Origen al que apunta el QR: siempre el real del navegador (window.location.origin).
+ * `NEXT_PUBLIC_SITE_URL` es solo respaldo: antes de hidratar y cuando el navegador está
+ * en localhost (un celular no puede abrir eso).
+ */
 function useOrigen(origen?: string): string | null {
   const ventana = useSyncExternalStore(
     sinCambios,
     () => window.location.origin,
     () => null,
   );
-  return origen || ORIGEN_FIJO || ventana;
+  if (origen) return origen;
+  if (ventana && !origenLocal(ventana)) return ventana;
+  return RESPALDO || ventana;
 }
 
 function DibujoQr({ url, isotipo, rotulo }: { url: string; isotipo: boolean; rotulo: string }) {

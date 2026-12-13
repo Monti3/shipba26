@@ -1,22 +1,16 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+"use client";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/lib/publico";
+import type { Database } from "./tipos";
 
 /**
- * Cliente de solo lectura para lo publicado. Sirve en el servidor y en el navegador
- * (`src/lib/publico.ts` es "use client": no se puede llamar desde un Server Component).
+ * El cliente de Supabase de la app, con los tipos de la base. Es EL MISMO que usa el vivo
+ * (src/lib/publico.ts): un solo cliente por pestaña, así la sesión de la cuenta vale también
+ * para Realtime y para subir clips. Null si Supabase está apagado.
  *
- * Mismo proyecto y misma clave anónima que `src/lib/publico.ts` (pública por diseño; RLS decide
- * qué se lee). PENDIENTE al integrar cuentas: usar el cliente compartido que deje esa rama y
- * borrar estos valores repetidos.
+ * Sesión: cliente puro, guardada en localStorage (sin cookies ni @supabase/ssr). Por qué: docs/datos.md.
  */
-const URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://kvvpcgvcoheneqvcgtmf.supabase.co";
-const CLAVE =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2dnBjZ3Zjb2hlbmVxdmNndG1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzUzMjUsImV4cCI6MjExMjc1MTMyNX0.AOD-1QUaoh0SSXkdoFgceWTpIANh-kE2QPK9sy9jMP0";
-
-let cliente: SupabaseClient | null = null;
-
-export function clienteLectura(): SupabaseClient | null {
-  if (!URL || !CLAVE) return null;
-  cliente ??= createClient(URL, CLAVE, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-  return cliente;
+export function db(): SupabaseClient<Database> | null {
+  return supabase() as unknown as SupabaseClient<Database> | null;
 }

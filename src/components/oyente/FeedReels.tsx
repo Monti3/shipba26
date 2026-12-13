@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Sonido, Silencio } from "@/components/publico/iconos";
 import { Chevron, Compartir as IconoCompartir, Pausa } from "@/design/icons";
 import { reelsPublicados } from "@/lib/db/lecturas";
-import type { Pagina, ReelDelFeed } from "@/lib/db/tipos";
+import type { Pagina, ReelDelFeed } from "@/lib/db/tipos-lectura";
 import { Compartir } from "./Compartir";
 
 /**

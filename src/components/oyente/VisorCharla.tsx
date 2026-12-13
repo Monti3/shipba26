@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Chevron, Compartir as IconoCompartir, Generado, Play } from "@/design/icons";
 import { duracionLarga, fechaCorta, plural, reloj } from "@/lib/db/formato";
-import type { CharlaCompleta } from "@/lib/db/tipos";
+import type { CharlaCompleta } from "@/lib/db/tipos-lectura";
 import { Compartir } from "./Compartir";
 import { MarcoSlide } from "./MarcoSlide";
 

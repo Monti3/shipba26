@@ -61,15 +61,25 @@ Reglas que valen para todas:
   - Conexión público: conectando / conectado / error (punto en el header).
 - **Lleva a:** Resumen.
 
-### 4. Terminar → Resumen y publicar · `/vivo` ⬜ (LG-29)
-- **Objetivo:** que la charla quede publicada y compartible en un toque.
-- **Acción principal:** «Publicar charla» (lima) → link público + QR que siguen funcionando.
-- **Contenido:** duración, slides generadas (grilla), reels cortados (con descargar/compartir), link `/s/CODIGO`.
-- **Estados:**
-  - Carga: reels que todavía se están subiendo, con progreso por reel.
-  - Error de subida: el reel queda local con «Reintentar» y «Descargar».
-  - Vacío: charla muy corta sin slides → «No llegó a cerrar ninguna idea» + volver a empezar.
-- **Lleva a:** `/s/CODIGO` (ver como el público) o `/vivo` (nueva charla).
+### 4. Terminar · `/vivo` ✅
+- **Objetivo:** cerrar y dar UN paso siguiente.
+- **Pantalla:** «Tu charla terminó.» + duración, slides y reels.
+- **Acción principal:** con cuenta, «Revisar y publicar» → `/mis-charlas/[id]` (mientras se termina de guardar dice «Guardando…»). Sin cuenta, «Crear cuenta para guardar la próxima» → `/entrar`; la charla queda solo en esa pantalla (reels para descargar).
+- **Estados:** guardando · guardada · no se pudo guardar (dice por qué y deja descargar) · sin cuenta.
+- **Lleva a:** revisión, o «Dar otra charla». Salir y volver a `/vivo` siempre arranca de cero.
+
+### 5. Revisar y publicar · `/mis-charlas/[id]` ✅ (LG-29)
+- **Objetivo:** que la charla quede publicada y compartible, eligiendo qué sale.
+- **Tres pasos en una pantalla:** 1 · Slides (grilla; cada una se abre en grande, interactiva, con ← →) · 2 · Reels (reproductor, aprobar / descartar, «aprobar los N sin revisar») · 3 · Publicar.
+- **Acción principal:** «Publicar charla» (columna fija en escritorio, barra al pulgar en celular). Publica las slides y los reels aprobados; después muestra el link público `/s/CODIGO` con copiar y compartir.
+- **Título:** editable tocándolo.
+- **Estados:** carga (esqueleto) · no existe o es de otra cuenta · error con reintentar · sin reels · recién terminada (el último reel aparece solo) · publicada (aprobar publica en el acto; «Despublicar»).
+
+### 6. Mis charlas · `/mis-charlas` ✅
+- Lista de las charlas de la cuenta, de la más nueva a la más vieja, con estado (en vivo · sin publicar · publicada). Vacío: invita a dar la primera. Sin cuenta: lleva a `/entrar`.
+
+### Cuenta · `/entrar` ✅
+- Ingresar o crear cuenta con mail (o solo usuario) + contraseña; al crear se elige «Doy charlas» o «Vengo a escuchar». Menú de cuenta en la barra del inicio. Detalle: `docs/datos.md`.
 
 ---
 
@@ -119,8 +129,8 @@ Reglas que valen para todas:
 ---
 
 ## Pendientes que salen de este mapa
-1. Persistir charlas y reels al publicar (LG-29) → habilita «charla completa» y «código inexistente».
-2. Pantalla de resumen y publicar en `/vivo`.
+1. Servir la charla publicada en `/s/CODIGO` (los datos ya están: `docs/datos.md`) → habilita «charla completa» y «código inexistente».
+2. ~~Pantalla de resumen y publicar~~ hecho: `/mis-charlas/[id]`.
 3. Confirmación al terminar y errores de permisos visibles en la preparación.
 4. Compartir reel/charla con Web Share API en el celular.
 5. Reintentar en el error de conexión del público.

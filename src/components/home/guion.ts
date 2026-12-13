@@ -91,6 +91,40 @@ export const GUION: IdeaEnTiempo[] = IDEAS.map((idea) => {
 });
 export const CICLO = cursor;
 
+/**
+ * El inicio arranca con la primera frase ya empezada: a los pocos segundos se entiende
+ * la idea y aparece la primera slide, sin un rato largo de pantalla vacía.
+ */
+export const T_INICIO = Math.max(0, GUION[0].entiende - 4.2);
+
+/** Tramo en que suena cada palabra (la puntuación deja un silencio antes de la siguiente). */
+const SONIDO = GUION.map((g) =>
+  g.palabras.map((p, i) => {
+    const sigue = g.palabras[i + 1]?.en ?? p.en + durPalabra(p.txt);
+    return { en: p.en, fin: sigue - (/[.:;,]$/.test(p.txt) ? 0.22 : 0.03) };
+  }),
+);
+
+/**
+ * Nivel de la voz simulada (0 a 1) en el segundo `t` del reloj: sube y baja con cada
+ * palabra del guion y calla en las pausas. Función pura, la usa la línea de voz.
+ */
+export function nivelVoz(t: number): number {
+  if (t < 0) return 0;
+  const tc = t % CICLO;
+  let h = GUION.length - 1;
+  while (h > 0 && GUION[h].t0 > tc) h--;
+  const r = tc - GUION[h].t0;
+  for (const s of SONIDO[h]) {
+    if (r < s.en) return 0;
+    if (r < s.fin) {
+      const u = (r - s.en) / (s.fin - s.en);
+      return Math.sin(Math.PI * u) ** 0.6 * (0.55 + 0.45 * Math.abs(Math.sin(r * 5.1 + h)));
+    }
+  }
+  return 0;
+}
+
 export type Cuadro = {
   /** Idea que se está diciendo y cuántas palabras ya se oyeron. */
   hablando: number;

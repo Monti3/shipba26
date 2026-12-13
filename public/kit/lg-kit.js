@@ -23,18 +23,23 @@ export const ACIDO = {
   coral: "#FF4D6D",
 };
 
+/**
+ * Los tonos fijos de la paleta (lima, menta, cian, hondo, texto2, texto3) se pueden pisar desde
+ * el documento con `--kit-lima`, `--kit-menta`, `--kit-cian`, `--kit-hondo`, `--kit-texto2` y `--kit-texto3`. Opcional: sin esas variables
+ * no cambia nada. Lo usa la demo monocroma del inicio para los sólidos y las luces 3D.
+ */
 export const colores = {
   get fondo() { return new THREE.Color(varCss("--fondo") || ACIDO.fondo); },
   get texto() { return new THREE.Color(varCss("--texto") || ACIDO.texto); },
   get acento() { return new THREE.Color(varCss("--acento") || ACIDO.lima); },
   get acento2() { return new THREE.Color(varCss("--acento2") || ACIDO.menta); },
-  get lima() { return new THREE.Color(ACIDO.lima); },
-  get menta() { return new THREE.Color(ACIDO.menta); },
-  get cian() { return new THREE.Color(ACIDO.cian); },
-  get hondo() { return new THREE.Color(ACIDO.hondo); },
+  get lima() { return new THREE.Color(varCss("--kit-lima") || ACIDO.lima); },
+  get menta() { return new THREE.Color(varCss("--kit-menta") || ACIDO.menta); },
+  get cian() { return new THREE.Color(varCss("--kit-cian") || ACIDO.cian); },
+  get hondo() { return new THREE.Color(varCss("--kit-hondo") || ACIDO.hondo); },
   get coral() { return new THREE.Color(ACIDO.coral); },
-  get texto2() { return new THREE.Color(ACIDO.texto2); },
-  get texto3() { return new THREE.Color(ACIDO.texto3); },
+  get texto2() { return new THREE.Color(varCss("--kit-texto2") || ACIDO.texto2); },
+  get texto3() { return new THREE.Color(varCss("--kit-texto3") || ACIDO.texto3); },
 };
 
 /** Acepta 'acento' | 'acento2' | 'lima' | 'menta' | 'cian' | 'hondo' | 'coral' | 'texto' | 'texto2' | 'fondo' | '#hex' | THREE.Color. */

@@ -132,10 +132,10 @@ function comparacion(puntos: string[]) {
 }
 
 /** La cifra que se dijo, grande. El arco solo mide algo si es un porcentaje. */
-function cifra(dato: NonNullable<Slide["dato"]>) {
+function cifra(dato: NonNullable<Slide["dato"]>, puntos: string[] = []) {
   const cx = W / 2;
-  const cy = 250;
-  const r = 200;
+  const cy = puntos.length ? 190 : 250;
+  const r = puntos.length ? 170 : 200;
   const m = dato.valor.trim().match(/^(\d{1,3}(?:[.,]\d+)?)\s*%$/);
   const parte = m ? Number(m[1].replace(",", ".")) / 100 : null;
   const valor = corto(dato.valor, 24);
@@ -149,7 +149,8 @@ function cifra(dato: NonNullable<Slide["dato"]>) {
           : trazo(`circle cx="${cx}" cy="${cy}" r="${r}"`, 0.1, "var(--acento)")),
     ) +
     `<div class="bz-n" style="top:${cy}px;font-size:${tam}px">${escapar(valor)}</div>` +
-    (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, cx, cy + r + 46, 0.6) : "")
+    (dato.etiqueta.trim() ? etiqueta(dato.etiqueta, cx, cy + r + 40, 0.6) : "") +
+    (puntos.length ? fila(puntos, 480) : "")
   );
 }
 
@@ -363,7 +364,7 @@ export function boceto({ tipo, puntos, dato, id }: Datos, v2 = false): string {
   let dibujo: string;
   if (tipo === "dato" && dato?.valor.trim()) {
     forma = elegir(["cifra", "barras"], id);
-    dibujo = forma === "cifra" ? cifra(dato) : barras(dato);
+    dibujo = forma === "cifra" ? cifra(dato, p) : barras(dato);
   } else {
     const opciones: Record<string, Array<[string, (p: string[]) => string]>> = {
       proceso: [["proceso", proceso], ["escalera", escalera], ["ciclo", ciclo]],

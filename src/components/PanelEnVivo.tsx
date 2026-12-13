@@ -148,7 +148,7 @@ export function PanelEnVivo(p: Props) {
       reloj: relojDelSistema,
       azar: azarDelSistema,
       // La base guardada va «quieta»: sin el anillo de «generando».
-      dibujarBase: (s) => htmlBase({ ...s, rica: { ...s.rica, estado: "no" } }),
+      dibujarBase: (s) => htmlBase({ ...s, rica: { ...s.rica, estado: "no" } }, true),
       miniatura: miniaturaDeVideo,
     }),
   );

@@ -34,6 +34,8 @@ export const TRAMO_CODIGO = 6000;
 /** Slide sin el código: de la rica viaja solo en qué anda y cuánto código tiene. */
 export const SlideLigeraSchema = SlidePublicaSchema.omit({ rica: true }).extend({
   rica: z.object({ estado: EstadoRicaSchema, version: z.number(), largo: z.number() }),
+  /** Lo que la charla sumó sobre la interactiva: desde qué punto, y las piezas 3D que lo dibujan. */
+  sumas: z.object({ desde: z.number(), piezas: z.array(z.object({ id: z.string(), codigo: z.string() })) }).optional(),
 });
 export type SlideLigera = z.infer<typeof SlideLigeraSchema>;
 

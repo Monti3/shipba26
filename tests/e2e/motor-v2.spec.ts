@@ -286,10 +286,10 @@ test("ensayo V2: replay LG-26, comparación A/B secuencial y exportación sin te
   const v2 = ab.filter((p) => p.escena);
   expect(v1.length).toBeGreaterThan(0);
   expect(v2.length).toBeGreaterThan(0);
-  // V1 = pedido original: sin foto, sin motor, sin indicaciones de Mateo. Todos los V1 antes que los V2.
+  // V1 = sin foto y sin motor, con las indicaciones del estudio. Todos los V1 antes que los V2.
   for (const p of v1) {
     expect(p.motor).toBeUndefined();
-    expect(p.lienzo).not.toHaveProperty("indicaciones");
+    expect(p.lienzo).toHaveProperty("indicaciones");
   }
   expect(ab.findIndex((p) => p.escena)).toBe(v1.length);
   await expect(page.getByTestId("tabla-diagnostico")).toContainText("A · V1");

@@ -1,7 +1,7 @@
+import { ACTUALIZADOR } from "./actualizador";
 import type { Brief } from "./brief";
 import { boceto, BOCETO_CSS } from "./boceto";
 import type { Slide } from "./lienzo";
-import { SCRIPT_MORFO } from "./morfo";
 import { scriptDeCaptura } from "./reel/captura-iframe";
 
 /** Identidad Ácido (dirección E · Cristal). Reemplaza a la paleta violeta vieja. */
@@ -24,6 +24,8 @@ const FUENTES = [
 ];
 let fuentesCss: string | null = null;
 let cargando: Promise<void> | null = null;
+/** En las versiones de prueba, el kit de esta versión va dentro del documento (ver `origenDelKit`). */
+let kitPropio: string | null = null;
 
 const aDataUrl = (url: string) =>
   fetch(url)
@@ -41,6 +43,13 @@ const aDataUrl = (url: string) =>
 export function precargarFuente(): Promise<void> {
   if (fuentesCss) return Promise.resolve();
   if (cargando) return cargando;
+  const kit =
+    origenDelKit(window.location) === window.location.origin
+      ? null
+      : fetch("/kit/lg-kit.js")
+          .then((r) => (r.ok ? r.text() : Promise.reject()))
+          .then((js) => void (kitPropio = `data:text/javascript;charset=utf-8,${encodeURIComponent(js)}`))
+          .catch(() => {});
   cargando = Promise.all(
     FUENTES.map((f) =>
       aDataUrl(f.url)
@@ -51,7 +60,8 @@ export function precargarFuente(): Promise<void> {
         .catch(() => ""),
     ),
   )
-    .then((css) => {
+    .then(async (css) => {
+      await kit;
       fuentesCss = css.join("");
     })
     .catch(() => {});
@@ -88,7 +98,7 @@ export function documentoSlide(
   paletaBrief: Brief["paleta"],
   token: string,
   previa = false,
-  opciones: { kitPublico?: boolean; vivo?: boolean } = {},
+  opciones: { kitPublico?: boolean } = {},
 ): string {
   const paleta = paletaEfectiva(paletaBrief);
   // El padre (para la captura de reels) es siempre esta página; el kit puede salir del sitio público (V2).
@@ -99,19 +109,21 @@ export function documentoSlide(
     imports: {
       three: `${origen}/vendor/three/three.module.js`,
       "three/addons/": `${origen}/vendor/three/addons/`,
-      "lg-kit": `${origen}/kit/lg-kit.js`,
+      "lg-kit": kitPropio ?? `${origen}/kit/lg-kit.js`,
     },
   });
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' ${origen}; img-src data: blob:; font-src data:; media-src data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' ${origen}${kitPropio ? " data:" : ""}; img-src data: blob:; font-src data:; media-src data: blob:">
 <script>
 window.__lgToken=${JSON.stringify(token)};window.__lgErr=null;
 function __lgAvisar(t,d){try{parent.postMessage({lg:true,token:window.__lgToken,tipo:t,detalle:d},"*")}catch(e){}}
-addEventListener("error",function(e){var m=e.message||(e.target&&e.target.src?"no cargó "+e.target.src:"error");if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}},true);
-addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
+function __lgDePieza(t,m){var p=/lg-pieza-([\\w-]+)\\.js/.exec(t||"");if(p)__lgAvisar("pieza-error",p[1]+"|"+m);return p}
+addEventListener("error",function(e){if(__lgDePieza((e.filename||"")+(e.error&&e.error.stack||""),e.message))return;var m=e.message||(e.target&&e.target.src?"no cargó "+e.target.src:"error");if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}},true);
+addEventListener("unhandledrejection",function(e){var m=String(e.reason&&e.reason.message||e.reason);if(__lgDePieza(e.reason&&e.reason.stack,m))return;if(!window.__lgErr){window.__lgErr=m;__lgAvisar("error",m)}});
 addEventListener("load",function(){setTimeout(function(){if(window.__lgErr)return;var s=document.getElementById("slide");if(!s||(!s.innerText.trim()&&!s.querySelector("canvas,svg,img"))){__lgAvisar("error","la slide quedó en blanco");return}__lgAvisar("listo")},${previa ? 150 : 400})});
+${ACTUALIZADOR}
 </script>
-<script>${previa ? "" : scriptDeCaptura(padre)}</script>${opciones.vivo ? `<script>${SCRIPT_MORFO}</script>` : ""}
+<script>${previa ? "" : scriptDeCaptura(padre)}</script>
 <script type="importmap">${importmap}</script>
 <style>${fuente}
 :root{--fondo:${paleta.fondo};--texto:${paleta.texto};--acento:${paleta.acento};--acento2:${paleta.acento2};--cian:#00B2FF;--hondo:#062A4F;--coral:#FF4D6D;--texto2:color-mix(in srgb,var(--texto) 66%,var(--fondo));--texto3:color-mix(in srgb,var(--texto) 42%,var(--fondo));--linea:color-mix(in srgb,var(--texto) 12%,transparent);--fuente:"Geologica",ui-sans-serif,system-ui,sans-serif;--mono:"Martian Mono",ui-monospace,monospace}
@@ -159,11 +171,24 @@ export function htmlBase(s: Slide, v2 = false): string {
       : titulo.length > 32
         ? 80
         : 104;
+  const inv = s.investigacion;
+  const bloqueInv = inv?.nota
+    ? `<div class="lgb-inv"><div class="lgb-inv-h"><span>VERIFICADO</span><i>· ${escapar(abreviar(inv.fuente, 32))}</i></div>${
+        inv.dato?.valor ? `<div class="lgb-inv-d"><b>${escapar(abreviar(inv.dato.valor, 22))}</b><span>${escapar(abreviar(inv.dato.etiqueta, 48))}</span></div>` : ""
+      }<p>${escapar(abreviar(inv.nota, 130))}</p></div>`
+    : "";
   return `<style>
 .lgb{position:absolute;inset:0;padding:0 96px;display:flex;flex-direction:column;justify-content:center}
 .lgb-k{font:400 14px/1.6 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--texto3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:860px;opacity:0;animation:lgbIn .6s .05s forwards}
 .lgb-t{margin-top:28px;max-width:900px;max-height:${Math.round(tam * 1.04 * 3)}px;overflow:hidden;font-size:${tam}px;line-height:1.04;font-weight:200;letter-spacing:-.035em;opacity:0;animation:lgbIn .8s .12s cubic-bezier(.2,.8,.2,1) forwards}
 .lgb-x{margin-top:28px;max-width:760px;font-size:26px;line-height:1.35;color:var(--texto2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;opacity:0;animation:lgbIn .8s .3s forwards}
+.lgb-inv{margin-top:28px;max-width:440px;padding:14px 18px;border:1px solid var(--linea);border-left:2px solid var(--acento2);border-radius:12px;background:color-mix(in srgb,var(--fondo) 88%,var(--texto) 5%);opacity:0;animation:lgbIn .65s .25s forwards}
+.lgb-inv-h{display:flex;align-items:center;gap:6px;font:400 11px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acento2)}
+.lgb-inv-h i{font-style:normal;color:var(--texto3);text-transform:none;letter-spacing:.04em}
+.lgb-inv-d{margin-top:8px;display:flex;align-items:baseline;gap:10px}
+.lgb-inv-d b{font-size:28px;font-weight:400;letter-spacing:-.02em;color:var(--acento)}
+.lgb-inv-d span{font-size:15px;color:var(--texto2)}
+.lgb-inv p{margin-top:8px;font-size:17px;line-height:1.35;color:var(--texto)}
 .lgb-a{position:absolute;right:96px;bottom:72px;display:flex;align-items:center;gap:16px;font:400 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--texto2);opacity:0;animation:lgbIn .6s .5s forwards}
 .lgb-a svg{width:44px;height:44px;animation:lgbGira 6s linear infinite}
 .lgb-a .p{animation:lgbLate 1.4s ease-in-out infinite}
@@ -174,7 +199,7 @@ export function htmlBase(s: Slide, v2 = false): string {
 @keyframes lgbLate{50%{opacity:.35}}
 @keyframes lgbBarre{from{left:-30%}to{left:100%}}
 ${conBoceto ? `.lgb{right:auto;width:502px;padding:64px 0 0 72px;justify-content:flex-start}.lgb-t{margin-top:22px;padding-bottom:.14em}.lgb-x{margin-top:14px;font-size:23px;-webkit-line-clamp:${v2 ? 7 : 4}}${BOCETO_CSS}` : ""}</style>
-${conBoceto ? boceto(s, v2) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}</div>
+${conBoceto ? boceto(s, v2) : ""}<div class="lgb"><div class="lgb-k">${kicker}</div><div class="lgb-t">${escapar(titulo)}</div>${idea ? `<div class="lgb-x">${escapar(idea)}</div>` : ""}${bloqueInv}</div>
 ${generando ? ANILLO : ""}`;
 }
 

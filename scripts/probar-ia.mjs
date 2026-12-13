@@ -191,7 +191,8 @@ await new Promise((ok) => falsa.listen(PUERTO_FALSO, "127.0.0.1", ok));
 const modoStart = process.argv.includes("--start");
 const entorno = { ...process.env };
 for (const k of ["OPENAI_API_KEY", "CLAUDE_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_MODEL_ARTISTA", "ANTHROPIC_MODEL_DIRECTOR", "ANTHROPIC_SPEED_ARTISTA", "ANTHROPIC_FALLBACKS"]) delete entorno[k];
-const next = spawn("pnpm", ["exec", "next", modoStart ? "start" : "dev", "-p", String(PUERTO_APP)], {
+// Sin pnpm de por medio: así al terminar se cierra el servidor y no queda el puerto tomado.
+const next = spawn(process.execPath, ["node_modules/next/dist/bin/next", modoStart ? "start" : "dev", "-p", String(PUERTO_APP)], {
   env: { ...entorno, ANTHROPIC_API_KEY: "sk-ant-prueba", ANTHROPIC_BASE_URL: `http://127.0.0.1:${PUERTO_FALSO}` },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -202,7 +203,7 @@ const cerrar = () => {
   next.kill("SIGTERM");
   falsa.close();
 };
-process.on("SIGINT", () => (cerrar(), process.exit(130)));
+for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => (cerrar(), process.exit(130)));
 
 try {
   console.log(`Esperando a Next (${modoStart ? "start" : "dev"}) en ${APP}…`);

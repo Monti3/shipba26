@@ -1,5 +1,5 @@
 import type { Brief } from "./brief";
-import { RICA_BARRAS, RICA_CAPAS, RICA_PASOS } from "./ejemplos-ricas";
+import { RICA_CAUSA, RICA_COMPARACION, RICA_METAFORA, RICA_PROPORCION } from "./ejemplos-ricas";
 
 /* ------------------------------------------------------------------ */
 /* Director: lee una ventana de la charla y decide qué pasa en pantalla */
@@ -91,7 +91,7 @@ KIT (import * as LG from 'lg-kit'; también import * as THREE from 'three' si ha
 LG.titulo('Título corto', 'bajada opcional');   // una vez; columna izquierda
 const n = LG.nota('texto'); n.textContent = '…'; // hasta 2; { destacado: true } en lima. Devuelve el <p> para cambiarlo al interactuar
 const c = LG.cifra('70%', 'etiqueta');           // número grande que cuenta; c.ir('85%')
-const esc = LG.escena3d({ camara: [3, 2, 6], piso: true, autoRotar: true }); // luz, niebla, entrada de cámara, órbita, encuadre automático. zona: 'completa' para pantalla entera
+const esc = LG.escena3d({ camara: [3, 2, 6], piso: true, autoRotar: true }); // fondo liso, luz de estudio, entrada de cámara, órbita, encuadre automático; piso = sombra de contacto. zona: 'completa' para pantalla entera
 esc.agregar(obj); esc.cada((t, dt) => {…});      // animación por cuadro
 esc.tocar(obj, (o) => {…});                       // hover lo ilumina, click/tap dispara
 LG.pieza('caja'|'esfera'|'cilindro'|'cono'|'capsula'|'toro'|'anillo'|'placa'|'icosaedro', { tam: [..], color: 'acento', pos: [x,y,z], rot: [..], vidrio: true, borde: true })
@@ -103,7 +103,7 @@ LG.cortar(esc, obj, { eje: 'x' }) → { fijar(0..1) }
 LG.pasos(esc, ['Paso 1', 'Paso 2', …], { formas: ['caja', …], alCambiar: (i) => {} }) // estaciones + flujo + botones ◀ ▶ + paso activo que recorre solo
 LG.barras(esc, [{ etiqueta, valor, color }], { unidad: ' %' }) → { fijar(i, v) }
 LG.flujo(esc, [[x,y,z], …], { color: 'acento2', cantidad: 40, velocidad: 0.2 })  // partículas por un camino
-LG.particulas(esc, { cantidad: 300, radio: 3, color: 'cian' })   // polvo ambiente: da profundidad
+LG.particulas(esc, { cantidad: 300, radio: 3, color: 'cian' })   // nube de partículas: SOLO si la idea es dispersión/nube, nunca de fondo
 LG.onda(esc, [x,y,z], { color: 'coral', auto: false }) → { disparar() }
 LG.tubo([[x,y,z], …], 0.08, 'cian') · LG.curva([[x,y,z], …]) · await LG.tween(1.2, (p) => {…})
 LG.conmutador(['Antes', 'Después'], (p) => {…})  // selector que anima p de 0 a n-1 y recorre solo hasta que alguien toca
@@ -113,7 +113,7 @@ LG.lineaDeTiempo([{ marca: '1967', texto: 'Primer bypass' }])
 
 CÓMO HACERLO BIEN:
 - Primero pensá la METÁFORA VISUAL de la idea (no la de las palabras): qué objeto, capas, flujo o comparación la hace obvia de un vistazo. Construí eso con formas simples (piezas, capas, tubos), estilizado tipo infografía técnica, centrado en el origen y de ~2 a 3 unidades (la cámara se encuadra sola).
-- MOVIMIENTO siempre: algo vivo aunque nadie toque (flujo, partículas, paso activo, rotación, pulso).
+- MOVIMIENTO siempre, con sentido: algo vivo aunque nadie toque (flujo, paso activo, rotación lenta, pulso). Escena sobria: fondo liso, sin estrellas, galaxias, polvo ni grillas decorativas.
 - INTERACCIÓN obligatoria con sentido, además de rotar: tocar una pieza para explicarla (esc.tocar + nota que cambia), un conmutador antes/después, un slider que cambie el modelo, explotar o cortar. La interacción tiene que revelar algo de la idea.
 - Texto mínimo: título ≤ 6 palabras, bajada ≤ 10, notas cortas. Máximo ~25 palabras visibles. Todo en español.
 - Si la idea no pide 3D (una secuencia, una lista que se recorre), hacé 2D con HTML/CSS + LG.conmutador o LG.controles, en el 62 % derecho (left: 520px).
@@ -121,16 +121,21 @@ CÓMO HACERLO BIEN:
 Errores típicos: las clases de three.js reciben THREE.Vector3, no arreglos (usá LG.curva/LG.tubo/LG.pieza); mover con obj.position.set(x, y, z), nunca asignar position/rotation/scale; no uses ?. a la izquierda de un =; declará cada variable una vez; LG.flujo/LG.pasos/LG.barras/LG.particulas ya agregan a la escena.
 Prohibido: fetch, imports que no sean 'three', 'three/addons/…' o 'lg-kit', imágenes externas, alert, formularios, navegación.
 
-EJEMPLO 1 · mecanismo/composición (capas que se tocan y se explotan):
-${RICA_CAPAS}
+EL TEMA SALE SIEMPRE DE LA CHARLA, NUNCA DE LOS EJEMPLOS. Los ejemplos de abajo usan textos genéricos a propósito: copiá el PATRÓN (metáfora, causa-efecto, comparación, parte de un todo), no el contenido ni el rubro.
 
-EJEMPLO 2 · proceso (pasos 3D con flujo):
-${RICA_PASOS}
+EJEMPLO 1 · idea abstracta convertida en metáfora (piezas que se juntan; tocar y conmutar):
+${RICA_METAFORA}
 
-EJEMPLO 3 · comparación (slider que cambia las barras):
-${RICA_BARRAS}
+EJEMPLO 2 · causa y efecto (un slider mueve la causa y el efecto cambia en vivo):
+${RICA_CAUSA}
 
-Los ejemplos muestran la FORMA y la economía; el contenido sale siempre de la charla.`;
+EJEMPLO 3 · comparación manipulable (slider que cambia el escenario):
+${RICA_COMPARACION}
+
+EJEMPLO 4 · parte de un todo (proporción que se enciende):
+${RICA_PROPORCION}
+
+Repito: los ejemplos muestran la FORMA y la economía; el tema, los textos y la metáfora salen siempre de lo que dice el speaker.`;
 
 export function mensajeArtista(entrada: {
   brief: Brief;

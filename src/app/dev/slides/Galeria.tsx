@@ -9,7 +9,7 @@ import { RICA_SIMULADA } from "@/lib/simulado";
 const base = (p: Partial<Slide>): Slide =>
   ({
     id: "x",
-    tema: "Estampado",
+    tema: "Producto",
     tipo: "proceso",
     titulo: "",
     idea: "",
@@ -26,12 +26,12 @@ const base = (p: Partial<Slide>): Slide =>
   }) as Slide;
 
 const BASES: Slide[] = [
-  base({ titulo: "Cómo funciona el DTF", idea: "Se imprime sobre film, se empolva y se transfiere con calor." }),
+  base({ titulo: "Cómo validamos una idea", idea: "Probamos con usuarios reales antes de escribir una línea de código." }),
   base({
     tipo: "comparacion",
-    tema: "Estampado textil y personalización de prendas",
-    titulo: "DTF contra serigrafía tradicional en tiradas cortas y medianas de producción",
-    idea: "Para pocas prendas y muchos colores, el DTF gana en costo y en tiempo; para miles de unidades iguales, la serigrafía sigue siendo imbatible por precio unitario.",
+    tema: "Estrategia de crecimiento para equipos chicos y medianos",
+    titulo: "Construir una herramienta propia contra comprar una solución que ya existe en el mercado",
+    idea: "Para pocos usuarios y necesidades muy específicas conviene construir; cuando el problema es común y el tiempo apremia, comprar casi siempre gana por costo total y velocidad.",
   }),
   base({ tipo: "dato", titulo: "Sin idea", idea: "" }),
 ];

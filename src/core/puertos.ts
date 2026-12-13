@@ -86,8 +86,10 @@ export interface AlmacenDeClips {
 /** Graba la cámara por tramos. Cada tramo cerrado es un reel. */
 export interface GrabadorDeReels {
   iniciar(alReel: (reel: ReelCortado, video: Blob) => void): void;
-  /** Suma una frase al texto del tramo en curso. */
-  anotar(frase: string): void;
+  /** Suma una frase al texto del tramo en curso. Con el segmento, también a los subtítulos quemados. */
+  anotar(frase: string, segmento?: Segmento): void;
+  /** Texto todavía no confirmado, para los subtítulos quemados (si el grabador los dibuja). */
+  parcial?(texto: string): void;
   /** Cierra el tramo en curso con ese título. False si era demasiado corto y se sigue grabando. */
   cortar(titulo: string): boolean;
   detener(tituloFinal?: string): void;

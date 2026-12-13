@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Play, Reel } from "@/design/icons";
+import { FORMATOS_REEL } from "@/core/dominio/encuadre";
+import { fijarFormatoReel, NOMBRE_FORMATO, useFormatoReel } from "@/lib/reel/formato";
 import type { ReelVivo } from "@/lib/vivo";
 import { Cerrar, Descargar, extension, seg, Tecla } from "./comun";
 import { ALTO_FRANJA } from "./pantalla";
@@ -22,6 +24,7 @@ type Props = {
 export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, alCortar, alCerrar }: Props) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [cortado, setCortado] = useState(false);
+  const formato = useFormatoReel();
 
   useEffect(() => {
     if (!cortado) return;
@@ -35,7 +38,7 @@ export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, 
       className={
         compacto
           ? "absolute inset-x-0 bottom-0 z-50 flex max-h-[72dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-white/12 bg-noche-2 pb-[env(safe-area-inset-bottom,0px)]"
-          : "glass-oscuro absolute top-[163px] right-5 z-30 flex w-[360px] flex-col overflow-hidden rounded-[24px]"
+          : "plano absolute top-[163px] right-5 z-30 flex w-[360px] flex-col overflow-hidden rounded-[24px] shadow-[0_18px_50px_rgb(0_0_0/0.6)]"
       }
       style={compacto ? undefined : { maxHeight: `calc(100% - 163px - ${ALTO_FRANJA + 20}px)` }}
     >
@@ -58,6 +61,26 @@ export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, 
         </button>
       </header>
 
+      {/* Formato de los próximos reels. El que se está grabando termina como empezó. */}
+      <div className="flex items-center gap-3 border-b border-white/10 py-2.5 pr-3 pl-5">
+        <span className="dato text-tinta-3">Formato</span>
+        <div role="radiogroup" aria-label="Formato de los reels" className="ml-auto flex rounded-full bg-white/[0.06] p-0.5">
+          {FORMATOS_REEL.map((f) => (
+            <button
+              key={f}
+              type="button"
+              role="radio"
+              aria-checked={formato === f}
+              title={f === "educativo" ? "Arriba el speaker, abajo la slide de la idea" : "El speaker a pantalla completa"}
+              onClick={() => fijarFormatoReel(f)}
+              className={`h-9 rounded-full px-3.5 text-[13px] transition-colors ${formato === f ? "bg-white/15 text-tinta" : "text-tinta-2 hover:text-tinta"}`}
+            >
+              {NOMBRE_FORMATO[f]}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {reels.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-8 py-10 text-center">
           <span className="grid size-11 place-items-center rounded-full border border-white/15 text-tinta-2">
@@ -79,7 +102,12 @@ export function BandejaReels({ reels, subidas, publicoActivo, compacto = false, 
                   aria-label={abierto === r.id ? "Cerrar reproductor" : `Reproducir «${r.titulo}»`}
                   className="group relative h-[86px] w-[48px] shrink-0 overflow-hidden rounded-xl bg-black"
                 >
-                  <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" />
+                  {r.miniatura ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.miniatura} alt="" className="h-full w-full object-cover opacity-80" />
+                  ) : (
+                    <video src={`${r.url}#t=0.5`} muted playsInline preload="metadata" className="h-full w-full object-cover opacity-80" />
+                  )}
                   <span className="absolute inset-0 grid place-items-center text-tinta transition-colors group-hover:text-white">
                     <Play size={18} />
                   </span>

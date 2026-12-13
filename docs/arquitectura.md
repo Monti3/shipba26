@@ -148,6 +148,15 @@ sesion.destruir();                         // al desmontar
 - *Publicar la charla (LG-29)*: `charlaDe(estado)` ya arma el documento `Charla`. Falta el puerto `AlmacenDeCharlas { guardar(charla), leer(codigo) }` y su adaptador de Supabase; con eso el que entra tarde deja de depender de la pestaña del speaker.
 - *reCamera (LG-33)*: otra implementación de `GrabadorDeReels`.
 
+**Video del reel (9:16 con subtítulos quemados)**
+
+El reel no es la cámara cruda: es un canvas 9:16 que se graba con `captureStream` + el audio del micrófono.
+
+- Reglas puras en `dominio/encuadre.ts` (recorte siguiendo la cara con zona muerta y paneo suave, tamaño de salida, formatos «camara» y «educativo», centrado de la slide) y `dominio/subtitulos-reel.ts` (troceo en fragmentos de 3–5 palabras, qué se ve en cada instante, línea de tiempo en vivo a partir de parciales y finales). Test: `dominio/reel-video.test.ts`.
+- Navegador en `src/lib/reel`: `compositor.ts` (un canvas, un dibujo por cuadro de video), `caras.ts` (FaceDetector del navegador o MediaPipe local), `slides.ts` + `captura-iframe.ts` (la slide vive en un iframe aislado, así que se fotografía sola y manda cuadros por postMessage solo mientras se graba), `formato.ts` (formato elegido, guardado en el dispositivo).
+- `Grabador` (`src/lib/vivo.ts`) sigue cortando por idea; ahora graba el canvas. El puerto `GrabadorDeReels` suma `parcial()` y el segmento en `anotar()`.
+- Límite conocido: el reel se graba en una sola pasada en vivo, así que el subtítulo aparece cuando el texto existe. Con reconocimiento del navegador son ~300 ms; por servidor (celular) llega por tramos y va varios segundos atrás de la voz. La sincronía exacta pide una segunda pasada (re-quemar al cerrar) o parciales en tiempo real (Scribe).
+
 ## 6. Plan de migración
 
 Cada paso compila, pasa `pnpm typecheck && pnpm test:unit` y se puede desplegar solo. No empezar un paso con el anterior a medias. **Aplicar después de integrar las ramas que hoy tocan `src/components` y `src/lib`.**

@@ -10,3 +10,5 @@ export * from "./reel";
 export * from "./segmento";
 export * from "./sesion";
 export * from "./slide";
+export * from "./encuadre";
+export * from "./subtitulos-reel";

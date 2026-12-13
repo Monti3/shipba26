@@ -7,6 +7,8 @@ import type { EstadoLienzo } from "@/lib/lienzo";
 import { anunciarCharla, Emisor, lienzoPublico, nuevoCodigo, publicoDisponible } from "@/lib/publico";
 import { ordenDeMotores } from "@/core/dominio/escucha";
 import { Escucha, esMovil, type VistaEscucha } from "@/lib/escucha";
+import { precalentarCaras } from "@/lib/reel/caras";
+import { formatoReel } from "@/lib/reel/formato";
 import { Grabador, reconocimientoDisponible, type ReelVivo } from "@/lib/vivo";
 import { BandejaReels, type Subida } from "./estudio/BandejaReels";
 import { Cierre } from "./estudio/Cierre";
@@ -44,6 +46,12 @@ type Props = {
 type Dispositivo = { id: string; nombre: string };
 /** Cuadro pedido a la cámara. Es «ideal»: cada dispositivo entrega lo más parecido que tiene. */
 const CUADRO = { width: { ideal: 1280 }, height: { ideal: 720 } };
+/**
+ * En escritorio se pide más: el reel recorta una franja vertical del cuadro horizontal, y de
+ * 1080 de alto sale un reel nítido (de 720 queda inflado). Si la cámara no llega, da lo que tiene.
+ */
+const CUADRO_PC = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+const cuadro = () => (esMovil() ? CUADRO : CUADRO_PC);
 type Fase = "preparacion" | "vivo" | "cierre";
 
 const sinSuscripcion = () => () => {};
@@ -178,7 +186,7 @@ export function PanelEnVivo(p: Props) {
         stream.current?.getTracks().forEach((t) => t.stop());
         const s = await navigator.mediaDevices.getUserMedia({
           // En celular el cuadro llega girado solo (720×1280 en vertical): no se fuerza la proporción.
-          video: cam ? { deviceId: { exact: cam }, ...CUADRO } : { facingMode: { ideal: frente }, ...CUADRO },
+          video: cam ? { deviceId: { exact: cam }, ...cuadro() } : { facingMode: { ideal: frente }, ...cuadro() },
           audio: m ? { deviceId: { exact: m } } : true,
         });
         stream.current = s;
@@ -186,6 +194,7 @@ export function PanelEnVivo(p: Props) {
         setPermiso("concedido");
         leerEspejo(s, frente);
         medir(s);
+        precalentarCaras();
         const todos = await navigator.mediaDevices.enumerateDevices();
         const nombre = (d: MediaDeviceInfo, i: number, base: string) => ({ id: d.deviceId, nombre: d.label || `${base} ${i + 1}` });
         setCamaras(todos.filter((d) => d.kind === "videoinput").map((d, i) => nombre(d, i, "Cámara")));
@@ -215,7 +224,7 @@ export function PanelEnVivo(p: Props) {
     setGirando(true);
     // Un celular no abre dos cámaras a la vez: primero se suelta la que está.
     actual.getVideoTracks().forEach((t) => t.stop());
-    const abrir = (lado: "user" | "environment") => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: lado }, ...CUADRO } });
+    const abrir = (lado: "user" | "environment") => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: lado }, ...cuadro() } });
     try {
       let lado: "user" | "environment" = nuevo;
       let video: MediaStream;
@@ -295,6 +304,12 @@ export function PanelEnVivo(p: Props) {
     if (fase === "vivo") emisor.current?.lienzo(lienzoPublico(p.lienzo, p.paleta));
   }, [fase, p.lienzo, p.paleta]);
 
+  // El título de la idea que empieza se quema arriba del reel un par de segundos.
+  const ideaActual = p.lienzo.actual ? (p.lienzo.slides[p.lienzo.actual]?.titulo ?? "") : "";
+  useEffect(() => {
+    if (fase === "vivo" && ideaActual) grab.current?.titular(ideaActual);
+  }, [fase, ideaActual]);
+
   // «Reel listo» se va solo.
   useEffect(() => {
     if (!aviso) return;
@@ -358,6 +373,7 @@ export function PanelEnVivo(p: Props) {
       alParcial: (t) => {
         setParcial(t);
         if (t === "…") return; // tramo en camino al servidor: no es texto todavía
+        grab.current?.parcial(t);
         setMarca(performance.now());
         emisor.current?.subtitulo({ parcial: t, final: ultimaFraseRef.current });
       },
@@ -367,7 +383,7 @@ export function PanelEnVivo(p: Props) {
         setMarca(performance.now());
         ultimaFraseRef.current = sg.text;
         emisor.current?.subtitulo({ parcial: "", final: sg.text });
-        grab.current?.anotar(sg.text);
+        grab.current?.anotar(sg.text, sg);
         director.recibir(sg);
       },
       alEstado: setVoz,
@@ -388,6 +404,16 @@ export function PanelEnVivo(p: Props) {
         if (url) em.reel({ id: r.id, titulo: r.titulo, url, duracionMs: r.duracionMs, texto: r.texto });
         else log(`El reel «${r.titulo}» no se pudo subir para el público`, "error");
       });
+    }, {
+      liviano: esMovil(),
+      formato: formatoReel,
+      // La slide de la idea en curso, para el reel «educativo» (arriba el speaker, abajo la slide).
+      slide: () => {
+        const l = lienzoRef.current;
+        const sl = l.actual ? l.slides[l.actual] : null;
+        if (!sl) return null;
+        return { id: sl.id, clase: sl.rica.estado === "lista" ? "rica" : "base", tema: sl.tema, tipo: sl.tipo, titulo: sl.titulo, idea: sl.idea, puntos: sl.puntos ?? [] };
+      },
     });
     s.iniciar(inicio.current);
     g.iniciar();
@@ -421,7 +447,10 @@ export function PanelEnVivo(p: Props) {
   };
 
   const nuevaCharla = () => {
-    reels.forEach((r) => URL.revokeObjectURL(r.url));
+    reels.forEach((r) => {
+      URL.revokeObjectURL(r.url);
+      if (r.miniatura) URL.revokeObjectURL(r.miniatura);
+    });
     setReels([]);
     setSubidas({});
     setVerTablero(false);

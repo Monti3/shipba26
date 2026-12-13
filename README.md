@@ -4,6 +4,10 @@ Prototipo de **LG-27**: mientras se reproduce una charla grabada, se generan sli
 
 ## Cómo correrlo
 
+Lo más rápido: `bash scripts/demo-local.sh` (instala, te pide las claves la primera vez y abre el navegador).
+
+A mano:
+
 ```bash
 npm install            # también copia three.js a public/vendor (postinstall)
 cp .env.example .env.local   # y completá OPENAI_API_KEY (y ELEVENLABS_API_KEY si la usás)

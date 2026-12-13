@@ -104,7 +104,24 @@ function normalizarTema(estado: EstadoLienzo, tema: string): string {
 }
 
 export function esElegibleParaRica(l: Lectura): boolean {
-  return TIPOS_RICOS.includes(l.tipo) && l.visual_rico && l.confianza >= CONFIANZA_MINIMA;
+  return sostieneExplicacion(l) && l.visual_rico;
+}
+
+/** La explicación sigue siendo de proceso/mecanismo/comparación con confianza suficiente. */
+function sostieneExplicacion(l: Lectura): boolean {
+  return TIPOS_RICOS.includes(l.tipo) && l.confianza >= CONFIANZA_MINIMA;
+}
+
+/**
+ * Racha hacia la slide rica. Arranca cuando el director pide un visual rico; una vez
+ * arrancada, cada lectura que sigue con la misma explicación (proceso/mecanismo/comparación,
+ * confianza ≥ 0,7) suma aunque esa lectura puntual diga visual_rico: false. El modelo a
+ * veces duda entre ventanas, y lo que importa es que la explicación se sostenga.
+ */
+function siguienteRacha(previa: number, l: Lectura): number {
+  if (esElegibleParaRica(l)) return previa + 1;
+  if (previa > 0 && sostieneExplicacion(l)) return previa + 1;
+  return 0;
 }
 
 /**
@@ -119,7 +136,6 @@ export function aplicarLectura(
   tMs: number,
   ventana: string,
 ): ResultadoLectura {
-  const elegible = esElegibleParaRica(l);
   const actual = previo.actual ? previo.slides[previo.actual] : null;
 
   if (l.accion === "nueva" || !actual) {
@@ -137,7 +153,7 @@ export function aplicarLectura(
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
       // La explicación «se sostiene» aunque cambie de slide si sigue en el mismo tema.
-      racha: elegible ? (actual && actual.tema === tema && actual.racha > 0 ? actual.racha + 1 : 1) : 0,
+      racha: siguienteRacha(actual && actual.tema === tema ? actual.racha : 0, l),
       ampliaciones: 0,
       transcripcion: ventana,
       creadaEnMs: tMs,
@@ -153,7 +169,7 @@ export function aplicarLectura(
   }
 
   // seguir / ampliar sobre la slide actual
-  const racha = elegible ? actual.racha + 1 : 0;
+  const racha = siguienteRacha(actual.racha, l);
   let slide: Slide = {
     ...actual,
     racha,

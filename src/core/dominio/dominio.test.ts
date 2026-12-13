@@ -21,15 +21,21 @@ describe("segmento", () => {
 });
 
 describe("cadencia del director", () => {
-  it("no lee antes de los 5 s", () => {
-    expect(tocaLeer(segmento(0, 4, "Frase."), 0, false)).toBe(false);
+  it("la primera lectura llega antes: 2,5 s con frase cerrada, 4 s sí o sí", () => {
+    expect(tocaLeer(segmento(0, 2, "Frase."), 0, false)).toBe(false);
+    expect(tocaLeer(segmento(0, 3, "Frase."), 0, false)).toBe(true);
+    expect(tocaLeer(segmento(0, 3, "frase abierta"), 0, false)).toBe(false);
+    expect(tocaLeer(segmento(0, 4, "frase abierta"), 0, false)).toBe(true);
+  });
+  it("después, no lee antes de los 5 s", () => {
+    expect(tocaLeer(segmento(10, 14, "Frase."), 10000, false)).toBe(false);
   });
   it("a los 5 s lee solo si cerró la frase", () => {
-    expect(tocaLeer(segmento(0, 6, "Frase cerrada."), 0, false)).toBe(true);
-    expect(tocaLeer(segmento(0, 6, "frase abierta"), 0, false)).toBe(false);
+    expect(tocaLeer(segmento(10, 16, "Frase cerrada."), 10000, false)).toBe(true);
+    expect(tocaLeer(segmento(10, 16, "frase abierta"), 10000, false)).toBe(false);
   });
   it("a los 8 s lee sí o sí, y al finalizar también", () => {
-    expect(tocaLeer(segmento(0, 8, "sin cerrar"), 0, false)).toBe(true);
+    expect(tocaLeer(segmento(10, 18, "sin cerrar"), 10000, false)).toBe(true);
     expect(tocaLeer(segmento(0, 1, "corto"), 0, true)).toBe(true);
   });
   it("la ventana cubre los últimos 45 s y separa lo nuevo", () => {

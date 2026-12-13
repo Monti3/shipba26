@@ -49,11 +49,11 @@ describe("sesión: ciclo de vida", () => {
 });
 
 describe("sesión: director", () => {
-  it("junta frases hasta que toca leer y pide UNA lectura con la ventana", () => {
+  it("junta frases hasta que toca leer y pide UNA lectura con la ventana (la primera, a los 2,5–4 s)", () => {
     const { estado, efectos } = correr([EN_VIVO, frase(0, 2, "Hola."), frase(2, 4, "Sigo."), frase(4, 6, "Listo.")]);
     const leer = efectos.filter((e) => e.tipo === "leer");
-    expect(leer).toEqual([{ tipo: "leer", generacion: 1, tMs: 6000, ventana: "Hola. Sigo. Listo.", nuevo: "Hola. Sigo. Listo.", segundos: 6 }]);
-    expect(estado.director).toMatchObject({ enVuelo: true, leidos: 3, ultimaLecturaMs: 6000 });
+    expect(leer).toEqual([{ tipo: "leer", generacion: 1, tMs: 4000, ventana: "Hola. Sigo.", nuevo: "Hola. Sigo.", segundos: 4 }]);
+    expect(estado.director).toMatchObject({ enVuelo: true, leidos: 2, ultimaLecturaMs: 4000 });
     expect(estado.voz.final).toBe("Listo.");
   });
 

@@ -57,10 +57,12 @@ export function Proyeccion({
         {slide && escala > 0 && (
           <motion.div
             key={slide.id}
-            initial={{ opacity: 0, scale: 0.985 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.01 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            // Como pasar de página: la que sale se corre a la izquierda y se desenfoca; la nueva llega
+            // desde la derecha y se enfoca. Largo y con freno suave: nunca un corte seco.
+            initial={{ opacity: 0, x: 56, scale: 0.97, filter: "blur(14px)" }}
+            animate={{ opacity: 1, x: 0, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, x: -56, scale: 0.97, filter: "blur(12px)", transition: { duration: 0.55, ease: [0.4, 0, 1, 1] } }}
+            transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
             className="col-start-1 row-start-1"
             style={{ width: SLIDE_W * escala, height: SLIDE_H * escala }}
           >

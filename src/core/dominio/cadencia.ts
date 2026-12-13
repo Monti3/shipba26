@@ -5,12 +5,17 @@ export const VENTANA_S = 45;
 /** Se lee cada 5–8 s: a los 5 s si cerró una frase, a los 8 s sí o sí. */
 export const CADA_MIN_S = 5;
 export const CADA_MAX_S = 8;
+/** La primera slide no espera el ritmo normal: el comienzo de la charla es lo que más se nota. */
+export const PRIMERA_MIN_S = 2.5;
+export const PRIMERA_MAX_S = 4;
 
 /** ¿Toca pedirle una lectura al motor ahora? */
 export function tocaLeer(ultimo: Segmento, ultimaLecturaMs: number, finalizando: boolean): boolean {
   if (finalizando) return true;
   const desde = (ultimo.endMs - ultimaLecturaMs) / 1000;
-  return desde >= CADA_MAX_S || (desde >= CADA_MIN_S && cierraFrase(ultimo.text));
+  const primera = ultimaLecturaMs === 0;
+  const [min, max] = primera ? [PRIMERA_MIN_S, PRIMERA_MAX_S] : [CADA_MIN_S, CADA_MAX_S];
+  return desde >= max || (desde >= min && cierraFrase(ultimo.text));
 }
 
 export type Ventana = {

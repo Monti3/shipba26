@@ -34,6 +34,13 @@ const BASES: Slide[] = [
     idea: "Para pocos usuarios y necesidades muy específicas conviene construir; cuando el problema es común y el tiempo apremia, comprar casi siempre gana por costo total y velocidad.",
   }),
   base({ tipo: "dato", titulo: "Sin idea", idea: "" }),
+  base({ titulo: "Del pedido a la puerta", idea: "Cada paso espera al anterior.", puntos: ["Entra el pedido", "Se arma la caja", "Sale el reparto", "Llega a la puerta"] }),
+  base({ tipo: "mecanismo", titulo: "Cómo funciona un motor", idea: "Una explosión chica empuja el pistón.", puntos: ["Entra aire y nafta", "El pistón comprime la mezcla", "La chispa la enciende"] }),
+  base({ tipo: "comparacion", titulo: "Construir o comprar", idea: "Depende de cuán propio sea el problema.", puntos: ["Control total", "Listo hoy"] }),
+  base({ tipo: "dato", titulo: "Casi todos abandonan", idea: "Siete de cada diez dejan la compra.", dato: { valor: "70%", etiqueta: "deja el carrito" } }),
+  base({ tipo: "dato", titulo: "Una cifra larga", idea: "", dato: { valor: "1.200 millones", etiqueta: "de personas" } }),
+  base({ tipo: "concepto", titulo: "La confianza se construye", idea: "", puntos: ["Cumplir lo que se promete", "Avisar cuando algo falla", "Estar"] }),
+  base({ tipo: "historia", titulo: "El día que se cayó todo", idea: "Aprendimos a tener un plan B.", puntos: [] }),
 ];
 
 export function Galeria() {

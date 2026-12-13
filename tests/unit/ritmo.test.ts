@@ -34,11 +34,11 @@ describe("conRitmo", () => {
   });
 
   it("pasado el mínimo avanza; otro tema espera menos y una interactiva, más", () => {
-    expect(conRitmo(estado, otra, 15_000).accion).toBe("nueva");
-    expect(conRitmo(estado, lectura({ tema: "Eclipses" }), 10_000).accion).toBe("nueva");
+    expect(conRitmo(estado, otra, 8000).accion).toBe("nueva");
+    expect(conRitmo(estado, lectura({ tema: "Eclipses" }), 5000).accion).toBe("nueva");
     const conRica = actualizarRica(estado, "s1", { estado: "generando" });
-    expect(conRitmo(conRica, otra, 15_000).accion).toBe("ampliar");
-    expect(conRitmo(conRica, otra, 21_000).accion).toBe("nueva");
+    expect(conRitmo(conRica, otra, 9000).accion).toBe("ampliar");
+    expect(conRitmo(conRica, otra, 10_000).accion).toBe("nueva");
   });
 
   it("la primera slide sale enseguida", () => {
@@ -51,5 +51,19 @@ describe("conRitmo", () => {
     expect(resumen(20_000).indicaciones?.[0]).toContain("Juntá");
     expect(resumen(32_000)).toMatchObject({ actual: { completa: true } });
     expect(resumen(32_000).indicaciones?.[0]).toContain("COMPLETA");
+  });
+
+  it("un pitch con una idea cada 10 s no queda atrás, aunque cada slide espere su interactiva", () => {
+    let e = lienzoVacio();
+    [0, 10, 20, 30, 40].forEach((t, i) => {
+      e = aplicarLectura(e, conRitmo(e, lectura({ titulo: `Idea ${i}`, puntos: [] }), t * 1000), t * 1000, "").estado;
+      e = actualizarRica(e, e.actual!, { estado: "generando" });
+    });
+    expect(e.orden).toHaveLength(5);
+  });
+
+  it("si la slide está llena, lo nuevo no se pierde: pasa a otra", () => {
+    const llena = { ...estado, slides: { s1: { ...estado.slides.s1, puntos: ["a", "b", "c", "d"] } } };
+    expect(conRitmo(llena, otra, 6000).accion).toBe("nueva");
   });
 });

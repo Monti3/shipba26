@@ -2,11 +2,11 @@ import type { EstadoLienzo, Lectura, Slide } from "./lienzo";
 import { puedeCrecer } from "./piezas";
 
 /** Segundos que una slide se queda como mínimo, aunque el speaker hable rápido. */
-const MINIMO_S = 14;
+const MINIMO_S = 8;
 /** Si ya hay una interactiva en camino o recién llegada, hay que darle tiempo a verse. */
-const MINIMO_CON_RICA_S = 20;
+const MINIMO_CON_RICA_S = 10;
 /** Un cambio de tema verdadero puede esperar menos. */
-const MINIMO_OTRO_TEMA_S = 9;
+const MINIMO_OTRO_TEMA_S = 5;
 /** Desde acá lo que sigue pide otra slide. */
 const COMPLETA_S = 30;
 /** Un 3D vivo sigue creciendo con la charla: dura más. */
@@ -28,11 +28,13 @@ export function estaCompleta(s: Slide, tMs: number, maximoPuntos: number): boole
  * Hablando rápido, una idea nueva no echa a la slide que recién apareció: se suma a ella.
  * Se aplica a cada lectura antes de tocar el lienzo.
  */
-export function conRitmo(estado: EstadoLienzo, l: Lectura, tMs: number): Lectura {
+export function conRitmo(estado: EstadoLienzo, l: Lectura, tMs: number, maximoPuntos = 4): Lectura {
   const actual = estado.actual ? estado.slides[estado.actual] : null;
   if (!actual || l.accion !== "nueva") return l;
   const otroTema = l.tema.trim().toLowerCase() !== actual.tema.toLowerCase();
-  if (puedeAvanzar(actual, tMs, otroTema)) return l;
+  // Si ya no entra nada, sumarla sería perderla: la charla sigue en otra slide.
+  const llena = !puedeCrecer(actual) && actual.puntos.length >= maximoPuntos;
+  if (puedeAvanzar(actual, tMs, otroTema || llena)) return l;
   const puntos = l.puntos.length ? l.puntos : [l.titulo];
   return {
     ...l,

@@ -435,20 +435,22 @@ export function PanelEnVivo(p: Props) {
   }
 
   // Antes de la primera slide, el carril rápido es la escena. Cuando el motor ya dibujó,
-  // se corre a la banda libre de arriba (entre la marca y la slide, a la izquierda de la
-  // cámara): sigue vivo pero nunca pisa la slide del motor.
+  // queda como una ficha compuesta debajo de la marca (sobre la franja libre de arriba):
+  // sigue vivo, sin rótulos técnicos, y nunca pisa la slide del motor. Sin dato, se oculta.
   const escena = p.slides === 0;
   return (
     <>
       <div
-        className="pointer-events-none absolute z-[15] transition-[top,left,right,bottom] duration-500 ease-salida"
+        className={`pointer-events-none absolute z-[15] overflow-hidden transition-[top,left,width,height,opacity] duration-500 ease-salida ${
+          escena ? "" : "rounded-[20px] border border-linea bg-noche-2 has-[[data-carril-foco='']]:opacity-0"
+        }`}
         style={
           escena
-            ? { left: 0, right: 0, top: ALTO_FILA, bottom: ALTO_FRANJA }
-            : { left: 20, right: 270, top: 70, bottom: `calc(100% - ${ALTO_FILA - 6}px)` }
+            ? { left: 0, width: "100%", top: ALTO_FILA, height: `calc(100% - ${ALTO_FILA + ALTO_FRANJA}px)` }
+            : { left: 20, width: 294, top: 74, height: 72 }
         }
       >
-        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} alMedir={setRapidoMs} />
+        <CarrilRapido final={charla} parcial={parcial} marca={marca} insignia={false} rotulos={false} alMedir={setRapidoMs} />
       </div>
       <Escenario
         video={adjuntar}

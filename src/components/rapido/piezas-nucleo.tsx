@@ -72,6 +72,7 @@ function ValorEnLinea({ m, conteo = true }: { m: ItemMagnitud; conteo?: boolean 
 function PiezaCifra({ escena }: PropsPieza<EscenaCifra>) {
   const m = escena.magnitud;
   const ms = useDibujado(firmaDe(m));
+  const rotulos = useLatencia().rotulos !== false;
   const p = presentar(m);
   const pegada = !m.unidadAntes && esPegada(m.unidad);
   const debajo = [p.escala, !m.unidadAntes && !pegada ? unidadLarga(m.unidad) : ""].filter(Boolean).join(" ");
@@ -99,7 +100,7 @@ function PiezaCifra({ escena }: PropsPieza<EscenaCifra>) {
           corrigió <span className="line-through">{formatear(m.corrigeA, 0)}</span>
         </Dato>
       )}
-      <Dato className="mt-[3cqh] text-tinta-3">{textoLatencia(ms)}</Dato>
+      {rotulos && <Dato className="mt-[3cqh] text-tinta-3">{textoLatencia(ms)}</Dato>}
     </div>
   );
 }
@@ -108,6 +109,7 @@ function PiezaCifra({ escena }: PropsPieza<EscenaCifra>) {
 
 function Barra({ m, alto, ultima, maxCifras }: { m: ItemMagnitud; alto: number; ultima: boolean; maxCifras: number }) {
   const ms = useDibujado(firmaDe(m));
+  const rotulos = useLatencia().rotulos !== false;
   return (
     <div className="flex h-full flex-col items-center justify-end" style={{ width: `min(${maxCifras > 4 ? 15 : 12}cqw, 200px)` }}>
       <div
@@ -126,7 +128,7 @@ function Barra({ m, alto, ultima, maxCifras }: { m: ItemMagnitud; alto: number; 
       </div>
       <Dato className={`mt-[1.4cqh] h-[3.4em] w-full text-center ${ultima ? "text-tinta" : "text-tinta-3"}`}>
         <div className="line-clamp-2">{m.etiqueta || "—"}</div>
-        {ultima && <div className="mt-1 text-tinta-3">{ms === undefined ? "…" : `${Math.round(ms)} ms`}</div>}
+        {ultima && rotulos && <div className="mt-1 text-tinta-3">{ms === undefined ? "…" : `${Math.round(ms)} ms`}</div>}
       </Dato>
     </div>
   );
@@ -163,6 +165,7 @@ function PiezaComparacion({ escena }: PropsPieza<EscenaComparacion>) {
 
 function Hito({ anio, etiqueta, x, ultimo, firma }: { anio: number; etiqueta: string; x: number; ultimo: boolean; firma: string }) {
   const ms = useDibujado(firma);
+  const rotulos = useLatencia().rotulos !== false;
   return (
     <motion.div
       className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
@@ -190,7 +193,7 @@ function Hito({ anio, etiqueta, x, ultimo, firma }: { anio: number; etiqueta: st
       <Dato className={`mt-[1.4cqh] max-w-[18ch] text-center ${ultimo ? "text-tinta" : "text-tinta-3"}`}>
         {etiqueta || "—"}
       </Dato>
-      {ultimo && <Dato className="mt-[0.8cqh] text-tinta-3">{ms === undefined ? "…" : `${Math.round(ms)} ms`}</Dato>}
+      {ultimo && rotulos && <Dato className="mt-[0.8cqh] text-tinta-3">{ms === undefined ? "…" : `${Math.round(ms)} ms`}</Dato>}
     </motion.div>
   );
 }
@@ -249,6 +252,7 @@ function PiezaLinea({ escena }: PropsPieza<EscenaLinea>) {
 
 function FilaPaso({ n, texto, mags, actual, firma }: { n: number; texto: string; mags: ItemMagnitud[]; actual: boolean; firma: string }) {
   const ms = useDibujado(firma);
+  const rotulos = useLatencia().rotulos !== false;
   return (
     <motion.div
       className="relative flex items-baseline gap-[2.6cqw]"
@@ -270,7 +274,7 @@ function FilaPaso({ n, texto, mags, actual, firma }: { n: number; texto: string;
           <ValorEnLinea m={m} />
         </span>
       ))}
-      {actual && <Dato className="ml-auto self-center pl-[2cqw] text-tinta-3">{ms === undefined ? "…" : `${Math.round(ms)} ms`}</Dato>}
+      {actual && rotulos && <Dato className="ml-auto self-center pl-[2cqw] text-tinta-3">{ms === undefined ? "…" : `${Math.round(ms)} ms`}</Dato>}
     </motion.div>
   );
 }

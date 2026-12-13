@@ -23,6 +23,8 @@
  *             se toma al recibir las props. Es el cero de la latencia medida.
  *  - className Opcional. Por defecto "h-full w-full".
  *  - insignia Opcional (true). Muestra la latencia «palabra → dibujo» arriba a la derecha.
+ *  - rotulos  Opcional (true). Rótulos técnicos: «N ms desde la palabra» en cada pieza y la
+ *             pila de tipos («CIFRA GRANDE …»). Apagalos en el escenario.
  *  - alMedir  Opcional. Recibe cada latencia «palabra → dibujo» medida (ms), para
  *             mostrarla afuera (el estudio la pone en la esquina de los carriles).
  *
@@ -44,6 +46,7 @@ export type CarrilRapidoProps = {
   className?: string;
   insignia?: boolean;
   alMedir?: (ms: number) => void;
+  rotulos?: boolean;
 };
 
 /** Charlas largas: procesa la cola en bloques de 800 palabras (ids estables dentro del bloque). */
@@ -60,7 +63,7 @@ function ventana(final: string, parcial: string): { texto: string; desdeParcial:
   return { texto: base + sep + parcial, desdeParcial: base.length + sep.length, prefijo };
 }
 
-export function CarrilRapido({ final, parcial, marca, className = "h-full w-full", insignia = true, alMedir }: CarrilRapidoProps) {
+export function CarrilRapido({ final, parcial, marca, className = "h-full w-full", insignia = true, alMedir, rotulos = true }: CarrilRapidoProps) {
   const ext: Extraccion = useMemo(() => {
     const v = ventana(final, parcial);
     return extraer(v.texto, { desdeParcial: v.desdeParcial, prefijo: v.prefijo });
@@ -95,8 +98,9 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
       },
       reportar,
       ms: (firma) => medidas.current.get(firma),
+      rotulos,
     }),
-    [reportar],
+    [reportar, rotulos],
   );
 
   const foco = ext.foco;
@@ -141,7 +145,7 @@ export function CarrilRapido({ final, parcial, marca, className = "h-full w-full
           )}
         </AnimatePresence>
 
-        <Pila escenas={anteriores} />
+        {rotulos && <Pila escenas={anteriores} />}
         {insignia && <Insignia ultimas={ultimas} />}
       </div>
     </LatenciaCtx.Provider>

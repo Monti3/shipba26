@@ -12,15 +12,15 @@ import { CarrilRapido } from "./CarrilRapido";
 const FRASES: { id: string; nombre: string; texto: string }[] = [
   { id: "facundo", nombre: "Facundo · países", texto: "Soy Facundo, trabajé en Francia, Corea y Estados Unidos." },
   {
-    id: "dtf",
-    nombre: "DTF · estampado",
-    texto: "En DTF se imprime en una hoja de 60 cm, se cocina a 120 grados y se plancha a 160 grados durante 20 segundos.",
+    id: "corazon",
+    nombre: "Corazón · cifras",
+    texto: "El corazón late cien mil veces por día, bombea 7.000 litros de sangre y pesa unos 300 gramos.",
   },
   {
     id: "pasos",
     nombre: "Pasos · proceso",
     texto:
-      "Primero diseñás el archivo, después lo imprimís en film de 60 cm, luego lo cocinás a 120 grados y por último lo planchás a 160 grados.",
+      "Primero se toma una vena de la pierna, después se conecta a la aorta, luego se cose más allá de la obstrucción y por último se controla el flujo.",
   },
   {
     id: "historia",

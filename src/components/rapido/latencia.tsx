@@ -19,12 +19,15 @@ export type Latencia = {
   llegada: (firma: string) => number;
   reportar: (firma: string, ms: number) => void;
   ms: (firma: string) => number | undefined;
+  /** Rótulos técnicos («N ms desde la palabra», pila de tipos). En el escenario van apagados. */
+  rotulos?: boolean;
 };
 
 export const LatenciaCtx = createContext<Latencia>({
   llegada: () => performance.now(),
   reportar: () => {},
   ms: () => undefined,
+  rotulos: true,
 });
 
 export const useLatencia = () => useContext(LatenciaCtx);

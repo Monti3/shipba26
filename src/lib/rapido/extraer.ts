@@ -560,7 +560,7 @@ export function extraer(texto: string, opciones: OpcionesExtraer = {}): Extracci
       corrigeA: null,
     };
 
-    // «se plancha a 160 grados durante 20 segundos»: sin contexto propio, hereda el del dato anterior.
+    // «se mantiene a 37 grados durante 20 segundos»: sin contexto propio, hereda el del dato anterior.
     if (!nuevo.etiqueta) {
       const ant = items[items.length - 1];
       if (ant?.tipo === "magnitud" && i - ultimoItemFin <= 3) {

@@ -191,10 +191,15 @@
   font-size: 13px;
   cursor: pointer;
 }
+/* «Proyectar» es secundaria: en la preparación la única acción lima es «Salir en vivo». */
 .accionPrincipal {
-  background: var(--color-lima);
-  color: var(--color-noche);
+  border: 1px solid rgb(255 255 255 / 0.28);
+  color: var(--color-tinta);
   font-weight: 500;
+}
+.accionPrincipal:hover {
+  border-color: var(--color-lima);
+  color: var(--color-lima);
 }
 .accion {
   border: 1px solid var(--color-linea);

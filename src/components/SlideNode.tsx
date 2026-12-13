@@ -68,7 +68,7 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
   // Dibujo progresivo: hay una vista previa de la slide interactiva en pantalla.
   const [dibujando, setDibujando] = useState(false);
 
-  const lineas = parcial ? parcial.split("\n").slice(-12).join("\n") : "";
+  const ultimaLinea = parcial ? (parcial.trimEnd().split("\n").pop() ?? "").trim() : "";
 
   return (
     <div className="relative" style={{ width: SLIDE_W, height: SLIDE_H }}>
@@ -93,7 +93,7 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
         }`}
         style={{
           boxShadow: actual
-            ? "0 0 0 3px var(--lg-violeta), 0 30px 80px -20px rgba(132,85,255,.45)"
+            ? "0 0 0 1px rgb(212 255 58 / .45), 0 30px 80px -30px rgb(0 0 0 / .7)"
             : "0 0 0 1px rgba(245,244,242,.12)",
         }}
       >
@@ -133,21 +133,19 @@ function SlideNodeBase({ data }: NodeProps<NodoSlide>) {
           )}
         </AnimatePresence>
 
-        {/* Código vivo escribiéndose */}
+        {/* Generando: discreto. El dibujo progresivo es el espectáculo; el código, una línea tenue. */}
         {(rica.estado === "generando" || rica.estado === "probando") && (
-          <div className="pointer-events-none absolute bottom-5 right-5 w-[400px] rounded-xl border border-[var(--lg-violeta)]/50 bg-black/75 p-4 font-mono text-[11px] leading-[1.35] text-[var(--lg-lavanda)] backdrop-blur">
-            <div className="mb-2 flex items-center gap-2 font-sans text-[13px] font-medium text-[var(--lg-papel)]">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--lg-violeta)]" />
-              {rica.estado === "generando"
-                ? `Escribiendo slide interactiva${rica.intentos > 1 ? " (reintento)" : ""}…`
-                : "Probando que no rompa…"}
-            </div>
-            {/* Con la slide ya dibujándose, el código ocupa menos para no taparla. */}
-            <pre
-              className={`${dibujando ? "h-[60px]" : "h-[170px]"} overflow-hidden whitespace-pre-wrap break-all opacity-80`}
-            >
-              {dibujando ? lineas.split("\n").slice(-4).join("\n") : lineas}
-            </pre>
+          <div className="pointer-events-none absolute right-5 bottom-5 flex max-w-[360px] items-center gap-2.5 rounded-full bg-black/55 py-1.5 pr-4 pl-2 backdrop-blur">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="shrink-0 animate-[spin_6s_linear_infinite] text-[var(--lg-violeta)]" aria-hidden>
+              <circle cx="12" cy="12" r="8.5" strokeDasharray="2 3" />
+              <circle cx="12" cy="12" r="3.5" />
+            </svg>
+            <span className="shrink-0 text-[13px] text-[var(--lg-papel)]/85">
+              {rica.estado === "generando" ? (rica.intentos > 1 ? "Reintentando" : "Generando") : "Probando"}
+            </span>
+            {!dibujando && ultimaLinea && (
+              <span className="truncate font-mono text-[10px] text-[var(--lg-papel)]/35">{ultimaLinea}</span>
+            )}
           </div>
         )}
 

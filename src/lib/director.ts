@@ -129,6 +129,18 @@ export class Director {
     this.intentar();
   }
 
+  /**
+   * Slide de apertura: con lo que el speaker contó en «¿De qué vas a hablar?», la primera slide sale
+   * al tocar «Salir en vivo», antes de la primera palabra. Lo que diga después la hace crecer.
+   */
+  abrir(contexto: string) {
+    const texto = contexto.replace(/\s+/g, " ").trim().slice(0, 600);
+    if (!texto) return;
+    if (this.deps.modo() !== "simulado") calentarIA(this.deps.motor?.() ?? "v1");
+    this.historial.push({ id: "apertura", sessionId: "apertura", startMs: 0, endMs: 1, final: true, text: `De qué trata esta charla: ${texto.replace(/[.\s]+$/, "")}.` });
+    this.intentar(true);
+  }
+
   /** Hay una lectura en vuelo o esperando turno (el ensayo drena con espera limitada). */
   ocupado() {
     return this.enVuelo || this.otraPendiente;

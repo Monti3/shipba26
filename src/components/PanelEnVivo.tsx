@@ -448,6 +448,8 @@ export function PanelEnVivo(p: Props) {
     if (!stream.current || !codigo) return log(`No pude salir en vivo: ${!stream.current ? "la cámara todavía no está lista" : "falta el código de sala"}. Reintentá.`, "error");
     alIniciar();
     director.reiniciar();
+    // Apertura: el «de qué vas a hablar» arma la primera slide sin esperar la voz.
+    director.abrir(p.contexto ?? "");
     inicio.current = performance.now();
     setAhora(inicio.current);
     setInicioVivo(inicio.current);

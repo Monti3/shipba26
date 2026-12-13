@@ -48,7 +48,7 @@ export function Proyeccion({
     return () => ro.disconnect();
   }, [margen]);
 
-  const id = estado.actual;
+  const id = useConPermanencia(estado.actual);
   const slide = id ? estado.slides[id] : null;
 
   return (
@@ -83,4 +83,27 @@ export function Proyeccion({
       </AnimatePresence>
     </div>
   );
+}
+
+/** Lo mínimo que una slide se queda en pantalla antes de dejar pasar a la siguiente. */
+export const PERMANENCIA_MS = 7000;
+
+/**
+ * Si el motor trae la siguiente slide enseguida (la anterior llegó tarde), la que está en pantalla
+ * no se va al segundo: se queda hasta cumplir PERMANENCIA_MS y recién ahí pasa, con su transición.
+ * Si mientras tanto llegan varias, se salta directo a la última.
+ */
+function useConPermanencia(actual: string | null): string | null {
+  const [mostrada, setMostrada] = useState(actual);
+  const desde = useRef(0);
+  useEffect(() => {
+    if (actual === mostrada) return;
+    const falta = mostrada === null ? 0 : PERMANENCIA_MS - (performance.now() - desde.current);
+    const t = setTimeout(() => {
+      desde.current = performance.now();
+      setMostrada(actual);
+    }, Math.max(0, falta));
+    return () => clearTimeout(t);
+  }, [actual, mostrada]);
+  return mostrada;
 }

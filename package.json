@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test src/gestures/gestures.test.ts",
+    "test:qr": "node --test src/lib/qr/qr.test.ts",
     "postinstall": "node scripts/copiar-vendor.mjs",
     "vendor": "node scripts/copiar-vendor.mjs"
   },
@@ -34,6 +35,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "jsqr": "^1.4.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5"
   },

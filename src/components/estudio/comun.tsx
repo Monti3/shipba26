@@ -59,11 +59,10 @@ export function Atras({ size = 18 }: { size?: number }) {
   );
 }
 
-/** Acción principal: blanco sólido con texto noche. Una sola por pantalla. */
-export const PRINCIPAL =
-  "flex items-center justify-center gap-2.5 rounded-full bg-tinta font-medium text-noche transition-[background-color,opacity] hover:bg-white active:opacity-85 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-tinta-3";
-/** Acción secundaria: cristal (va siempre sobre algo vivo: aura, video o slide). */
-export const CRISTAL = "glass-oscuro flex items-center justify-center gap-2 rounded-full text-tinta transition-colors hover:bg-white/10 active:bg-white/15";
+/** Acción principal (docs/sistema-visual.md): blanco sólido con texto noche. Una sola por pantalla. */
+export const PRINCIPAL = "boton-primario";
+/** Acción secundaria sobre negro: borde fino. Sobre slide o video va `boton-cristal`. */
+export const CRISTAL = "boton";
 
 export function Girar({ size = 18 }: { size?: number }) {
   return (

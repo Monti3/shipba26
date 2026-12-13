@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import type { ReactNode, Ref } from "react";
-import { Aura } from "@/design/aura/Aura";
 import { Microfono } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
 import { CamaraFlotante } from "./CamaraFlotante";
@@ -144,9 +143,8 @@ export function Preparacion({ video, ...p }: Props) {
   if (p.compacto) {
     return (
       <div className="absolute inset-0 z-40 overflow-hidden bg-noche">
-        <Fondo />
         <header
-          className="glass-oscuro absolute inset-x-3 z-20 flex h-12 items-center gap-2 rounded-full pr-1.5 pl-1.5"
+          className="plano absolute inset-x-3 z-20 flex h-12 items-center gap-2 rounded-full pr-1.5 pl-1.5"
           style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}
         >
           <Link href="/" aria-label="Volver al inicio" className="grid size-9 place-items-center rounded-full text-tinta-2 active:bg-white/10">
@@ -166,13 +164,13 @@ export function Preparacion({ video, ...p }: Props) {
         >
           {/* El título deja libre la esquina donde arranca la cámara. */}
           <div className={conCamara ? "min-h-[236px] pr-[142px]" : ""}>
-            <h1 className="text-[34px] leading-[1.02] font-extralight tracking-[-0.04em]">{aviso ? aviso.titulo : "Antes de salir en vivo"}</h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-tinta">
+            <h1 className="text-[34px] leading-[1.02] font-extralight tracking-[-0.04em] text-balance">{aviso ? aviso.titulo : "Antes de salir en vivo"}</h1>
+            <p className="mt-3 text-[15px] leading-relaxed text-tinta-2">
               {aviso ? aviso.cuerpo : "Hablá como siempre. Las slides se arman con tus ideas y cada idea que cerrás se corta como reel."}
             </p>
           </div>
 
-          <ul className="glass-oscuro divide-y divide-white/10 rounded-[26px] px-4">
+          <ul className="plano divide-y divide-white/10 rounded-[26px] px-4">
             <Fila estado={estadoCamara} titulo="Cámara" compacto>
               {conCamara ? (
                 p.alGirar ? (
@@ -191,9 +189,9 @@ export function Preparacion({ video, ...p }: Props) {
             </Fila>
             <Fila estado={conCamara && p.oido ? "ok" : "espera"} titulo="Micrófono" compacto>
               {conCamara ? (
-                <span className="flex w-[150px] items-center gap-2.5">
-                  <Nivel nivel={p.nivel} barras={14} />
-                  <span className="dato w-[64px] shrink-0 text-right text-tinta-2">{oye ? "Te escucho" : p.oido ? "Listo" : "Decí algo"}</span>
+                <span className="flex w-[176px] items-center gap-2.5">
+                  <Nivel nivel={p.nivel} barras={12} />
+                  <span className="dato w-[88px] shrink-0 text-right whitespace-nowrap text-tinta-2">{oye ? "Te escucho" : p.oido ? "Listo" : "Decí algo"}</span>
                 </span>
               ) : (
                 <span className="text-tinta-3">Falta permiso</span>
@@ -203,7 +201,7 @@ export function Preparacion({ video, ...p }: Props) {
             {filaPublico}
           </ul>
 
-          <div className="glass-oscuro rounded-[26px] p-4">{contexto}</div>
+          <div className="plano rounded-[26px] p-4">{contexto}</div>
         </main>
 
         {conCamara && (
@@ -220,7 +218,7 @@ export function Preparacion({ video, ...p }: Props) {
 
         {/* La acción, al alcance del pulgar. */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-linear-to-t from-noche via-noche/85 to-transparent px-4 pt-10"
+          className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-linear-to-t from-noche from-70% to-transparent px-4 pt-8"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 14px)" }}
         >
           <div className="pointer-events-auto">{botonPrincipal("h-14 w-full text-[17px]")}</div>
@@ -235,9 +233,8 @@ export function Preparacion({ video, ...p }: Props) {
   /* ---------------- escritorio ---------------- */
   return (
     <div className="absolute inset-0 z-40 flex flex-col overflow-y-auto bg-noche">
-      <Fondo />
       <header className="relative flex h-[76px] shrink-0 items-center px-6 lg:px-10">
-        <div className="glass-oscuro flex h-12 items-center gap-4 rounded-full pr-5 pl-2">
+        <div className="plano flex h-12 items-center gap-4 rounded-full pr-5 pl-2">
           <Link href="/" className="flex h-9 items-center gap-2 rounded-full pr-3 pl-2.5 text-tinta-2 transition-colors hover:bg-white/10 hover:text-tinta">
             <Atras />
             <span className="text-[14px]">Volver</span>
@@ -282,11 +279,11 @@ export function Preparacion({ video, ...p }: Props) {
               </div>
             )}
           </div>
-          <p className="mt-4 text-[14px] text-tinta">En vivo tu cámara va chica y la podés mover. La slide ocupa la pantalla.</p>
+          <p className="mt-4 text-[14px] text-tinta-2">En vivo tu cámara va chica y la podés mover. La slide ocupa la pantalla.</p>
         </section>
 
         {/* Lista de salida */}
-        <section aria-label="Lista para salir en vivo" className="glass-oscuro flex min-w-0 flex-col rounded-[32px] p-7 lg:p-8">
+        <section aria-label="Lista para salir en vivo" className="plano flex min-w-0 flex-col rounded-[32px] p-7 lg:p-8">
           <h1 className="text-[clamp(30px,2.8vw,40px)] leading-[0.98] font-extralight tracking-[-0.04em] xl:text-[32px] xl:whitespace-nowrap">Antes de salir en vivo</h1>
           <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-tinta-2">
             Hablá como siempre. Las slides se arman con tus ideas y cada idea que cerrás se corta como reel.
@@ -326,7 +323,7 @@ export function Preparacion({ video, ...p }: Props) {
 
         {/* El público puede entrar antes de que empieces: el código existe desde ahora. */}
         <aside aria-label="QR para el público" className="flex flex-col gap-4 lg:col-span-2 xl:col-span-1">
-          <p className="dato text-tinta">Que entren antes de empezar</p>
+          <p className="dato text-tinta-2">Que entren antes de empezar</p>
           {p.publicoActivo && p.codigo ? (
             <QrCharla codigo={p.codigo} />
           ) : (
@@ -335,16 +332,6 @@ export function Preparacion({ video, ...p }: Props) {
         </aside>
       </main>
     </div>
-  );
-}
-
-/** Aura viva de fondo, con hondura para que el texto blanco se lea encima. */
-function Fondo() {
-  return (
-    <>
-      <Aura className="absolute inset-0" depth={0.92} speed={0.7} seed={2.4} />
-      <div aria-hidden className="absolute inset-0 bg-noche/45" />
-    </>
   );
 }
 

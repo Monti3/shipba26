@@ -24,7 +24,6 @@ import { palabrasDe, type Segmento } from "@/lib/segmento";
 import { Lienzo } from "./Lienzo";
 import { Proyeccion } from "./estudio/Proyeccion";
 import { useCompacto, zonaEscenario } from "./estudio/pantalla";
-import { Aura } from "@/design/aura/Aura";
 import { PanelEnVivo } from "./PanelEnVivo";
 
 type Log = { t: number; texto: string; tipo: "info" | "error" };
@@ -574,13 +573,6 @@ export function Prototipo() {
         <audio ref={audioRef} src={audioUrl ?? undefined} preload="auto" />
 
         {/* En vivo el tablero va entre la fila de arriba y la franja de subtítulos; el minimapa sobra. */}
-        {/* En vivo, el aura de la charla respira detrás de la slide y del cristal. */}
-        {vivo && (
-          <>
-            <Aura className="absolute inset-0" depth={0.95} speed={0.5} seed={7.3} />
-            <div aria-hidden className={`absolute inset-0 ${compacto ? "bg-noche/55" : "bg-noche/70"}`} />
-          </>
-        )}
         <div className={`absolute inset-x-0 ${vivo ? "lg-escenario" : ""}`} style={vivo ? zonaEscenario(compacto) : { top: 0, bottom: 0 }}>
           {vivo ? (
             <Proyeccion estado={lienzo} paleta={brief.paleta} parciales={parciales} fuenteLista={fuenteLista} margen={compacto ? 8 : undefined} />

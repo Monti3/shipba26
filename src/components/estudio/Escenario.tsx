@@ -112,14 +112,14 @@ export function Escenario({ video, ...p }: Props) {
   if (p.compacto) {
     return (
       <>
-        <div className="glass-oscuro absolute left-3 z-30 flex h-12 items-center gap-2.5 rounded-full pr-4 pl-3" style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
+        <div className="plano absolute left-3 z-30 flex h-12 items-center gap-2.5 rounded-full pr-4 pl-3" style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
           {marca}
         </div>
         <button
           type="button"
           onClick={p.alHerramientas}
           aria-label="Herramientas: mesa de pruebas del motor"
-          className={`${CRISTAL} absolute right-3 z-30 size-12`}
+          className={`${CRISTAL} absolute right-3 z-30 size-12 p-0`}
           style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}
         >
           <Ajustes />
@@ -139,7 +139,7 @@ export function Escenario({ video, ...p }: Props) {
           className="absolute inset-x-0 bottom-0 z-20 flex flex-col px-4"
           style={{ top: FIN_ESCENARIO_COMPACTO, paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
         >
-          <div className="glass-oscuro mt-1 flex min-h-12 items-center gap-3 rounded-[20px] px-3.5 py-2" role="status">
+          <div className="plano mt-1 flex min-h-12 items-center gap-3 rounded-[20px] px-3.5 py-2" role="status">
             <PuntoVoz voz={p.voz} />
             <span className="min-w-0 flex-1">
               <span className="block text-[14px] leading-tight font-medium">{p.errorMotor ? "El motor no responde" : tituloVoz}</span>
@@ -169,7 +169,7 @@ export function Escenario({ video, ...p }: Props) {
               type="button"
               onClick={p.alPublico}
               aria-label={`Mostrar el QR de la charla ${p.codigo} a pantalla completa`}
-              className="glass-oscuro mb-3 flex w-fit items-center gap-3 self-start rounded-[22px] p-2 pr-4 text-left [@media(max-height:719px)]:hidden"
+              className="plano mb-3 flex w-fit items-center gap-3 self-start rounded-[22px] p-2 pr-4 text-left [@media(max-height:719px)]:hidden"
             >
               {qr ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -188,7 +188,7 @@ export function Escenario({ video, ...p }: Props) {
             </button>
           )}
 
-          <div className="glass-oscuro flex h-16 items-center gap-1 rounded-full p-2">
+          <div className="plano flex h-16 items-center gap-1 rounded-full p-2">
             <BotonBarra alClic={p.alPublico} etiqueta="QR">
               <Qr size={20} />
             </BotonBarra>
@@ -237,7 +237,7 @@ export function Escenario({ video, ...p }: Props) {
     <>
       {/* Arriba a la izquierda: marca + en vivo; los controles se asoman al lado. */}
       <div className="absolute top-5 left-5 z-30 flex items-center gap-2">
-        <div className="glass-oscuro flex h-11 items-center gap-3 rounded-full pr-4 pl-3">{marca}</div>
+        <div className="plano flex h-11 items-center gap-3 rounded-full pr-4 pl-3">{marca}</div>
 
         <div
           onPointerEnter={() => (encima.current = true)}
@@ -295,7 +295,7 @@ export function Escenario({ video, ...p }: Props) {
       )}
 
       {/* Abajo: una línea de subtítulos y, a la derecha, el estado de voz y motor. */}
-      <div className="glass-oscuro absolute inset-x-0 bottom-0 z-20 flex items-center gap-8 border-x-0 border-b-0 pr-6 pl-8" style={{ height: ALTO_FRANJA }}>
+      <div className="absolute inset-x-0 bottom-0 z-20 flex items-center gap-8 border-t border-linea bg-noche pr-6 pl-8" style={{ height: ALTO_FRANJA }}>
         <p className="flex min-w-0 flex-1 justify-end overflow-hidden text-[24px] leading-none font-light whitespace-nowrap" aria-live="off">
           {sinTexto ? (
             <span className="text-tinta-2">{transcribiendo ? "Transcribiendo…" : "Escuchando…"}</span>
@@ -346,7 +346,7 @@ function PuntoVoz({ voz, chico = false }: { voz: VistaEscucha | null; chico?: bo
 
 function AvisoReel({ reel, alVer }: { reel: ReelVivo; alVer: () => void }) {
   return (
-    <button type="button" onClick={alVer} className="glass-oscuro flex h-11 w-[230px] items-center gap-2.5 rounded-full pr-4 pl-2 text-left">
+    <button type="button" onClick={alVer} className="plano flex h-11 w-[230px] items-center gap-2.5 rounded-full pr-4 pl-2 text-left">
       <span className="grid size-7 shrink-0 place-items-center rounded-full bg-tinta text-noche">
         <Reel size={15} />
       </span>

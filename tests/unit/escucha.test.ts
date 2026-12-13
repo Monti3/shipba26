@@ -26,7 +26,7 @@ const vaciar = async (cola: ColaDeTramos) => {
 };
 
 describe("voz por servidor: cola de tramos", () => {
-  it("devuelve las frases con el tiempo de la charla, en orden y con punto final", async () => {
+  it("devuelve las frases con el tiempo de la charla, y en orden", async () => {
     const previos: string[] = [];
     const respuestas = [[seg("Hola a todos", 200, 900)], [seg("Hoy hablamos del corazón.", 0, 1500), seg("Late cien mil veces por día", 1600, 3000)]];
     const { cola, finales, parciales } = armar(async (_wav, previo) => {
@@ -37,9 +37,9 @@ describe("voz por servidor: cola de tramos", () => {
     cola.agregar(tramo(), 8000);
     await vaciar(cola);
     expect(finales.map((f) => [f.text, f.startMs, f.endMs])).toEqual([
-      ["Hola a todos.", 5200, 5900],
+      ["Hola a todos", 5200, 5900],
       ["Hoy hablamos del corazón.", 8000, 9500],
-      ["Late cien mil veces por día.", 9600, 11000],
+      ["Late cien mil veces por día", 9600, 11000],
     ]);
     expect(new Set(finales.map((f) => f.id)).size).toBe(3);
     expect(finales.every((f) => f.final && f.sessionId === "sesion-1")).toBe(true);
@@ -57,7 +57,7 @@ describe("voz por servidor: cola de tramos", () => {
     }));
     cola.agregar(tramo(), 0);
     await vaciar(cola);
-    expect(finales.map((f) => f.text)).toEqual(["Una idea real."]);
+    expect(finales.map((f) => f.text)).toEqual(["Una idea real"]);
   });
 
   it("sin llave del estudio (403) cae al instante con el mensaje del servidor y deja de pedir", async () => {
@@ -100,7 +100,7 @@ describe("voz por servidor: cola de tramos", () => {
     cola.agregar(tramo(), 3000);
     await vaciar(cola);
     expect(fallas).toEqual([]);
-    expect(finales.map((f) => f.text)).toEqual(["vuelve."]);
+    expect(finales.map((f) => f.text)).toEqual(["vuelve"]);
   });
 
   it("si el servidor se atrasa, tira los tramos más viejos y conserva los últimos", async () => {

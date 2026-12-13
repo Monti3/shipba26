@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Aura } from "@/design/aura/Aura";
 import { Compartir, Reel } from "@/design/icons";
 import type { ReelVivo } from "@/lib/vivo";
 import { estadoSubida, type Subida } from "./BandejaReels";
@@ -54,11 +53,9 @@ export function Cierre(p: Props) {
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col overflow-y-auto bg-noche">
-      <Aura className="absolute inset-0" depth={0.92} speed={0.6} seed={5.1} />
-      <div aria-hidden className="absolute inset-0 bg-noche/50" />
 
       <header className="relative flex shrink-0 items-center px-3 pb-2 md:px-10" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
-        <div className="glass-oscuro flex h-12 items-center gap-2.5 rounded-full pr-4 pl-3">
+        <div className="plano flex h-12 items-center gap-2.5 rounded-full pr-4 pl-3">
           <Isotipo />
           <span className="text-[16px] font-medium tracking-[-0.02em] md:text-[17px]">liveguide</span>
           <span className="dato ml-1 text-tinta-2">Charla terminada</span>
@@ -76,7 +73,7 @@ export function Cierre(p: Props) {
           <h1 className="text-[34px] leading-[1.02] font-extralight tracking-[-0.04em] text-balance md:text-[clamp(38px,3.8vw,56px)] md:leading-[0.98]">
             {conLink ? "Listo. Tu charla ya se puede ver y compartir." : "Listo. La charla quedó en esta pantalla."}
           </h1>
-          <p className="dato mt-4 text-tinta">
+          <p className="dato mt-4 text-tinta-2">
             {reloj(p.segundos)} de charla · {n(p.temas.length, "slide", "slides")} · {n(p.reels.length, "reel", "reels")}
           </p>
 
@@ -124,7 +121,7 @@ export function Cierre(p: Props) {
           )}
         </section>
 
-        <section className="glass-oscuro flex min-w-0 flex-col gap-7 rounded-[28px] p-5 md:rounded-[32px] md:p-8">
+        <section className="plano flex min-w-0 flex-col gap-7 rounded-[28px] p-5 md:rounded-[32px] md:p-8">
           <div>
             <h2 className="text-[17px] font-medium">Link público</h2>
             {conLink && url ? (

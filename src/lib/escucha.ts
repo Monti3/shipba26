@@ -147,7 +147,8 @@ export class ColaDeTramos {
         sessionId: this.sessionId,
         startMs: Math.round(desdeMs + s.startMs),
         endMs: Math.round(desdeMs + Math.max(s.endMs, s.startMs)),
-        text: /[.?!…]$/.test(texto) ? texto : `${texto}.`,
+        // Whisper ya puntúa: no se inventa un punto donde el tramo cortó la frase.
+        text: texto,
         final: true,
       });
     }

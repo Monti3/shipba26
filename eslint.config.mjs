@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "public/mediapipe/**",
     "public/vendor/**",
     "public/kit/**",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

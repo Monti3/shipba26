@@ -1,0 +1,8 @@
+{
+  // Los tests se chequean aparte (pnpm typecheck) para que un test mal tipado
+  // nunca pueda frenar `next build` ni un deploy.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false },
+  "include": ["next-env.d.ts", "tests/**/*.ts", "playwright.config.ts", "vitest.config.mts"],
+  "exclude": ["node_modules"]
+}

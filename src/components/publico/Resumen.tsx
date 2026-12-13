@@ -2,13 +2,14 @@
 
 import { motion } from "motion/react";
 import { Compartir, Flecha, Generado, Play } from "@/design/icons";
-import type { LienzoPublico, ReelPublico } from "@/lib/publico";
-import { ricaLista } from "./Escenario";
+import type { SlideLigera } from "@/core/dominio/enlace";
+import type { ReelPublico } from "@/lib/publico";
+import { tieneInteractiva } from "./Escenario";
 import { duracion } from "./Reels";
 
 /** La charla terminó: qué se lleva el público. Las ideas en orden, los reels y el link para pasarla. */
 export function Resumen({
-  lienzo,
+  ideas,
   reels,
   alAbrirIdea,
   alVerReel,
@@ -16,13 +17,13 @@ export function Resumen({
   alDesplazar,
 }: {
   alDesplazar?: (y: number) => void;
-  lienzo: LienzoPublico | null;
+  /** Las slides de la charla, en orden. */
+  ideas: SlideLigera[];
   reels: ReelPublico[];
   alAbrirIdea: (id: string) => void;
   alVerReel: (id: string) => void;
   alCompartir: () => void;
 }) {
-  const ideas = (lienzo?.orden ?? []).map((id) => lienzo!.slides[id]).filter(Boolean);
   const temas = [...new Set(ideas.map((s) => s.tema))];
   const enReels = [...reels].reverse();
 
@@ -90,7 +91,7 @@ export function Resumen({
                   <span className="min-w-0 flex-1">
                     <span className="block text-[19px] leading-[1.15] tracking-[-0.02em]">{s.titulo}</span>
                     {s.idea && <span className="mt-1.5 line-clamp-2 block text-[14px] leading-snug text-tinta-2">{s.idea}</span>}
-                    {ricaLista(s) && (
+                    {tieneInteractiva(s) && (
                       <span className="dato mt-2 flex items-center gap-1.5 text-tinta-2">
                         <Generado size={13} /> Interactiva
                       </span>

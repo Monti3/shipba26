@@ -621,6 +621,7 @@ export function Prototipo() {
           errorMotor={errorMotor}
           slides={lienzo.orden.length}
           lienzo={lienzo}
+          parciales={parciales}
           paleta={brief.paleta}
           log={log}
         />

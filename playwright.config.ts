@@ -6,7 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
  * Local: `pnpm test:e2e` construye y levanta el servidor solo. CI: usa el build del paso anterior.
  */
 const PUERTO = Number(process.env.E2E_PORT ?? 3187);
-const BASE = `http://localhost:${PUERTO}`;
+// E2E_BASE: correr contra un servidor que ya está levantado (no construye ni arranca nada).
+const BASE = process.env.E2E_BASE ?? `http://localhost:${PUERTO}`;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -44,7 +45,7 @@ export default defineConfig({
       use: { ...devices["iPhone 14"], browserName: "chromium" },
     },
   ],
-  webServer: {
+  webServer: process.env.E2E_BASE ? undefined : {
     command: `${process.env.CI ? "" : "pnpm build && "}pnpm exec next start -p ${PUERTO}`,
     url: BASE,
     timeout: 180_000,

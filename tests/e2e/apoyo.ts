@@ -129,3 +129,162 @@ export function juntarErrores(page: Page) {
   page.on("pageerror", (e) => errores.push(e.message));
   return errores;
 }
+
+/* ------------------------------------------------------------------ */
+/* Sala compartida: un Supabase Realtime de mentira entre varias páginas */
+/* ------------------------------------------------------------------ */
+
+export type MensajeDeSala = { de: string; canal: string; evento: string; payload: unknown; bytes: number; t: number };
+
+/**
+ * Realtime de mentira COMPARTIDO: lo que una página emite por broadcast les llega a las demás
+ * páginas del mismo canal (nunca a sí misma), con un retardo de red configurable. Sirve para
+ * probar estudio + celulares sin salir a internet, cortar la red de uno y perder mensajes a propósito.
+ */
+export function crearSala(opciones: { retardoMs?: number } = {}) {
+  const retardo = opciones.retardoMs ?? 40;
+  type Enchufe = { ws: WebSocketRoute; topics: Map<string, string | null> };
+  const paginas = new Map<string, { enchufes: Set<Enchufe>; cortada: boolean; perder: ((m: MensajeDeSala) => boolean)[] }>();
+  const mensajes: MensajeDeSala[] = [];
+
+  const repartir = (de: string, topic: string, evento: string, payload: unknown) => {
+    const canal = topic.replace(/^realtime:/, "");
+    const m: MensajeDeSala = { de, canal, evento, payload, bytes: JSON.stringify(payload ?? null).length, t: Date.now() };
+    mensajes.push(m);
+    for (const [nombre, p] of paginas) {
+      if (nombre === de || p.cortada) continue;
+      const i = p.perder.findIndex((f) => f(m));
+      if (i >= 0) {
+        p.perder.splice(i, 1);
+        continue;
+      }
+      for (const e of p.enchufes) {
+        if (!e.topics.has(topic)) continue;
+        const joinRef = e.topics.get(topic) ?? null;
+        setTimeout(() => {
+          if (p.cortada || !p.enchufes.has(e)) return;
+          try {
+            e.ws.send(JSON.stringify([joinRef, null, topic, "broadcast", { type: "broadcast", event: evento, payload }]));
+          } catch {}
+        }, retardo);
+      }
+    }
+  };
+
+  return {
+    mensajes,
+    /** Mensajes que emitió una página (por nombre) con cierto evento. */
+    de: (nombre: string, evento?: string) => mensajes.filter((m) => m.de === nombre && (!evento || m.evento === evento)),
+    async conectar(page: Page, nombre: string) {
+      const p = { enchufes: new Set<Enchufe>(), cortada: false, perder: [] as ((m: MensajeDeSala) => boolean)[] };
+      paginas.set(nombre, p);
+      await page.route(/supabase\.co\//, (ruta) =>
+        ruta.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ Key: "clips/e2e", Id: "e2e" }) }),
+      );
+      await page.routeWebSocket(/supabase\.co\/realtime/, (ws: WebSocketRoute) => {
+        if (p.cortada) {
+          void ws.close({ code: 1006, reason: "sin red" });
+          return;
+        }
+        const e: Enchufe = { ws, topics: new Map() };
+        p.enchufes.add(e);
+        ws.onClose(() => void p.enchufes.delete(e));
+        ws.onMessage((crudo) => {
+          if (p.cortada) return;
+          if (typeof crudo !== "string") {
+            const m = decodificarBroadcast(crudo);
+            if (m) repartir(nombre, m.topic, m.evento, m.payload);
+            return;
+          }
+          let dato: unknown;
+          try {
+            dato = JSON.parse(crudo);
+          } catch {
+            return;
+          }
+          if (!Array.isArray(dato)) return;
+          const [joinRef, ref, topic, event, payload] = dato as [string | null, string | null, string, string, unknown];
+          const responder = (r: unknown) => ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", r]));
+          if (event === "phx_join") {
+            e.topics.set(topic, joinRef);
+            return responder({ status: "ok", response: { postgres_changes: [] } });
+          }
+          if (event === "phx_leave") {
+            e.topics.delete(topic);
+            return responder({ status: "ok", response: {} });
+          }
+          if (event === "heartbeat" || event === "access_token") return responder({ status: "ok", response: {} });
+          if (event === "broadcast") {
+            const b = payload as { event: string; payload: unknown };
+            repartir(nombre, topic, b.event, b.payload);
+          }
+        });
+      });
+    },
+    /** Corta la red de una página: se cierran sus sockets y los nuevos intentos fallan. */
+    async cortar(nombre: string) {
+      const p = paginas.get(nombre);
+      if (!p) return;
+      p.cortada = true;
+      for (const e of [...p.enchufes]) await e.ws.close({ code: 1006, reason: "sin red" }).catch(() => {});
+      p.enchufes.clear();
+    },
+    restablecer(nombre: string) {
+      const p = paginas.get(nombre);
+      if (p) p.cortada = false;
+    },
+    /** El próximo mensaje hacia `nombre` que cumpla el filtro se pierde en el camino. */
+    perder(nombre: string, filtro: (m: MensajeDeSala) => boolean) {
+      paginas.get(nombre)?.perder.push(filtro);
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Artista de mentira con streaming                                    */
+/* ------------------------------------------------------------------ */
+
+/** Slide interactiva de prueba: muchas sentencias, así el dibujo progresivo tiene qué mostrar. */
+export const RICA_LENTA = `<script type="module">
+import * as LG from 'lg-kit';
+LG.titulo('Un puente para la sangre', 'Otra arteria saltea el tramo tapado.');
+const s = document.getElementById('slide');
+const caja = document.createElement('div');
+caja.style.cssText = 'position:absolute;right:72px;top:96px;width:600px;display:grid;gap:14px';
+s.append(caja);
+const fila = (texto, color, ancho) => { const b = document.createElement('div'); b.textContent = texto; b.style.cssText = 'height:44px;border-radius:22px;padding:0 20px;display:flex;align-items:center;font-size:20px;color:#05060a;background:' + color + ';width:' + ancho + '%'; caja.append(b); return b; };
+${Array.from({ length: 10 }, (_, i) => `fila('Paso ${i + 1} del puente', ${i % 2 ? "'var(--acento)'" : "'var(--acento2)'"}, ${40 + i * 6});`).join("\n")}
+LG.nota('El flujo vuelve a pasar.');
+</script>`;
+
+/** El artista de mentira: entrega el código de a poco, como el streaming real. */
+export async function artistaLento(page: Page, codigo: string, duracionMs: number) {
+  await page.addInitScript(
+    ({ codigo, duracionMs }) => {
+      const original = window.fetch.bind(window);
+      window.fetch = (entrada: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof entrada === "string" ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+        if (!url.includes("/api/artista")) return original(entrada, init);
+        const pasos = 40;
+        let i = 0;
+        const cuerpo = new ReadableStream<Uint8Array>({
+          start(c) {
+            const id = setInterval(() => {
+              i++;
+              const a = Math.round((codigo.length * (i - 1)) / pasos);
+              const b = Math.round((codigo.length * i) / pasos);
+              c.enqueue(new TextEncoder().encode(codigo.slice(a, b)));
+              if (i >= pasos) {
+                clearInterval(id);
+                c.close();
+              }
+            }, duracionMs / pasos);
+          },
+        });
+        return Promise.resolve(new Response(cuerpo, { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } }));
+      };
+    },
+    { codigo, duracionMs },
+  );
+}
+

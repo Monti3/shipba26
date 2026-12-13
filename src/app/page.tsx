@@ -80,7 +80,7 @@ export default function Inicio() {
             </div>
 
             <div className="flex flex-1 items-center justify-center py-9 md:py-6">
-              <Motivo className="w-[min(56vw,232px)] md:w-[clamp(280px,40svh,420px)]" />
+              <Motivo className="w-[min(56vw,232px)] md:w-[clamp(240px,34svh,360px)]" />
             </div>
 
             <div className="relative z-10 grid items-end gap-x-16 gap-y-9 pb-9 md:grid-cols-[minmax(0,1fr)_auto] md:pb-12">

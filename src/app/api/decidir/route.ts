@@ -1,4 +1,4 @@
-import {FotoVisual} from "@/core/dominio/visual";
+import { FotoVisual } from "@/core/dominio/visual";
 import { z } from "zod";
 import { BriefSchema } from "@/lib/brief";
 import { leerDirector } from "@/lib/ia";
@@ -27,13 +27,13 @@ export async function POST(req: Request) {
   }
   const t0 = Date.now();
   try {
-    const { crudo, proveedor, modelo, uso } = await leerDirector(entrada.data, entrada.data.proveedor === "gpt" ? "gpt" : "claude");
+    const { crudo, proveedor, modelo, uso } = await leerDirector(
+      entrada.data,
+      entrada.data.proveedor === "gpt" ? "gpt" : "claude",
+    );
     const lectura = LecturaSchema.safeParse(crudo);
     if (!lectura.success) {
-      return Response.json(
-        { error: `La IA devolvió un JSON inválido: ${lectura.error.message}` },
-        { status: 502 },
-      );
+      return Response.json({ error: `La IA devolvió un JSON inválido: ${lectura.error.message}` }, { status: 502 });
     }
     return Response.json({
       lectura: lectura.data,

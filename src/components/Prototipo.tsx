@@ -1,14 +1,13 @@
 "use client";
 
-import {crearVisual} from "@/core/sesion/visual"
-import {useStore} from "@/core/react"
-import {EscenarioVisual} from "./estudio/EscenarioVisual"
-import {escenaActiva} from "@/lib/director"
+import { crearVisual } from "@/core/sesion/visual";
+import { useStore } from "@/core/react";
+import { EscenarioVisual } from "./estudio/EscenarioVisual";
 import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generarRica } from "@/lib/artista";
 import { BRIEF_POR_DEFECTO, BriefSchema, type Brief } from "@/lib/brief";
-import { calentarIA, Director, type MetricaLectura, type Modo } from "@/lib/director";
+import { calentarIA, escenaActiva, Director, type MetricaLectura, type Modo } from "@/lib/director";
 import { precargarFuente } from "@/lib/documento";
 import { segmentosDesdeJson } from "@/lib/importar";
 import {
@@ -319,7 +318,9 @@ export function Prototipo() {
           if (r.efecto === "nueva" && s) log(`Nueva slide: «${s.titulo}» (${l.tipo})`);
           if (r.efecto === "ampliada" && s) log(`Crece «${s.titulo}»`);
           if (escenaActiva()) {
-            visual.despachar({tipo:"lectura",orden:l.visual,nuevo,nueva:r.efecto==="nueva",seq,epoch:visual.obtener().foto.epoch});
+            visual.despachar({
+              tipo: "lectura", orden: l.visual, nuevo, nueva: r.efecto === "nueva", seq, epoch: visual.obtener().foto.epoch,
+            });
             if (visual.obtener().foto.plano) return;
           }
           if (r.pedirRica) void lanzarRica(r.pedirRica);
@@ -623,7 +624,7 @@ export function Prototipo() {
 
         <PanelEnVivo
           director={director}
-          foto={foto.epoch && escenaActiva()?foto:undefined}
+          foto={foto.epoch && escenaActiva() ? foto : undefined}
           registrarCorte={registrarCorte}
           alIniciar={reiniciar}
           alCambiarVivo={setVivo}

@@ -99,9 +99,11 @@ function Mundo({ foto, pausa = false }: { foto: FotoVisual; pausa?: boolean }) {
       elapsed = 0,
       rev = -1,
       lento = 0;
+    let dirty = true;
     let dpr = Math.min(devicePixelRatio, innerWidth < 760 ? 1.25 : 1.5);
     const reducido = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const resize = () => {
+      dirty = true;
       const w = Math.max(1, el.clientWidth),
         h = Math.max(1, el.clientHeight);
       motor?.resize(w, h, dpr);
@@ -111,6 +113,7 @@ function Mundo({ foto, pausa = false }: { foto: FotoVisual; pausa?: boolean }) {
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     function perder() {
+      dirty = true;
       motor?.dispose();
       motor = undefined;
       setModo("2D");
@@ -122,15 +125,17 @@ function Mundo({ foto, pausa = false }: { foto: FotoVisual; pausa?: boolean }) {
       const dt = prev ? t - prev : 0;
       prev = t;
       if (document.hidden || !el.clientWidth || !el.clientHeight) return;
-      if (stop && rev === f.rev) {
+      if ((stop || reducido) && rev === f.rev && !dirty) {
         oculto += dt;
         return;
       }
-      elapsed += dt;
+      dirty = false;
+      elapsed += Math.min(dt, 120);
+      if (rev !== f.rev) oculto = 0;
       const now = Date.now() - oculto;
       if (motor) {
         try {
-          motor.draw(f, now, elapsed, reducido);
+          motor.draw(f, now, elapsed, reducido || stop);
         } catch (error) {
           console.error(error);
           perder();
@@ -170,7 +175,7 @@ function Mundo({ foto, pausa = false }: { foto: FotoVisual; pausa?: boolean }) {
       });
     let drag: number[] | null = null;
     el.onpointerdown = (e) => {
-      if (e.pointerType === "mouse") drag = [e.clientX, e.clientY];
+      if (!reducido && e.pointerType === "mouse") drag = [e.clientX, e.clientY];
     };
     el.onpointermove = (e) => {
       if (drag && e.buttons) motor?.orbit((drag[0] - e.clientX) * 0.005, (e.clientY - drag[1]) * 0.003);

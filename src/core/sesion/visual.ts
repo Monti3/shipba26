@@ -19,7 +19,7 @@ export function aplicarOrden(f: FotoVisual, i: Intencion, ahora: number): FotoVi
     case "mapa":
       if (!i.mapa) return f;
       s.plano = "mapa";
-      s.mapa = i.mapa;
+      s.mapa = JSON.stringify(f.mapa) === JSON.stringify(i.mapa) ? f.mapa : i.mapa;
       break;
     case "salir":
       s.plano = null;

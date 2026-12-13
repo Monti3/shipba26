@@ -92,23 +92,25 @@ export const Intencion = z.strictObject({
   certeza: z.number().min(0).max(1),
 });
 export type Intencion = z.infer<typeof Intencion>;
-export const FotoVisual = z.strictObject({
-  mapa: Mapa.optional(),
-  v: z.literal(1),
-  epoch: z.int().nonnegative(),
-  rev: z.int().nonnegative(),
-  plano: z.enum(planos).nullable(),
-  previo: z.enum(planos).nullable(),
-  abierto: z.boolean(),
-  ciclo: z.boolean(),
-  factor: z.number().min(1).max(1e9),
-  capas: z.int().min(1).max(10),
-  radio: z.number().min(0.2).max(1.3),
-  velocidad: z.number().min(-4).max(4),
-  giro: z.number().min(-4).max(4),
-  fase: z.number().finite(),
-  desde: z.int().nonnegative(),
-});
+export const FotoVisual = z
+  .strictObject({
+    mapa: Mapa.optional(),
+    v: z.literal(1),
+    epoch: z.int().nonnegative(),
+    rev: z.int().nonnegative(),
+    plano: z.enum(planos).nullable(),
+    previo: z.enum(planos).nullable(),
+    abierto: z.boolean(),
+    ciclo: z.boolean(),
+    factor: z.number().min(1).max(1e9),
+    capas: z.int().min(1).max(10),
+    radio: z.number().min(0.2).max(1.3),
+    velocidad: z.number().min(-4).max(4),
+    giro: z.number().min(-4).max(4),
+    fase: z.number().finite(),
+    desde: z.int().nonnegative(),
+  })
+  .refine((f) => f.plano !== "mapa" || Boolean(f.mapa));
 export type FotoVisual = z.infer<typeof FotoVisual>;
 export function inicioVisual(epoch = 0): FotoVisual {
   return {
@@ -150,5 +152,13 @@ export function conEvidencia(dato: unknown, nuevo: string) {
   const r = Intencion.safeParse(dato);
   if (!r.success || r.data.certeza < 0.68) return null;
   const cita = normalizar(r.data.evidencia);
+  // Una cita recortada no debe invertir el significado de una orden negada.
+  const texto = normalizar(nuevo);
+  if (
+    ["abrir", "cerrar", "reducir", "invertir", "detener", "reanudar"].includes(r.data.accion) &&
+    /\b(no|nunca|tampoco|sin)\s+(?:la |lo |nos |se )?(?:abr|cerr|cier|achic|redu|inver|deten|rean|fren)/.test(texto)
+  )
+    return null;
+  if (r.data.accion === "mapa" && !r.data.mapa) return null;
   return cita.length >= 2 && (" " + normalizar(nuevo) + " ").includes(" " + cita + " ") ? r.data : null;
 }

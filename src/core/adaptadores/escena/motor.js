@@ -271,6 +271,7 @@ export function crearMotor(canvas) {
     line(g, ticks, col, 0.75);
     return { g, m };
   }
+  const beacon = glow(world, 0, 0, 0, 1, 0xffb236, 0.98);
   let ref = human(true),
     actor = human(false);
   ref.g.position.set(-0.91, -0.004, -0.16);
@@ -787,7 +788,9 @@ export function crearMotor(canvas) {
     started = false,
     voltage = 1,
     last = 0,
-    travel = 0;
+    travel = 0,
+    previousName = null,
+    initialHeight = 1.75;
   const anchors = {
     humano: 4,
     reducir: 20,
@@ -817,6 +820,10 @@ export function crearMotor(canvas) {
     macro.visible = m;
     stack.visible = floors;
     let targetDepth = anchors[name] ?? depth;
+    if (previousName !== name) {
+      initialHeight = actor.g.scale.y;
+      previousName = name;
+    }
     if (name === "reducir") targetDepth = clamp(6 + 14 * Math.log10(f.factor), 7, 26);
     if (dest !== targetDepth || !started) {
       const first = !started;
@@ -825,6 +832,7 @@ export function crearMotor(canvas) {
       origin = first ? (name === "reducir" ? 4 : dest) : depth;
       begin = s;
       // Cortes entre escalas incompatibles evitan recorrer objetos aún no mencionados.
+      if (name === "interior" && origin < 30) origin = 38;
       if (Math.abs(dest - origin) > 50 || dest >= 190 || origin >= 190) origin = dest;
     }
     depth = mix(origin, dest, ease(reduced ? 1 : (s - begin) / 1.82));
@@ -858,7 +866,13 @@ export function crearMotor(canvas) {
     world.scale.setScalar(1 / dist);
     world.position.copy(target).multiplyScalar(-1 / dist);
 
-    if (name === "reducir") h = 1.75 / logmix(1, Math.min(80, f.factor), ease(reduced ? 1 : (s - begin) / 1.4));
+    if (name === "reducir") {
+      // El viajero conserva la altura física. El halo permite localizarlo al perder resolución.
+      h = logmix(initialHeight, 1.75 / f.factor, ease(reduced ? 1 : (s - begin) / 1.4));
+    }
+    beacon.visible = name === "reducir" && h / rad < 0.04;
+    beacon.scale.setScalar(0.085 * dist);
+    beacon.position.y = h + 0.00004;
     if (motor || simple || pipe.visible) {
       const scenePart = motor ? engine : simple ? generic : pipe;
       const extent = (motor ? 9 : 8) * max(1, 1.15 / cam.aspect);

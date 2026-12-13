@@ -1,6 +1,6 @@
 "use client";
 
-import {FotoVisual} from "@/core/dominio/visual";
+import { FotoVisual } from "@/core/dominio/visual";
 import { useEffect, useRef, useState } from "react";
 import {
   canalDe,
@@ -34,13 +34,14 @@ export function useCharla(codigo: string, alReelNuevo?: (r: ReelPublico) => void
   });
 
   useEffect(() => {
-    function recibir(n:LienzoPublico|null){
-      const visualV1=FotoVisual.safeParse(n?.visualV1).data
-      setLienzo(prev=>{
-        const a=prev?.visualV1
-        if(a && visualV1 && (a.epoch>visualV1.epoch || a.epoch===visualV1.epoch&&a.rev>visualV1.rev))return prev
-        return n?{...n,visualV1}:null
-      })
+    function recibir(n: LienzoPublico | null) {
+      const visualV1 = FotoVisual.safeParse(n?.visualV1).data;
+      setLienzo((prev) => {
+        const a = prev?.visualV1;
+        if (a && visualV1 && (a.epoch > visualV1.epoch || (a.epoch === visualV1.epoch && a.rev > visualV1.rev)))
+          return prev;
+        return n ? { ...n, visualV1 } : null;
+      });
     }
     const sb = supabase();
     if (!sb || !codigo) return;
@@ -130,7 +131,11 @@ export function useCronometro(inicio: number | null): string | null {
 }
 
 /** Compartir con la hoja nativa; si no hay, copiar el link. Devuelve qué pasó. */
-export async function compartir(datos: { titulo: string; texto?: string; url: string }): Promise<"compartido" | "copiado" | "nada"> {
+export async function compartir(datos: {
+  titulo: string;
+  texto?: string;
+  url: string;
+}): Promise<"compartido" | "copiado" | "nada"> {
   try {
     if (navigator.share) {
       await navigator.share({ title: datos.titulo, text: datos.texto, url: datos.url });

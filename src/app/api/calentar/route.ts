@@ -5,9 +5,12 @@ import { calentar, proveedorActivo } from "@/lib/ia";
  * el prompt del artista y compilado el esquema del director. Sin clave de Claude no hace nada.
  * Responde qué proveedor y modelos están activos, y los tokens escritos/leídos de caché.
  */
-export async function POST(req:Request) {
+export async function POST(req: Request) {
   try {
-    return Response.json({ ...proveedorActivo(), calentado: await calentar(new URL(req.url).searchParams.get("escena")==="1") });
+    return Response.json({
+      ...proveedorActivo(),
+      calentado: await calentar(new URL(req.url).searchParams.get("escena") === "1"),
+    });
   } catch (e) {
     return Response.json({ ...proveedorActivo(), error: (e as Error).message }, { status: 502 });
   }

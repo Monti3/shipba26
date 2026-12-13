@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { dictar, simularSupabase, simularVoz } from "./apoyo";
 
-test.use({ viewport: { width: 960, height: 600 }, deviceScaleFactor: 0.55 });
+test.use({ reducedMotion: "reduce", viewport: { width: 960, height: 600 }, deviceScaleFactor: 0.55 });
 test("ampliar cambia el mismo mundo, sin artista ni otra slide", async ({ page }) => {
   test.setTimeout(180000);
   await simularVoz(page);
@@ -70,7 +70,7 @@ test("ampliar cambia el mismo mundo, sin artista ni otra slide", async ({ page }
     await expect(canvas).toHaveAttribute("data-test-original", "si");
     if (i < 3) await expect(host).toContainText(i === 1 ? "Cerrado" : "Abierto");
     if (process.env.CAPTURAS_LG) {
-      await page.waitForTimeout(2100);
+      await page.waitForTimeout(150);
       await page.screenshot({ path: "/tmp/lg-" + accion + ".jpg" });
     }
   }

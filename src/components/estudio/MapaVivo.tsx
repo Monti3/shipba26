@@ -76,6 +76,9 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
   const puntos = m.objetos.map((o, i) => {
     const t = i / (N - 1),
       angle = (i * 2 * Math.PI) / N - Math.PI / 2;
+    if (vertical && N === 2 && !barras) return [W / 2, 250 + 400 * t];
+    if (!vertical && N === 2) return [W * (0.27 + 0.46 * t), barras ? H - 135 : H * 0.48];
+    if (linea && N < 4 && !vertical) return [175 + t * (W - 350), barras ? H - 135 : H * 0.48];
     if (linea)
       return vertical ? [barras ? 125 : W / 2, 132 + t * (H - 260)] : [115 + t * (W - 230), barras ? H - 143 : H / 2];
     if (m.relacion === "ramas" || m.relacion === "convergencia") {
@@ -87,7 +90,7 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
     }
     return [W / 2 + W * 0.32 * Math.cos(angle), H * 0.46 + H * 0.32 * Math.sin(angle)];
   });
-  const size = N > 4 ? 0.72 : 1;
+  const size = N > 4 ? 0.72 : !vertical && !barras && N <= 3 && linea ? 1.65 : N === 2 && !barras ? 1.5 : 1;
   return (
     <div
       data-testid="escena-viva"
@@ -105,6 +108,15 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
         viewBox={`0 0 ${W} ${H}`}
       >
         <defs>
+          {["#45dcff", "#ffb441"].map((c, i) => (
+            <linearGradient key={c} id={id + "coin" + i}>
+              <stop stopColor={c} />
+              <stop offset=".19" stopColor="#fff" />
+              <stop offset=".28" stopColor={c} />
+              <stop offset=".82" stopColor="#101835" />
+              <stop offset="1" stopColor={c} />
+            </linearGradient>
+          ))}
           <pattern id={id + "grid"} width="32" height="32" patternUnits="userSpaceOnUse">
             <circle cx="1" cy="1" r=".9" fill="#9cefff" opacity=".23" />
           </pattern>
@@ -123,7 +135,7 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
             l = Math.hypot(u - x, v - y),
             dx = (u - x) / l,
             dy = (v - y) / l;
-          const curva = m.relacion === "ciclo" || m.relacion === "red" ? Math.min(100, l * 0.27) : 0;
+          const curva = m.relacion === "ciclo" || m.relacion === "red" ? Math.min(145, l * 0.34) : 0;
           const path = `M${x + dx * 53 * size} ${y + dy * 53 * size} Q${(x + u) / 2 + dy * curva} ${(y + v) / 2 - dx * curva} ${u - dx * 57 * size} ${v - dy * 57 * size}`;
           return (
             <g key={a + "-" + b}>
@@ -136,7 +148,7 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
                 strokeWidth="3"
                 transform={`translate(${u - dx * 57 * size} ${v - dy * 57 * size}) rotate(${(Math.atan2(dy, dx) * 180) / Math.PI})`}
               />
-              <circle r="4" fill="white" style={{ filter: "drop-shadow(0 0 6px #39e9ff)" }}>
+              <circle r="5" fill="white" style={{ filter: "drop-shadow(0 0 6px #39e9ff)" }}>
                 <animateMotion path={path} dur="1.9s" repeatCount="indefinite" begin={-a * 0.37 + "s"} />
               </circle>
             </g>
@@ -152,19 +164,36 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
               ? ""
               : o.cantidad.toLocaleString("es-AR", { maximumFractionDigits: 6 }) + " " + (m.unidad ?? "");
           return (
-            <g key={o.nombre} style={{ transform: `translate(${x}px,${y}px)`, transition: "transform .7s ease" }}>
-              {barras && (
-                <rect
-                  x={vertical ? 68 : -27}
-                  y={vertical ? -22 : -66 - len}
-                  width={vertical ? len : 54}
-                  height={vertical ? 44 : len}
-                  rx="10"
-                  fill={`url(#${id}${Number(f)})`}
-                  stroke={color}
-                  style={{ transition: "all .75s ease" }}
-                />
-              )}
+            <g key={o.nombre} style={{ transform: `translate(${x}px,${y}px)`, transition: "none" }}>
+              {barras && !vertical && o.cantidad !== null && Number.isInteger(o.cantidad) && max <= 24
+                ? Array.from({ length: o.cantidad }, (_, j) => {
+                    const dy = 245 / max,
+                      top = -65 - (j + 1) * dy;
+                    return (
+                      <g key={j} transform={`translate(0 ${top})`}>
+                        <path
+                          d={`M-59 0v${dy - 2}a59 10 0 0 0 118 0V0`}
+                          fill={`url(#${id}coin${Number(f)})`}
+                          stroke={color}
+                          strokeWidth=".75"
+                        />
+                        <ellipse rx="59" ry="10" fill={color} fillOpacity=".72" stroke={color} />
+                        <ellipse rx="47" ry="7.5" fill="none" stroke="#fff" strokeOpacity=".4" />
+                      </g>
+                    );
+                  })
+                : barras && (
+                    <rect
+                      x={vertical ? 68 : -27}
+                      y={vertical ? -22 : -66 - len}
+                      width={vertical ? len : 54}
+                      height={vertical ? 44 : len}
+                      rx="10"
+                      fill={`url(#${id}${Number(f)})`}
+                      stroke={color}
+                      style={{ transition: "all .75s ease" }}
+                    />
+                  )}
               <g transform={`scale(${size})`}>
                 <circle r="52" fill="#071322" stroke={color} strokeOpacity=".44" />
                 <circle
@@ -197,7 +226,7 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
               <text
                 textAnchor="middle"
                 y={80 * size}
-                fontSize={Math.min(24, 280 / o.nombre.length)}
+                fontSize={Math.min(N <= 3 ? 31 : 24, (N <= 3 ? 420 : 280) / o.nombre.length)}
                 fill="white"
                 stroke="#071322"
                 strokeWidth="6"
@@ -211,7 +240,7 @@ export function MapaVivo({ mapa: m, foto, pausa }: { mapa: Mapa; foto: FotoVisua
                   x={vertical && barras ? 80 + len : 0}
                   y={barras ? (vertical ? 6 : -82 - len) : 80 * size + 25}
                   fill={color}
-                  fontSize={Math.min(22, 240 / numeric.length)}
+                  fontSize={Math.min(N <= 3 ? 28 : 22, 240 / numeric.length)}
                 >
                   {numeric}
                 </text>

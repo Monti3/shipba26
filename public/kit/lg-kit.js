@@ -144,7 +144,7 @@ export function nota(texto, { destacado = false } = {}) {
 
 /**
  * Cifra grande que cuenta hasta su valor, debajo del título.
- * LG.cifra('70%', 'menos tinta') · devuelve { el, ir(nuevoValor) }.
+ * LG.cifra('70%', 'menos tiempo') · devuelve { el, ir(nuevoValor) }.
  */
 export function cifra(valor, etiquetaTexto = "", { duracion = 1.6 } = {}) {
   if (!bloqueTitulo) titulo("");
@@ -328,15 +328,16 @@ export function tween(duracion, fn, ease = suave) {
 /**
  * Escena armada: luz de estudio Ácido, niebla, entrada de cámara, órbita con
  * inercia, encuadre automático y pista «arrastrá para girar».
- * Opciones: zona 'derecha' | 'completa', camara, objetivo, autoRotar, piso (grilla), entrada.
+ * Escena sobria: fondo noche liso, luz de estudio limpia. Sin niebla ni decorado.
+ * Opciones: zona 'derecha' | 'completa', camara, objetivo, autoRotar, piso (sombra de contacto suave bajo el modelo), entrada.
  */
 export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0, 0, 0], autoRotar = true, piso = false, entrada = true, pista = true } = {}) {
   const cont = document.createElement("div");
   cont.className = "lg-escena";
   cont.style.cssText =
     zona === "completa"
-      ? "position:absolute;inset:0"
-      : "position:absolute;top:0;right:0;bottom:0;width:62%";
+      ? "position:absolute;inset:0;overflow:hidden"
+      : "position:absolute;top:0;right:0;bottom:0;width:62%;overflow:hidden";
   raiz().appendChild(cont);
   const ancho = cont.clientWidth || (zona === "completa" ? 1280 : 794);
   const alto = cont.clientHeight || 720;
@@ -357,7 +358,6 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
   cont.appendChild(etiquetas.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(colores.fondo, 12, 40);
   try {
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -379,11 +379,22 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
   relleno.position.set(-4, -2, 4);
   scene.add(relleno);
 
+  // Sombra de contacto: un óvalo oscuro y difuso bajo el modelo, solo para leer el volumen.
   let grilla = null;
   if (piso) {
-    grilla = new THREE.PolarGridHelper(4, 12, 6, 64, colores.texto3, colores.texto3);
-    grilla.material.transparent = true;
-    grilla.material.opacity = 0.18;
+    const lienzo = document.createElement("canvas");
+    lienzo.width = lienzo.height = 128;
+    const g2 = lienzo.getContext("2d");
+    const grad = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(0,0,0,0.55)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g2.fillStyle = grad;
+    g2.fillRect(0, 0, 128, 128);
+    grilla = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lienzo), transparent: true, depthWrite: false, toneMapped: false }),
+    );
+    grilla.rotation.x = -Math.PI / 2;
     grilla.userData.lgDecorado = true;
     scene.add(grilla);
   }
@@ -428,11 +439,9 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
     const final = esfera.center.clone().add(dir.clone().multiplyScalar(dist));
     camera.near = Math.max(0.01, dist / 100);
     camera.far = dist * 20;
-    scene.fog.near = dist * 1.2;
-    scene.fog.far = dist * 4;
     if (grilla) {
-      grilla.position.set(esfera.center.x, caja.min.y - esfera.radius * 0.08, esfera.center.z);
-      grilla.scale.setScalar(esfera.radius / 3);
+      grilla.position.set(esfera.center.x, caja.min.y - 0.005, esfera.center.z);
+      grilla.scale.set((caja.max.x - caja.min.x) * 1.5 + 0.4, (caja.max.z - caja.min.z) * 1.5 + 0.4, 1);
     }
     if (animar) {
       // Entrada de cámara: viene de más lejos y un poco de costado.
@@ -450,7 +459,7 @@ export function escena3d({ zona = "derecha", camara = [0, 1.2, 6], objetivo = [0
   let cuadros = 0;
   let errorAvisado = false;
   renderer.setAnimationLoop(() => {
-    if (++cuadros === 2) encuadrar(1.2, entrada);
+    if (++cuadros === 2) encuadrar(1.3, entrada);
     const dt = Math.min(reloj.getDelta(), 0.05);
     const t = reloj.elapsedTime;
     if (entradaAnim) {
@@ -617,8 +626,8 @@ export function etiqueta(objeto, texto, offset = [0, 0.5, 0], { color: c, detall
 }
 
 /**
- * Capas apiladas (cómo se compone algo: film, tinta, adhesivo, tela…).
- * LG.capas([{ nombre: 'Film PET', color: 'texto', alto: 0.06, vidrio: true }, ...], { ancho: 2.4, fondo: 1.6 })
+ * Capas apiladas (cómo se compone algo: una pila de tecnologías, las capas de un material, de una red…).
+ * LG.capas([{ nombre: 'Interfaz', color: 'texto', alto: 0.06, vidrio: true }, ...], { ancho: 2.4, fondo: 1.6 })
  * Devuelve un Group cuyas hijas son las capas (de abajo hacia arriba): sirve directo con LG.explotar.
  */
 export function capas(lista = [], { ancho = 2.4, fondo = 1.6, separacion = 0.02, etiquetas: conEtiquetas = true } = {}) {
@@ -643,7 +652,10 @@ export function capas(lista = [], { ancho = 2.4, fondo = 1.6, separacion = 0.02,
   return g;
 }
 
-/** Polvo flotante alrededor del modelo: da vida y profundidad. */
+/**
+ * Partículas en volumen. Herramienta OPCIONAL: solo cuando la idea lo pide
+ * (dispersión, una nube de datos, un gas). Nunca como decoración de fondo.
+ */
 export function particulas(esc, { cantidad = 400, radio = 3.5, color: c = "acento2", tam = 0.03, velocidad = 0.06 } = {}) {
   const pos = new Float32Array(cantidad * 3);
   for (let i = 0; i < cantidad; i++) {
@@ -744,9 +756,11 @@ export function flujo(esc, puntos, { color: c = "acento2", cantidad = 40, veloci
   grupo.add(bolitas);
   const m = new THREE.Matrix4();
   const v = new THREE.Vector3();
-  esc.cada((t) => {
+  let fase = 0;
+  esc.cada((t, dt) => {
+    fase = (fase + dt * velocidad) % 1;
     for (let i = 0; i < cantidad; i++) {
-      const u = (i / cantidad + t * velocidad) % 1;
+      const u = (i / cantidad + fase) % 1;
       curvaF.getPointAt(u, v);
       const s = 0.6 + 0.4 * Math.sin(u * Math.PI);
       m.makeScale(s, s, s).setPosition(v);
@@ -834,7 +848,7 @@ export function pasos(esc, nombres = [], { alCambiar, controles: conControles = 
 }
 
 /**
- * Barras 3D que crecen (comparación o dato). LG.barras(esc, [{ etiqueta: 'DTF', valor: 30, color: 'acento' }, ...], { unidad: ' s' })
+ * Barras 3D que crecen (comparación o dato). LG.barras(esc, [{ etiqueta: 'Opción A', valor: 30, color: 'acento' }, ...], { unidad: ' s' })
  * Devuelve { grupo, fijar(i, valor) } para conectarlo a un slider.
  */
 export function barras(esc, items = [], { unidad = "", alto = 2.4, separacion = 1.1 } = {}) {

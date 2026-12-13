@@ -98,3 +98,24 @@ export function Camara({ size = 18 }: { size?: number }) {
     </svg>
   );
 }
+
+export function Celular({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="7" y="3" width="10" height="18" rx="2.5" />
+      <circle cx="12" cy="8.5" r="1.8" />
+      <path d="M10.5 17.5h3" />
+    </svg>
+  );
+}
+
+/** Lo que la preparación y el escenario necesitan saber de la cámara del celular. */
+export type BotonCelular = {
+  /** Estado en una línea, o null si no hay nada en marcha. */
+  texto: string | null;
+  /** El video que sale es el del celular. */
+  activa: boolean;
+  /** Pide algo del speaker o está reconectando. */
+  atencion: boolean;
+  alAbrir: () => void;
+};

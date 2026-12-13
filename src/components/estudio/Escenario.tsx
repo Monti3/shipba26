@@ -5,7 +5,7 @@ import type { VistaEscucha } from "@/core/dominio/escucha";
 import { Reel } from "@/design/icons";
 import type { ReelVivo } from "@/lib/vivo";
 import { CamaraFlotante } from "./CamaraFlotante";
-import { Ajustes, CRISTAL, Isotipo, PRINCIPAL, PuntoConexion, Qr, reloj, Tecla, type Conexion } from "./comun";
+import { Ajustes, CRISTAL, Isotipo, PRINCIPAL, PuntoConexion, Qr, reloj, Tecla, type BotonCelular, type Conexion } from "./comun";
 import { ALTO_FRANJA, FIN_ESCENARIO_COMPACTO, zonaEscenario } from "./pantalla";
 import { useQR } from "./useQR";
 
@@ -42,6 +42,8 @@ type Props = {
   alReels: () => void;
   alHerramientas: () => void;
   alTerminar: () => void;
+  /** Usar el teléfono como cámara (QR privado del speaker). Solo escritorio. */
+  celular?: BotonCelular;
 };
 
 /**
@@ -264,7 +266,7 @@ export function Escenario({ video, ...p }: Props) {
         </div>
       </div>
 
-      <CamaraFlotante video={video} espejo={p.espejo} retrato={p.retrato} esquina="ad" margen={{ arriba: 20, abajo: ALTO_FRANJA + 16, lado: 20 }} alGirar={p.alGirar} girando={p.girando} />
+      <CamaraFlotante video={video} espejo={p.espejo} retrato={p.retrato} esquina="ad" margen={{ arriba: 20, abajo: ALTO_FRANJA + 16, lado: 20 }} alGirar={p.alGirar} girando={p.girando} celular={p.celular} />
 
       {/* Aviso discreto: se cortó un reel. Va en la fila de arriba, al centro: nunca pisa la slide. */}
       <div

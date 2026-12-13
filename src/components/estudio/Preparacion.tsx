@@ -5,7 +5,7 @@ import type { ReactNode, Ref } from "react";
 import { Microfono } from "@/design/icons";
 import { QrCharla } from "../qr/QrCharla";
 import { CamaraFlotante } from "./CamaraFlotante";
-import { Ajustes, Atras, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, Tecla, type Conexion } from "./comun";
+import { Ajustes, Atras, Celular, CRISTAL, Girar, Isotipo, PRINCIPAL, PuntoConexion, Qr, Tecla, type BotonCelular, type Conexion } from "./comun";
 
 export type Permiso = "pendiente" | "pidiendo" | "concedido" | "denegado" | "sin-dispositivo" | "error";
 type Dispositivo = { id: string; nombre: string };
@@ -43,6 +43,8 @@ type Props = {
   alCambiarContexto: (t: string) => void;
   alIniciar: () => void;
   alMesa: () => void;
+  /** Usar el teléfono como cámara (QR privado). Sin esto, no se ofrece. */
+  celular?: BotonCelular;
 };
 
 type Estado = "ok" | "espera" | "falla";
@@ -279,7 +281,16 @@ export function Preparacion({ video, ...p }: Props) {
               </div>
             )}
           </div>
-          <p className="mt-4 text-[14px] text-tinta-2">En vivo tu cámara va chica y la podés mover. La slide ocupa la pantalla.</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <p className="text-[14px] text-tinta-2">En vivo tu cámara va chica y la podés mover. La slide ocupa la pantalla.</p>
+            {p.celular && conCamara && (
+              <button type="button" onClick={p.celular.alAbrir} aria-pressed={p.celular.activa} className={`${CRISTAL} h-11 gap-2.5 pr-3 pl-4 text-[14px] whitespace-nowrap`}>
+                <Celular size={17} />
+                {p.celular.texto ?? "Usar la cámara del celular"}
+                <Tecla>C</Tecla>
+              </button>
+            )}
+          </div>
         </section>
 
         {/* Lista de salida */}

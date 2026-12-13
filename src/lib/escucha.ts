@@ -255,6 +255,16 @@ export class Escucha {
     this.despachar({ tipo: "nivel", nivel, ahora: performance.now() });
   }
 
+  /**
+   * El audio del estudio cambió de fuente (micrófono de la PC ↔ del celular): la transcripción
+   * por servidor se engancha al stream nuevo. El reconocimiento del navegador no usa el stream.
+   */
+  reengancharAudio() {
+    if (!this.motor || motorActivo(this.estado) !== "servidor") return;
+    this.motor.detener();
+    this.arrancar("servidor");
+  }
+
   detener() {
     if (this.pulso) clearInterval(this.pulso);
     this.pulso = null;

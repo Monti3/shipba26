@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as EventoPuntero, type Ref } from "react";
-import { Camara, Girar } from "./comun";
+import { Camara, Celular, Girar, type BotonCelular } from "./comun";
 
 export type Esquina = "ai" | "ad" | "bi" | "bd";
 export type Tamano = "chica" | "media" | "grande";
@@ -19,6 +19,8 @@ type Props = {
   /** Cambiar entre cámara frontal y trasera. Sin esto, no se muestra el botón. */
   alGirar?: () => void;
   girando?: boolean;
+  /** Usar el teléfono como cámara (QR privado del speaker). Sin esto, no se muestra el botón. */
+  celular?: BotonCelular;
   className?: string;
 };
 
@@ -43,6 +45,7 @@ export function CamaraFlotante({
   margen = { arriba: 20, abajo: 20, lado: 20 },
   alGirar,
   girando = false,
+  celular,
   className = "z-30",
 }: Props) {
   const [esquina, setEsquina] = useState<Esquina>(esquinaInicial);
@@ -172,6 +175,11 @@ export function CamaraFlotante({
                 <Girar size={16} />
               </Boton>
             )}
+            {celular && botones && (
+              <Boton etiqueta={celular.texto ?? "Usar la cámara del celular"} alClic={celular.alAbrir} activo={celular.activa}>
+                <Celular size={16} />
+              </Boton>
+            )}
             <Boton
               etiqueta={`Cámara ${NOMBRE[tamano]}. Cambiar tamaño`}
               alClic={() => {
@@ -203,14 +211,15 @@ export function CamaraFlotante({
   );
 }
 
-function Boton({ etiqueta, alClic, children }: { etiqueta: string; alClic: () => void; children: React.ReactNode }) {
+function Boton({ etiqueta, alClic, activo = false, children }: { etiqueta: string; alClic: () => void; activo?: boolean; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-label={etiqueta}
       title={etiqueta}
       onClick={alClic}
-      className="grid size-9 place-items-center rounded-full bg-noche/55 text-tinta backdrop-blur-md transition-colors hover:bg-noche/80"
+      aria-pressed={activo || undefined}
+      className={`grid size-9 place-items-center rounded-full backdrop-blur-md transition-colors ${activo ? "bg-tinta text-noche" : "bg-noche/55 text-tinta hover:bg-noche/80"}`}
     >
       {children}
     </button>

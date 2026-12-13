@@ -78,19 +78,34 @@ describe("aplicarLectura", () => {
   });
 
   it("«ampliar» hace crecer la slide actual sin reemplazarla", () => {
-    const r = aplicar([lectura(), lectura({ accion: "ampliar", titulo: "  ", idea: "", puntos: ["a", "b", "c"], dato: { valor: "3×", etiqueta: "torque" } })]);
+    const r = aplicar([lectura(), lectura({ accion: "ampliar", titulo: "Otro título", idea: "Otra idea", puntos: ["uno", "tres"], dato: { valor: "3×", etiqueta: "torque" } })]);
     expect(r.efecto).toBe("ampliada");
     expect(r.estado.orden).toEqual(["s1"]);
-    // Título e idea vacíos no pisan lo que ya había.
+    // Suma lo nuevo al final: lo que ya se estaba leyendo no cambia.
     expect(r.estado.slides.s1).toMatchObject({
       titulo: "Cómo gira",
       idea: "El campo arrastra al rotor",
-      puntos: ["a", "b", "c"],
+      puntos: ["uno", "dos", "tres"],
       dato: { valor: "3×", etiqueta: "torque" },
       versionBase: 2,
       ampliaciones: 1,
       actualizadaEnMs: 2000,
     });
+  });
+
+  it("«ampliar» con lo mismo en otras palabras no toca la pantalla", () => {
+    const base = lectura({ puntos: ["El silicio es un cristal muy puro"] });
+    const r = aplicar([base, lectura({ accion: "ampliar", titulo: "Otro", puntos: ["Silicio: un cristal puro"] })]);
+    expect(r.efecto).toBe("nada");
+    expect(r.estado.slides.s1).toMatchObject({ titulo: "Cómo gira", versionBase: 1, ampliaciones: 0 });
+  });
+
+  it("una slide nueva no arrastra puntos de las anteriores", () => {
+    const r = aplicar([
+      lectura({ idea: "Feynman anticipó que se podrían manipular átomos uno a uno", puntos: [] }),
+      lectura({ titulo: "Microchip", puntos: ["Feynman predijo manipular átomos uno a uno", "El chip está adentro del plástico"] }),
+    ]);
+    expect(r.estado.slides.s2.puntos).toEqual(["El chip está adentro del plástico"]);
   });
 
   it("«nueva» agrega una slide, la deja como actual y no repite ids", () => {
@@ -226,7 +241,14 @@ describe("posiciones", () => {
 
 describe("resumenParaIA", () => {
   it("con el lienzo vacío no inventa una slide actual", () => {
-    expect(resumenParaIA(lienzoVacio(), 0)).toEqual({ temas: [], slides: [], actual: null });
+    expect(resumenParaIA(lienzoVacio(), 0)).toMatchObject({ temas: [], slides: [], actual: null, ya_mostrado: [] });
+  });
+
+  it("avisa que la slide está completa para que la charla avance", () => {
+    const { estado } = aplicar([lectura()]);
+    expect(resumenParaIA(estado, 10_000).actual?.completa).toBe(false);
+    expect(resumenParaIA(estado, 27_000).actual?.completa).toBe(true);
+    expect(resumenParaIA(estado, 27_000).indicaciones[0]).toContain("COMPLETA");
   });
 
   it("manda solo las últimas 12 slides y el detalle de la actual", () => {

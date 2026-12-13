@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { puntosNuevos } from "@/core/dominio/novedad";
 
 /* ------------------------------------------------------------------ */
 /* Lectura del director (LG-27)                                         */
@@ -20,6 +21,11 @@ export const TIPOS_RICOS: Tipo[] = ["proceso", "mecanismo", "comparacion", "dato
 export const CONFIANZA_MINIMA = 0.6;
 /** Ventanas seguidas que tiene que sostenerse la explicación antes de generar la slide rica. */
 export const VENTANAS_SEGUIDAS = 1;
+/** Una slide está completa a los 25 s, o antes si ya creció dos veces: lo que sigue pide otra. */
+const COMPLETA_S = 25;
+const COMPLETA_CRECIDA_S = 14;
+const AMPLIACIONES_MAX = 2;
+const PUNTOS_MAX = 4;
 
 export const LecturaSchema = z.object({
   tema: z.string(),
@@ -124,6 +130,13 @@ function siguienteRacha(previa: number, l: Lectura): number {
   return 0;
 }
 
+const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
+
+function estaCompleta(s: Slide, tMs: number): boolean {
+  const segundos = (tMs - s.creadaEnMs) / 1000;
+  return segundos >= COMPLETA_S || (s.ampliaciones >= AMPLIACIONES_MAX && segundos >= COMPLETA_CRECIDA_S);
+}
+
 /**
  * Aplica una lectura del director. Reglas de LG-27:
  * - «nueva» crea slide; «ampliar» hace crecer la actual (no la reemplaza); «seguir» no cambia nada visible.
@@ -148,7 +161,8 @@ export function aplicarLectura(
       tipo: l.tipo,
       titulo: l.titulo.trim() || "Idea",
       idea: l.idea.trim(),
-      puntos: l.puntos.slice(0, 5),
+      // La ventana trae los últimos 45 s: lo que ya se vio en las slides anteriores no se repite.
+      puntos: puntosNuevos(l.puntos, previo.orden.slice(-4).flatMap((x) => textosDe(previo.slides[x]))).slice(0, PUNTOS_MAX),
       dato: l.dato,
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
@@ -173,18 +187,20 @@ export function aplicarLectura(
   let slide: Slide = {
     ...actual,
     racha,
-    tipo: l.tipo,
+    // El dibujo depende del tipo: no salta de uno a otro, salvo que la idea pase a pedir un visual.
+    tipo: !TIPOS_RICOS.includes(actual.tipo) && TIPOS_RICOS.includes(l.tipo) ? l.tipo : actual.tipo,
     rica: { ...actual.rica, visualIdea: l.visual_idea ?? actual.rica.visualIdea },
     transcripcion: unirTranscripcion(actual.transcripcion, ventana),
   };
   let efecto: ResultadoLectura["efecto"] = "nada";
-  if (l.accion === "ampliar") {
+  // Crecer es sumar algo: lo que ya está en pantalla no se reescribe con otras palabras.
+  const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, PUNTOS_MAX - actual.puntos.length));
+  const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
+  if (l.accion === "ampliar" && (agregados.length || traeDato)) {
     slide = {
       ...slide,
-      titulo: l.titulo.trim() || slide.titulo,
-      idea: l.idea.trim() || slide.idea,
-      puntos: l.puntos.length ? l.puntos.slice(0, 5) : slide.puntos,
-      dato: l.dato ?? slide.dato,
+      puntos: [...actual.puntos, ...agregados],
+      dato: traeDato ? l.dato : actual.dato,
       versionBase: slide.versionBase + 1,
       ampliaciones: slide.ampliaciones + 1,
       actualizadaEnMs: tMs,
@@ -247,7 +263,18 @@ export function posiciones(estado: EstadoLienzo): Record<string, { x: number; y:
 /** Resumen compacto para el director. */
 export function resumenParaIA(estado: EstadoLienzo, tMs: number) {
   const actual = estado.actual ? estado.slides[estado.actual] : null;
+  const anteriores = estado.orden.filter((id) => id !== estado.actual).slice(-3);
+  const completa = !!actual && estaCompleta(actual, tMs);
   return {
+    indicaciones: [
+      completa
+        ? "La slide actual está COMPLETA: «ampliar» no está disponible. Si lo nuevo dice algo con contenido, accion es «nueva» aunque siga el mismo tema o recorrido: la slide es sobre ESO que acaba de decir (un objeto, un hecho, una cifra, una comparación), con título propio y concreto. Solo si es relleno, «seguir»."
+        : "Si lo nuevo presenta otro objeto, hecho o etapa con peso propio, es «nueva», aunque el recorrido sea el mismo.",
+      "En una slide «nueva», idea y puntos hablan solo de la idea nueva: no repitas nada de ya_mostrado.",
+      "Los puntos son contenido que el público se lleva. No anuncies la charla («vamos a hacer un recorrido», «en seis etapas», «empezamos por»).",
+      "tema es el asunto de lo que se explica AHORA («Motores», «Bacterias»), no el lugar, el año ni la apertura de la charla. Si el de la slide actual ya no describe lo nuevo, cambialo.",
+    ],
+    ya_mostrado: anteriores.flatMap((id) => [estado.slides[id].idea, ...estado.slides[id].puntos]),
     temas: estado.temas,
     slides: estado.orden.slice(-12).map((id) => {
       const s = estado.slides[id];
@@ -266,6 +293,7 @@ export function resumenParaIA(estado: EstadoLienzo, tMs: number) {
           ya_pidio_visual_rico: actual.racha > 0,
           segundos_en_pantalla: Math.round((tMs - actual.creadaEnMs) / 1000),
           veces_ampliada: actual.ampliaciones,
+          completa,
         }
       : null,
   };

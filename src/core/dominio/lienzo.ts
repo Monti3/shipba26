@@ -1,9 +1,12 @@
-import { esElegibleParaRica, sostieneExplicacion, VENTANAS_SEGUIDAS, type Lectura } from "./lectura";
+import { esElegibleParaRica, sostieneExplicacion, TIPOS_RICOS, VENTANAS_SEGUIDAS, type Lectura } from "./lectura";
+import { puntosNuevos } from "./novedad";
 import type { EstadoLienzo, Rica, Slide } from "./slide";
 
 /** Tope de texto de charla que guarda cada slide (contexto para la capa rica). */
 const MAX_TRANSCRIPCION = 4000;
-const MAX_PUNTOS = 5;
+const MAX_PUNTOS = 4;
+
+const textosDe = (s: Slide) => [s.titulo, s.idea, ...s.puntos];
 
 export type ResultadoLectura = {
   estado: EstadoLienzo;
@@ -62,7 +65,8 @@ export function aplicarLectura(previo: EstadoLienzo, l: Lectura, tMs: number, ve
       tipo: l.tipo,
       titulo: l.titulo.trim() || "Idea",
       idea: l.idea.trim(),
-      puntos: l.puntos.slice(0, MAX_PUNTOS),
+      // La ventana trae los últimos 45 s: lo que ya se vio en las slides anteriores no se repite.
+      puntos: puntosNuevos(l.puntos, previo.orden.slice(-4).flatMap((x) => textosDe(previo.slides[x]))).slice(0, MAX_PUNTOS),
       dato: l.dato,
       versionBase: 1,
       rica: { estado: "no", html: null, visualIdea: l.visual_idea, intentos: 0, version: 0 },
@@ -85,18 +89,20 @@ export function aplicarLectura(previo: EstadoLienzo, l: Lectura, tMs: number, ve
   let slide: Slide = {
     ...actual,
     racha: siguienteRacha(actual.racha, l),
-    tipo: l.tipo,
+    // El dibujo depende del tipo: no salta de uno a otro, salvo que la idea pase a pedir un visual.
+    tipo: !TIPOS_RICOS.includes(actual.tipo) && TIPOS_RICOS.includes(l.tipo) ? l.tipo : actual.tipo,
     rica: { ...actual.rica, visualIdea: l.visual_idea ?? actual.rica.visualIdea },
     transcripcion: unirTranscripcion(actual.transcripcion, ventana),
   };
   let efecto: ResultadoLectura["efecto"] = "nada";
-  if (l.accion === "ampliar") {
+  // Crecer es sumar algo: lo que ya está en pantalla no se reescribe con otras palabras.
+  const agregados = puntosNuevos(l.puntos, textosDe(actual)).slice(0, Math.max(0, MAX_PUNTOS - actual.puntos.length));
+  const traeDato = !!l.dato && l.dato.valor !== actual.dato?.valor;
+  if (l.accion === "ampliar" && (agregados.length || traeDato)) {
     slide = {
       ...slide,
-      titulo: l.titulo.trim() || slide.titulo,
-      idea: l.idea.trim() || slide.idea,
-      puntos: l.puntos.length ? l.puntos.slice(0, MAX_PUNTOS) : slide.puntos,
-      dato: l.dato ?? slide.dato,
+      puntos: [...actual.puntos, ...agregados],
+      dato: traeDato ? l.dato : actual.dato,
       versionBase: slide.versionBase + 1,
       ampliaciones: slide.ampliaciones + 1,
       actualizadaEnMs: tMs,

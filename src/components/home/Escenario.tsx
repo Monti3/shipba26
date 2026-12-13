@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { VistaPrevia } from "@/components/VistaPrevia";
 import { Generado, Gesto } from "@/design/icons";
-import { documentoSlide, htmlBase, PALETA_ACIDO, precargarFuente } from "@/lib/documento";
+import type { Brief } from "@/lib/brief";
+import { documentoSlide, htmlBase, precargarFuente } from "@/lib/documento";
 import { SLIDE_H, SLIDE_W, type Slide } from "@/lib/lienzo";
 import { cuadro, GUION, type IdeaEnTiempo } from "./guion";
 
@@ -19,6 +20,12 @@ import { cuadro, GUION, type IdeaEnTiempo } from "./guion";
  * cuadro fijo. En pantallas táctiles la slide no captura el dedo hasta que se la pide,
  * para no trabar el scroll.
  */
+
+/**
+ * En el inicio las slides van en blanco y gris, como el resto de la página: es la misma
+ * slide del kit con otra paleta en el brief (en una charla, la paleta la elige el speaker).
+ */
+const PALETA: Brief["paleta"] = { fondo: "#000000", texto: "#F4F4F4", acento: "#FFFFFF", acento2: "#A0A0A0" };
 
 /** Ancho de diseño del documento de una slide (el iframe siempre mide 1280 × 720). */
 const DOC_W = 1280;
@@ -184,11 +191,11 @@ export function Escenario({ className = "" }: { className?: string }) {
 
   const prefijo = movil ? CSS_MOVIL : "";
   const docBase = useMemo(
-    () => (fuentes ? documentoSlide(prefijo + htmlBase(slideBase(idea)), PALETA_ACIDO, `${token}:base`) : ""),
+    () => (fuentes ? documentoSlide(prefijo + htmlBase(slideBase(idea)), PALETA, `${token}:base`) : ""),
     [fuentes, prefijo, idea, token],
   );
   const docFinal = useMemo(
-    () => (fuentes && c.completa ? documentoSlide(prefijo + SIN_RUEDA + idea.html, PALETA_ACIDO, token) : ""),
+    () => (fuentes && c.completa ? documentoSlide(prefijo + SIN_RUEDA + idea.html, PALETA, token) : ""),
     [fuentes, c.completa, prefijo, idea, token],
   );
   const parcial = c.completa ? prefijo + idea.html : c.llegaron > 0 ? prefijo + idea.html.slice(0, c.llegaron) : null;
@@ -211,7 +218,7 @@ export function Escenario({ className = "" }: { className?: string }) {
         ref={marco}
         onPointerEnter={(e) => e.pointerType === "mouse" && setSobre(true)}
         onPointerLeave={() => setSobre(false)}
-        className="relative aspect-[24/25] w-full overflow-hidden rounded-[20px] border border-white/15 bg-noche shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)] md:aspect-video md:rounded-[26px]"
+        className="relative aspect-[24/25] w-full overflow-hidden rounded-[14px] border border-linea-2 bg-noche md:aspect-video md:rounded-[18px]"
       >
         {escala > 0 && fuentes && (
           <div className="absolute top-0 left-0" style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${escala})`, transformOrigin: "top left" }}>
@@ -223,7 +230,7 @@ export function Escenario({ className = "" }: { className?: string }) {
                 version={1}
                 estado={finalLista ? "lista" : c.completa ? "probando" : "generando"}
                 parcial={parcial}
-                paleta={PALETA_ACIDO}
+                paleta={PALETA}
                 titulo={idea.titulo}
               />
             )}
@@ -265,8 +272,8 @@ export function Escenario({ className = "" }: { className?: string }) {
       {/* Lo que se oye, y en qué anda el motor */}
       <div className="mt-3.5 grid grid-cols-[auto_1fr] items-start gap-x-6 gap-y-2 md:mt-4 md:grid-cols-[auto_minmax(0,1fr)_auto]">
         <p className="dato flex h-[1.5rem] items-center gap-2 text-tinta md:h-[1.85rem]">
-          <span className="size-2 rounded-full bg-vivo motion-safe:animate-pulse" />
-          En vivo
+          <span className="punto" data-late />
+          Subtítulo
         </p>
         <p className="dato flex h-[1.5rem] items-center justify-end gap-2 text-tinta-2 md:order-3 md:h-[1.85rem] md:w-[290px]" aria-hidden>
           <Generado size={15} className={`shrink-0 text-tinta ${generando ? "generando" : ""}`} />

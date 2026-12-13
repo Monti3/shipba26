@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Ambiente } from "@/design/aura/Ambiente";
 import { Compartir, Flecha, Reel } from "@/design/icons";
 import { precargarFuente } from "@/lib/documento";
 import { publicoDisponible, type ReelPublico } from "@/lib/publico";
@@ -173,7 +172,6 @@ export function VistaPublico() {
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col px-3 pt-[calc(max(env(safe-area-inset-top),10px)+60px)] pb-[max(env(safe-area-inset-bottom),14px)]">
-          <Ambiente seed={1.7} velo={0.2} />
           {orden.length > 0 && (
             <div className="relative px-1">
               <BarraIdeas orden={orden} vista={idVista} actual={lienzo?.actual ?? null} enVivo={enVivo} alElegir={ir} />
@@ -228,7 +226,7 @@ export function VistaPublico() {
               ) : (
                 <motion.div key="escuchando" exit={{ opacity: 0 }} className="absolute inset-0">
                   <div className="absolute inset-x-0 bottom-0">
-                    <div className="glass rounded-[28px] p-6">
+                    <div className="border-t border-linea px-1 pt-6 pb-2">
                       {pillVivo}
                       <p className="mt-3 text-[26px] leading-[1.05] font-extralight tracking-[-0.035em]">Escuchando la primera idea.</p>
                       <p className="mt-2 text-[14px] leading-snug text-tinta-2">La slide aparece acá apenas el speaker la explique.</p>

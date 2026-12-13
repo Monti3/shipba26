@@ -1,39 +1,37 @@
 @import "tailwindcss";
 
 /*
- * LiveGuide · sistema visual «Cristal» (referencia: docs/referencias/E-Cristal.dc.html).
- * Guía completa: docs/sistema-visual.md. Resumen:
+ * LiveGuide · sistema visual «Negro» (decisión de Facu, 13/12). Guía: docs/sistema-visual.md.
  *
- *   La interfaz es monocroma: cristal, blanco, negro y gris. El color vive solo en el
- *   contenido (aura, slides, video) y en el punto coral de «en vivo».
+ *   Negro puro, blanco y gris. Sin aura ni color en la interfaz: el color vive solo dentro
+ *   de las slides generadas y en el punto coral de «en vivo». Una sola luz por pantalla:
+ *   el motivo (`src/design/Motivo.tsx`), blanco difuso detrás de un objeto negro.
  *
- *   Superficies   glass          cristal claro, sobre aura honda, video o slide
- *                 glass-oscuro   cristal oscuro, cuando detrás hay zonas claras (texto ≥ 4,5:1)
- *                 plano          sobre negro liso: noche-2 con borde fino (nunca cristal)
- *   Acciones      boton-primario blanco sólido, texto noche · una por pantalla
- *                 boton          secundaria sobre negro o plano
- *                 boton-cristal  secundaria sobre algo vivo
+ *   Superficies   (nada)         el fondo es negro; se separa con líneas finas (border-linea)
+ *                 plano          bloque sobre negro: noche-2 con borde fino
+ *                 glass-oscuro   SOLO sobre contenido vivo (slide, video): controles flotantes
+ *                 glass          ídem, cristal claro. Nunca sobre negro liso
+ *   Acciones      boton-primario blanco sólido, texto negro · una por pantalla
+ *                 boton          secundaria: negro con borde gris
+ *                 boton-cristal  secundaria sobre slide o video
  *                 boton-fantasma terciaria, solo texto
  *                 + boton-ch (36) · sin sufijo (44) · boton-g (56) · boton-icono (redondo)
  *   Formularios   campo · check · interruptor · rango (--lleno)
  *   Datos         dato · chip · medidor (--valor 0..1) · punto-vivo · enfasis · subrayado
  *   IA            anillo-ia (borde punteado) · ícono <Generado/> en blanco o gris, nunca ✨
- *
- *   Reglas: cristal solo si hay algo vivo detrás y nunca cristal sobre cristal;
- *   dentro de un panel de cristal los controles son planos (bg-white/10).
  */
 @theme {
-  --color-noche: #05060a;
-  --color-noche-2: #0b0d14;
-  --color-noche-3: #12151e;
-  --color-tinta: #f3f6f8;
-  --color-tinta-2: #a3acba;
-  --color-tinta-3: #6b7484;
-  --color-linea: rgb(255 255 255 / 0.12);
+  --color-noche: #000000;
+  --color-noche-2: #0a0a0a;
+  --color-noche-3: #141414;
+  --color-tinta: #f4f4f4;
+  --color-tinta-2: #a0a0a0;
+  --color-tinta-3: #767676;
+  --color-linea: rgb(255 255 255 / 0.14);
   --color-linea-2: rgb(255 255 255 / 0.24);
   --color-vivo: #ff4d6d;
 
-  /* Paleta «Ácido»: SOLO contenido (aura, slides, piezas del carril rápido). Nunca en controles. */
+  /* Paleta «Ácido»: SOLO contenido (slides, piezas del carril rápido). Nunca en la interfaz. */
   --color-lima: #d4ff3a;
   --color-menta: #2effb0;
   --color-cian: #00b2ff;
@@ -58,7 +56,7 @@
 
 /* Cristal oscuro: cuando lo de atrás puede ser claro (aura plena, slide, video). */
 @utility glass-oscuro {
-  background: rgb(5 6 10 / 0.5);
+  background: rgb(0 0 0 / 0.55);
   backdrop-filter: blur(26px) saturate(170%);
   -webkit-backdrop-filter: blur(26px) saturate(170%);
   border: 1px solid rgb(255 255 255 / 0.14);
@@ -129,12 +127,12 @@
 
 /* ---- Motor (LG-27): variables heredadas del prototipo, ahora monocromas ---- */
 :root {
-  --lg-tinta: #05060a;
-  --lg-papel: #f3f6f8;
-  --lg-violeta: #f3f6f8;
-  --lg-violeta-profundo: #a3acba;
-  --lg-lavanda: #a3acba;
-  --lg-grafito: #0b0d14;
+  --lg-tinta: #000000;
+  --lg-papel: #f4f4f4;
+  --lg-violeta: #f4f4f4;
+  --lg-violeta-profundo: #a0a0a0;
+  --lg-lavanda: #a0a0a0;
+  --lg-grafito: #0a0a0a;
 }
 
 @layer components {
@@ -198,13 +196,13 @@
 
   /* Secundaria sobre negro o sobre una superficie plana. */
   .boton {
-    background: rgb(255 255 255 / 0.05);
-    border-color: rgb(255 255 255 / 0.16);
+    background: var(--color-noche);
+    border-color: rgb(255 255 255 / 0.2);
     color: var(--color-tinta);
   }
   .boton:hover {
-    background: rgb(255 255 255 / 0.1);
-    border-color: rgb(255 255 255 / 0.3);
+    background: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.36);
   }
   .boton[aria-pressed="true"],
   .boton[aria-current="true"] {
@@ -328,7 +326,7 @@
   .check:checked {
     background-color: var(--color-tinta);
     border-color: var(--color-tinta);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2305060a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   }
   .check:disabled {
     opacity: 0.4;
@@ -349,7 +347,7 @@
   .hecho[data-ok] {
     background-color: var(--color-tinta);
     border-color: var(--color-tinta);
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2305060a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   }
 
   /* Interruptor: <input type="checkbox" role="switch" class="interruptor"> */

@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Ambiente } from "@/design/aura/Ambiente";
 import { COLOR_CLARO, COLOR_NUCLEO, COLOR_OSCURO, geometriaQr, medidasIsotipo, origenLocal, urlCharla, urlCorta } from "@/lib/qr/qr";
 import estilos from "./QrCharla.module.css";
 
@@ -34,8 +33,6 @@ export type PropsQrCharla = {
   variante?: "proyector" | "compacta";
   /** Isotipo en el centro del QR. Apagarlo gana ~5 % de distancia de lectura. Por defecto: sí. */
   isotipo?: boolean;
-  /** Solo proyector: aura de marca detrás del QR. Por defecto: sí. */
-  aura?: boolean;
   /** Solo compacta: botones «Proyectar» (abre /vivo/qr en otra ventana) y «Copiar enlace». Por defecto: sí. */
   acciones?: boolean;
   className?: string;
@@ -89,7 +86,7 @@ function Isotipo() {
   );
 }
 
-export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true, aura = true, acciones = true, className = "" }: PropsQrCharla) {
+export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true, acciones = true, className = "" }: PropsQrCharla) {
   const base = useOrigen(origen);
   const url = base ? urlCharla(codigo, base) : null;
   const corta = url ? urlCorta(url) : null;
@@ -112,7 +109,6 @@ export function QrCharla({ codigo, origen, variante = "compacta", isotipo = true
   if (variante === "proyector") {
     return (
       <section className={`${estilos.proyector} ${className}`} aria-label="Entrar a la charla desde el celular">
-        {aura && <Ambiente seed={0.7} velo={0.12} />}
         <div className={estilos.escena}>
           <div className={estilos.ladoQr}>
             {placa}

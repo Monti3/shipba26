@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Ambiente } from "@/design/aura/Ambiente";
+import { Marca } from "@/components/home/Marca";
 import { LETRAS_CODIGO, normalizarCodigo } from "@/lib/qr/qr";
 import { QrCharla } from "./QrCharla";
 
@@ -85,17 +85,19 @@ function FaltaCodigo({ crudo }: { crudo: string | null }) {
   const [valor, setValor] = useState("");
   const listo = normalizarCodigo(valor);
   return (
-    <main className="relative grid h-dvh place-items-center overflow-hidden bg-noche p-4">
-      <Ambiente seed={3.3} />
+    <main className="relative grid min-h-dvh place-items-center bg-noche px-5 py-24">
+      <div className="absolute top-[max(env(safe-area-inset-top),20px)] left-5 md:left-10">
+        <Marca />
+      </div>
       <form
-        className="glass relative flex w-full max-w-[600px] flex-col gap-6 rounded-[32px] p-7 md:p-10"
+        className="flex w-full max-w-[600px] flex-col gap-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (listo) router.replace(`/vivo/qr?codigo=${listo}`);
         }}
       >
-        <p className="dato text-tinta-2">{crudo ? `«${crudo.slice(0, 12)}» no es un código de charla` : "Falta el código de la charla"}</p>
-        <h1 className="text-[clamp(34px,5vw,56px)] leading-none font-extralight tracking-[-0.04em]">¿Qué charla proyectamos?</h1>
+        <p className="dato text-tinta-3">{crudo ? `«${crudo.slice(0, 12)}» no es un código de charla` : "Falta el código de la charla"}</p>
+        <h1 className="text-[clamp(34px,5vw,56px)] leading-none font-light tracking-[-0.05em]">¿Qué charla proyectamos?</h1>
         <p className="text-tinta-2">
           Esta pantalla muestra el QR para que el público entre desde el celular. Abrila desde el estudio con «Proyectar», o escribí el código de 5 letras que aparece
           ahí.
@@ -119,13 +121,13 @@ function FaltaCodigo({ crudo }: { crudo: string | null }) {
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            className="campo h-16 w-[250px] rounded-[20px] px-5 font-mono text-[32px] tracking-[0.18em] placeholder:text-tinta-3/50"
+            className="campo h-16 w-[250px] rounded-[14px] px-5 font-mono text-[32px] tracking-[0.18em] placeholder:text-tinta-3/50"
           />
           <button type="submit" disabled={!listo} className="boton-primario boton-g h-16">
             Mostrar QR
           </button>
         </div>
-        <p className="dato text-tinta-2">5 letras · sin I, L ni O</p>
+        <p className="dato text-tinta-3">5 letras · sin I, L ni O</p>
       </form>
     </main>
   );

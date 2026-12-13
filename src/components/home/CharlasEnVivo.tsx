@@ -56,7 +56,7 @@ export function CharlasEnVivo() {
           ))}
         </ul>
       ) : (
-        <div className="plano rounded-[20px] px-5 py-6">
+        <div className="border-t border-linea py-6">
           {estado === "buscando" ? (
             <p className="text-[15px] text-tinta-2">Buscando charlas en vivo…</p>
           ) : estado === "apagado" ? (

@@ -71,7 +71,7 @@ export function EntrarConCodigo() {
               return (
                 <span
                   key={i}
-                  className={`grid h-16 place-items-center rounded-[20px] border font-mono text-[26px] font-light transition-colors ${
+                  className={`grid h-16 place-items-center rounded-[12px] border font-mono text-[26px] font-light transition-colors ${
                     activo ? "border-white/70 bg-white/[0.09]" : letra ? "border-white/25 bg-white/[0.06]" : "border-linea bg-white/[0.03]"
                   }`}
                 >

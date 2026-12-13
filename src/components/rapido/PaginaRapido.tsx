@@ -9,34 +9,32 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CarrilRapido } from "./CarrilRapido";
 
-const FRASES: { id: string; nombre: string; texto: string }[] = [
-  { id: "facundo", nombre: "Facundo · países", texto: "Soy Facundo, trabajé en Francia, Corea y Estados Unidos." },
-  {
-    id: "corazon",
-    nombre: "Corazón · cifras",
-    texto: "El corazón late cien mil veces por día, bombea 7.000 litros de sangre y pesa unos 300 gramos.",
-  },
-  {
-    id: "pasos",
-    nombre: "Pasos · proceso",
-    texto:
-      "Primero se toma una vena de la pierna, después se conecta a la aorta, luego se cose más allá de la obstrucción y por último se controla el flujo.",
-  },
-  {
-    id: "historia",
-    nombre: "Años · historia",
-    texto: "La empresa nació en 2015, en 2018 lanzamos la app, en 2021 abrimos la oficina y en 2024 salimos a bolsa.",
-  },
-  {
-    id: "pitch",
-    nombre: "Pitch · plata y %",
-    texto: "Facturamos casi 2,5 millones de dólares, el 35% viene de afuera y el 62 por ciento de los clientes vuelve.",
-  },
-  {
-    id: "gira",
-    nombre: "Gira · ciudades",
-    texto: "La gira arranca en Buenos Aires, sigue en Ciudad de México, Madrid y termina en Tokio.",
-  },
+/** Frases de prueba por temática (docs/taxonomia-charlas.md): una por pieza, habla real. */
+const FRASES: { id: string; tema: string; nombre: string; texto: string }[] = [
+  { id: "mercado", tema: "Pitch", nombre: "Mercado", texto: "El mercado es de veinte mil millones de dólares, y nosotros apuntamos a un nicho de quinientos palos." },
+  { id: "embudo", tema: "Pitch", nombre: "Embudo", texto: "De mil personas que entran, cien se registran y diez terminan pagando." },
+  { id: "traccion", tema: "Pitch", nombre: "Tracción", texto: "Pasamos de diez a cuarenta clientes, y este año llegamos a cien." },
+  { id: "ronda", tema: "Pitch", nombre: "Ronda", texto: "Estamos levantando medio millón de dólares." },
+  { id: "pitch", tema: "Pitch", nombre: "Plata y %", texto: "Facturamos casi 2,5 millones de dólares, el 35% viene de afuera y el 62 por ciento de los clientes vuelve." },
+  { id: "latencia", tema: "Tecnología", nombre: "Latencia", texto: "Bajamos la latencia de doscientos milisegundos a menos de cincuenta." },
+  { id: "factor", tema: "IA", nombre: "Diez veces", texto: "Es diez veces más barato que hace un año." },
+  { id: "diabetes", tema: "Salud", nombre: "Uno de cada", texto: "Uno de cada diez adultos tiene diabetes." },
+  { id: "fiebre", tema: "Salud", nombre: "Fiebre", texto: "Con más de treinta y ocho de fiebre, consultá." },
+  { id: "reparto", tema: "Finanzas", nombre: "Reparto", texto: "Un cuarto en bonos, la mitad en acciones y el resto en efectivo." },
+  { id: "ahorro", tema: "Finanzas", nombre: "Lucas por mes", texto: "Si ponés diez lucas por mes durante cinco años." },
+  { id: "meta", tema: "Ventas", nombre: "Meta", texto: "Facturamos tres palos y medio, la meta era cuatro." },
+  { id: "ranking", tema: "Deporte", nombre: "Ranking", texto: "Terminó segundo en la general." },
+  { id: "mundiales", tema: "Deporte", nombre: "Años", texto: "Argentina salió campeón en el setenta y ocho, en el ochenta y seis y en el dos mil veintidós." },
+  { id: "clima", tema: "Clima", nombre: "Rango", texto: "Mañana la temperatura va a estar entre veinte y treinta grados." },
+  { id: "emisiones", tema: "Clima", nombre: "Emisiones", texto: "El transporte es casi un cuarto de las emisiones." },
+  { id: "energia", tema: "Energía", nombre: "Equivalencia", texto: "El parque eólico tiene cien megavatios, alcanza para cien mil casas." },
+  { id: "escala", tema: "Educación", nombre: "Del 1 al 10", texto: "Del uno al diez, ¿cuánto entendieron la clase de hoy?" },
+  { id: "aula", tema: "Educación", nombre: "Pasos", texto: "Primero leen, después discuten y al final escriben." },
+  { id: "receta", tema: "Cocina", nombre: "Lista", texto: "Doscientos gramos de harina, tres huevos y una taza de leche." },
+  { id: "versus", tema: "Debate", nombre: "Versus", texto: "Por un lado es más rápido, por el otro sale más caro." },
+  { id: "remera", tema: "Moda", nombre: "Composición", texto: "La remera es ochenta por ciento algodón y veinte poliéster." },
+  { id: "historia", tema: "Historia", nombre: "Línea", texto: "La empresa nació en 2015, en 2018 lanzamos la app, en 2021 abrimos la oficina y en 2024 salimos a bolsa." },
+  { id: "gira", tema: "Viajes", nombre: "Globo", texto: "La gira arranca en Buenos Aires, sigue en Ciudad de México, Madrid y termina en Tokio." },
 ];
 
 type Reconocedor = {
@@ -79,7 +77,7 @@ export function PaginaRapido() {
         const w = palabras[i++];
         cola = cola ? `${cola} ${w}` : w;
         const t = performance.now();
-        if (/[.!?]$/.test(w)) {
+        if (/[.!?…]$/.test(w)) {
           const cerrado = cola;
           cola = "";
           setFinal((f) => (f ? `${f} ${cerrado}` : cerrado));
@@ -198,17 +196,21 @@ export function PaginaRapido() {
           {mic ? "● Escuchando · cortar" : "Usar micrófono"}
         </button>
         <span className="mx-2 h-5 w-px bg-white/15" />
-        {FRASES.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            data-frase={f.id}
-            onClick={() => decir(f.id, f.texto)}
-            className={`boton ${hablando === f.id ? "border-lima text-lima" : ""}`}
-          >
-            {f.nombre}
-          </button>
-        ))}
+        <div className="flex max-w-[min(1100px,70vw)] flex-wrap items-center gap-x-1.5 gap-y-1.5">
+          {FRASES.map((f, i) => (
+            <span key={f.id} className="contents">
+              {(i === 0 || FRASES[i - 1].tema !== f.tema) && <span className="dato ml-2 text-tinta-3">{f.tema}</span>}
+              <button
+                type="button"
+                data-frase={f.id}
+                onClick={() => decir(f.id, f.texto)}
+                className={`boton px-2.5 py-1 text-[13px] ${hablando === f.id ? "border-lima text-lima" : ""}`}
+              >
+                {f.nombre}
+              </button>
+            </span>
+          ))}
+        </div>
         <span className="mx-2 h-5 w-px bg-white/15" />
         <input
           className="campo w-[320px]"

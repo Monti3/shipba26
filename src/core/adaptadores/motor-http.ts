@@ -26,7 +26,7 @@ export function crearMotorHttp(base = ""): MotorDeSlides {
       if (!res.ok) throw new Error(datos.error ?? `HTTP ${res.status}`);
       return datos.lectura;
     },
-    generarRica: (p, alParcial, signal) => generarRica(p.slide, p.brief, "ia", p.reintento, alParcial, signal),
+    generarRica: (p, alParcial, signal) => generarRica(p.slide, p.brief, "claude", p.reintento, alParcial, signal),
   };
 }
 

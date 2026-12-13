@@ -29,7 +29,9 @@
  *             mostrarla afuera (el estudio la pone en la esquina de los carriles).
  *
  * Piezas: Globo, Cifra grande, Comparación, Línea de tiempo, Pasos (ver
- * piezas-nucleo.tsx). Para sumar otras: registrarDetector() + registrarPieza().
+ * piezas-nucleo.tsx) + Variación, Serie, Proporción, Monto, Mercado, Embudo,
+ * Medidor, Equivalencia, Lista, Ranking y Versus (piezas-extra.tsx, detectores
+ * en src/lib/rapido/detectores.ts). Para sumar otras: registrarDetector() + registrarPieza().
  */
 
 import { AnimatePresence, motion } from "motion/react";
@@ -38,6 +40,7 @@ import { extraer, type EscenaBase, type Extraccion } from "@/lib/rapido/extraer"
 import { LatenciaCtx, type Latencia } from "./latencia";
 import { Dato } from "./piezas-nucleo";
 import { obtenerPieza, piezasRegistradas } from "./piezas";
+import "./piezas-extra";
 
 export type CarrilRapidoProps = {
   final: string;

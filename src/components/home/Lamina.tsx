@@ -23,7 +23,7 @@ export function Lamina() {
   const abajo = `M0 124 C90 ${128 + a * 0.5} 180 ${130 + a} 320 ${122 + a * 2}`;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-linea bg-noche-2">
+    <div className="plano overflow-hidden rounded-[20px]">
       <svg viewBox="0 0 320 180" className="block aspect-video w-full" role="img" aria-label={`Un ala a ${a} grados. ${perdida ? "El flujo se despegó: entra en pérdida." : "El flujo sigue pegado: sustenta."}`}>
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d="M40 100H280" stroke="var(--color-tinta-3)" strokeDasharray="2 5" />
@@ -60,7 +60,7 @@ export function Lamina() {
           value={a}
           onChange={(e) => setA(Number(e.target.value))}
           aria-valuetext={`${a} grados`}
-          className="h-8 w-full cursor-pointer appearance-none bg-transparent [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-lima [&::-moz-range-track]:h-0.5 [&::-moz-range-track]:bg-white/20 [&::-webkit-slider-runnable-track]:h-0.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--color-lima)_var(--lleno),rgb(255_255_255/0.2)_var(--lleno))] [&::-webkit-slider-thumb]:-mt-[11px] [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-lima"
+          className="rango"
           style={{ ["--lleno" as string]: `${(a / MAX) * 100}%` }}
         />
         <p className="text-[14px] leading-relaxed text-tinta-3">Mové el ángulo del ala. Así se toca una slide desde el celular.</p>

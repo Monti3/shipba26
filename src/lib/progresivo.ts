@@ -161,3 +161,14 @@ export function prefijoEjecutable(parcial: string): Prefijo | null {
   if (!visible) return null;
   return { html, sentencias };
 }
+
+/** Llamadas que ponen algo a la vista en la zona del dibujo (no en la columna del título). */
+const DIBUJA = /\.agregar\(|\.append(?:Child)?\(|\bLG\.(?:pasos|barras|flujo|particulas|onda|lineaDeTiempo)\(/;
+
+/** Si un prefijo ya muestra algo más que el título y las notas. */
+export function dibujaAlgo(html: string): boolean {
+  const js = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join("\n");
+  if (DIBUJA.test(js)) return true;
+  const marcado = html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "");
+  return /<(?:svg|canvas|img)\b/i.test(marcado) || marcado.replace(/<[^>]*>/g, "").trim().length > 0;
+}

@@ -30,7 +30,7 @@ function dibujar(g: GeometriaQr, px: number): Gris {
           let l = g.oscuro(Math.floor(u) - ZONA_SILENCIOSA, Math.floor(w) - ZONA_SILENCIOSA) ? 0.02 : 1;
           if (iso) {
             const r = Math.hypot(u - iso.cx, w - iso.cy);
-            if (r < iso.nucleo) l = 0.88; // lima
+            if (r < iso.nucleo) l = 0.92; // núcleo blanco
             else if (r < iso.disco) l = Math.abs(r - iso.anillo) < iso.trazo / 2 ? 0.5 : 0.02; // anillo punteado ≈ gris
           }
           suma += l;

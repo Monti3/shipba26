@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cortesDeSentencia, prefijoEjecutable } from "./progresivo.ts";
+import { cortesDeSentencia, dibujaAlgo, prefijoEjecutable } from "./progresivo.ts";
 import { RICA_SIMULADA } from "./simulado.ts";
 
 /** Todo <script> del fragmento tiene que compilar (sin ejecutarlo). */
@@ -74,4 +74,18 @@ test("un prefijo que no compila retrocede al corte anterior", () => {
   const p = prefijoEjecutable("<script type=\"module\">\nLG.titulo('T');\nconst x = c ? {a: 1}\n  : {b");
   assert.ok(p);
   assert.match(p.html, /LG\.titulo\('T'\);\n<\/script>$/);
+});
+
+test("un título con notas y la escena vacía todavía no cuentan como dibujo", () => {
+  const soloTitulo = "<script type=\"module\">\nLG.titulo('Hola');\nLG.nota('x');\nconst esc = LG.escena3d({});\n</script>";
+  assert.equal(dibujaAlgo(soloTitulo), false);
+  assert.equal(dibujaAlgo('<style>.a{color:red}</style><div class="a"></div>'), false);
+});
+
+test("una pieza, una lista del kit o marcado con texto sí cuentan", () => {
+  assert.ok(dibujaAlgo("<script>esc.agregar(LG.pieza('caja'));</script>"));
+  assert.ok(dibujaAlgo("<script>LG.pasos(esc, ['a', 'b']);</script>"));
+  assert.ok(dibujaAlgo("<div>Paso 1</div>"));
+  const simulada = prefijoEjecutable(RICA_SIMULADA);
+  assert.ok(simulada && dibujaAlgo(simulada.html));
 });

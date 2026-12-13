@@ -8,7 +8,7 @@ const VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 // Degradado de puntos libres: ruido con deformación de dominio que mezcla
 // las tres luces y deja zonas hondas para que haya profundidad, más grano fino.
 const FRAG = `precision highp float;
-uniform vec2 r;uniform float t;uniform float seed;uniform float depth;
+uniform vec2 r;uniform float t;uniform float seed;uniform float depth;uniform float k;
 uniform vec3 c0;uniform vec3 c1;uniform vec3 c2;uniform vec3 c3;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
@@ -23,7 +23,7 @@ void main(){
   vec3 col=mix(c0,c1,smoothstep(.25,.75,w.x));
   col=mix(col,c2,smoothstep(.3,.85,w.y));
   col=mix(col,c3,smoothstep(.45,.95,f)*.85);
-  float lit=smoothstep(.18,.72,f*.6+w.x*.55);
+  float lit=smoothstep(mix(.18,.5,k),mix(.72,.9,k),f*.6+w.x*.55);
   col=mix(vec3(.02,.024,.04),col,mix(1.,lit,depth));
   col+=(h(gl_FragCoord.xy+fract(t))-.5)*.035;
   gl_FragColor=vec4(col,1.);
@@ -35,13 +35,15 @@ type Props = {
   seed?: number;
   /** 0 = color pleno; 1 = mucha zona honda. */
   depth?: number;
+  /** 0 = como siempre; hacia 1 las luces quedan como islas sobre negro (fondo de interfaz). */
+  contraste?: number;
   /** Dibuja un solo cuadro y libera la GPU (miniaturas). */
   still?: boolean;
   speed?: number;
   className?: string;
 };
 
-export function Aura({ palette = "acido", seed = 0, depth = 0.55, still = false, speed = 1, className }: Props) {
+export function Aura({ palette = "acido", seed = 0, depth = 0.55, contraste = 0, still = false, speed = 1, className }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -74,6 +76,7 @@ export function Aura({ palette = "acido", seed = 0, depth = 0.55, still = false,
     palettes[palette].colors.forEach((hex, i) => gl.uniform3fv(u(`c${i}`), hexToRgb(hex)));
     gl.uniform1f(u("seed"), seed);
     gl.uniform1f(u("depth"), depth);
+    gl.uniform1f(u("k"), contraste);
 
     // Se dibuja a media resolución: el campo es suave y así rinde en celulares.
     const resize = () => {
@@ -120,9 +123,10 @@ export function Aura({ palette = "acido", seed = 0, depth = 0.55, still = false,
       cancelAnimationFrame(raf);
       io.disconnect();
       ro.disconnect();
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      // No se pierde el contexto acá: en desarrollo React monta el efecto dos veces sobre el
+      // mismo canvas y lo dejaría muerto (aura gris). Al desmontar, el navegador lo libera solo.
     };
-  }, [palette, seed, depth, still, speed]);
+  }, [palette, seed, depth, contraste, still, speed]);
 
   return (
     <div aria-hidden className={className} style={{ background: auraCss(palette), overflow: "hidden" }}>

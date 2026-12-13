@@ -156,8 +156,10 @@ export type Tok = {
 };
 
 const L = "A-Za-z\\u00C0-\\u024F";
+// «3D», «2D», «4K», «5G»: son nombres, no cantidades (una charla de impresoras 3D no es «3 de algo»).
+// Van antes que los números. Solo D (cualquier caso) y K/G mayúsculas: «5g» sigue siendo 5 gramos.
 const RE_TOK = new RegExp(
-  `(US\\$|U\\$S|\\$|€|%|°|º)|(\\d+(?:[.,]\\d+)*)|([${L}]+(?:\\.[${L}]+)+\\.?)|([${L}]+)|([.,;:!?¿¡…\\n—])`,
+  `(US\\$|U\\$S|\\$|€|%|°|º)|(\\d+(?:[Dd]|K|G)(?![${L}\\d]))|(\\d+(?:[.,]\\d+)*)|([${L}]+(?:\\.[${L}]+)+\\.?)|([${L}]+)|([.,;:!?¿¡…\\n—])`,
   "g",
 );
 
@@ -166,11 +168,12 @@ export function tokenizar(texto: string): Tok[] {
   for (const m of texto.matchAll(RE_TOK)) {
     const ini = m.index ?? 0;
     if (m[1]) out.push({ raw: m[1], n: m[1].toLowerCase(), t: "sym", ini });
-    else if (m[2]) out.push({ raw: m[2], n: m[2], t: "num", ini });
-    else if (m[3] || m[4]) {
-      const raw = (m[3] || m[4])!;
+    else if (m[2]) out.push({ raw: m[2], n: m[2].toLowerCase(), t: "w", ini });
+    else if (m[3]) out.push({ raw: m[3], n: m[3], t: "num", ini });
+    else if (m[4] || m[5]) {
+      const raw = (m[4] || m[5])!;
       out.push({ raw, n: normalizar(raw), t: "w", ini });
-    } else out.push({ raw: m[5]!, n: m[5]!, t: "p", ini });
+    } else out.push({ raw: m[6]!, n: m[6]!, t: "p", ini });
   }
   return out;
 }
